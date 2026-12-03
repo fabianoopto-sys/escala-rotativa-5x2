@@ -64,7 +64,7 @@ with sync_playwright() as p:
     st["specialModes"] = {"2026-12-24": "all", "2026-12-26": "none"}
     load_state(page, st)
     check("A0 página carrega sem erros de JS", not errors, "; ".join(errors[:3]))
-    check("A0 versão 2.32 no título", "2.32" in page.title())
+    check("A0 versão 2.33 no título", "2.33" in page.title())
     banner = page.inner_text('#legalBanner')
     check("A0 banner legal mostra 44 h hoje e 42 h em 16/12/2026", "44 h" in banner and "16/12/2026" in banner, banner[:140])
     page.screenshot(path=f"{SHOTS}/desktop_equipe.png", full_page=False)
@@ -193,11 +193,11 @@ with sync_playwright() as p:
     teamF=[("Silvania","Gerente"),("Paula","Sub Gerente")]+[(f"V{i}","Vendedor") for i in range(6)]+[("Kai","Caixa"),("Elvira","Caixa"),("Margareth","Escritório"),("Toninho","Ótico"),("O2","Ótico"),("R1","Ourives"),("R2","Ourives"),("Rel","Relojoeiro")]
     empsF=[emp(i,n,r,hours=42,brk=96) for i,(n,r) in enumerate(teamF)]
     minsF={"Gerente":1,"Vendedor":5,"Caixa":1,"Escritório":1,"Ótico":1,"Relojoeiro":0,"Ourives":1,"Sub Gerente":0}
-    load_state(page, base_state(empsF, minimum=dict(minsF), extra={"legalLimit":"42"}))
+    load_state(page, base_state(empsF, minimum=dict(minsF), extra={"legalLimit":"42","autoAdjust":False}))
     generate(page, "01/12/2026", "31/12/2026")
     nf = page.inner_text('#periodNotice')
     check("F1 cargo único com mínimo 1: explica a causa (Gerente) e sugere substituto", "Gerente: 1 pessoa" in nf and "quem cobre Gerente" in nf, nf[:160])
-    load_state(page, base_state(empsF, minimum=dict(minsF, **{"Escritório":0}), extra={"legalLimit":"42","coverBy":{"Gerente":"Sub Gerente"}}))
+    load_state(page, base_state(empsF, minimum=dict(minsF, **{"Escritório":0}), extra={"legalLimit":"42","coverBy":{"Gerente":"Sub Gerente"},"autoAdjust":False}))
     generate(page, "01/12/2026", "31/12/2026")
     sf = get_state(page); nf2 = page.inner_text('#periodNotice')
     okcover = all(any(w["rows"][f"e{i}"][d]=="T" for i in (0,1)) for w in sf["weeks"].values() for d in range(6) if w["openSnapshot"][d] and any(v[d]=="T" for v in w["rows"].values()))
@@ -205,9 +205,19 @@ with sync_playwright() as p:
     check("F3 semanas de Natal/Ano-Novo bloqueadas com motivo (Vendedor) e sugestão de mínimo 4", "NÃO foram geradas" in nf2 and "Vendedor" in nf2 and "para 4" in nf2)
     page.click('[data-tab="month"]'); page.evaluate("monthShown='2026-12';drawMonth()")
     check("F4 calendário mostra aviso das semanas bloqueadas e dias '⚠ Bloqueada'", "não foram geradas" in page.inner_text('#monthOpenSummary') and page.locator('.k-stale').count()>0)
-    load_state(page, base_state(empsF, minimum=dict(minsF, **{"Escritório":0,"Vendedor":4}), extra={"legalLimit":"42","coverBy":{"Gerente":"Sub Gerente"}}))
+    load_state(page, base_state(empsF, minimum=dict(minsF, **{"Escritório":0,"Vendedor":4}), extra={"legalLimit":"42","coverBy":{"Gerente":"Sub Gerente"},"autoAdjust":False}))
     generate(page, "01/12/2026", "31/12/2026")
     check("F5 com Vendedor mínimo 4: dezembro inteiro gerado", len(get_state(page)["weeks"])==5)
+    # F6: ajuste automático (padrão) com a configuração original das fotos
+    load_state(page, base_state(empsF, minimum=dict(minsF), extra={"legalLimit":"42"}))
+    generate(page, "01/12/2026", "31/01/2027")
+    s6 = get_state(page); n6 = page.inner_text('#periodNotice')
+    roleF = {f"e{i}": r for i,(n,r) in enumerate(teamF)}
+    juntos = [(w["week"],d) for w in s6["weeks"].values() for d in range(6) if sum(1 for k,row in w["rows"].items() if row[d]=="F" and roleF[k] in ("Gerente","Sub Gerente"))>1]
+    semger = [(w["week"],d) for w in s6["weeks"].values() for d in range(6) if any(row[d]=="T" for row in w["rows"].values()) and not any(row[d]=="T" and roleF[k] in ("Gerente","Sub Gerente") for k,row in w["rows"].items())]
+    check("F6 ajuste automático: dez/26–jan/27 inteiro gerado sem mudar nenhum mínimo", len(s6["weeks"])==9 and "Ajustes automáticos" in n6, f"{len(s6['weeks'])} semanas")
+    check("F7 gerência nunca folga no mesmo dia e sempre há alguém da gerência", not juntos and not semger, f"juntos={juntos[:2]} sem={semger[:2]}")
+    check("F8 aviso explica Vendedor 5→4 só nas semanas de feriado", "mínimo 5 → 4" in n6 and "21/12/2026" in n6)
     check("F  sem erros de JS", not errors, "; ".join(errors[:3]))
 
     # --- Cenário D: data especial salva na data digitada (regressão 26/12 → 01/12) ---

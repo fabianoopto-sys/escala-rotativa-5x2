@@ -1,5 +1,15 @@
 # Changelog — Escala Rotativa 5×2
 
+## 2.33 — 03/12/2026
+
+### Ajuste automático da cobertura (ligado por padrão)
+- **Gerência:** cargos de gerência (Gerente, Sub Gerente, Supervisor, Encarregado, Coordenador, Líder) nunca folgam no mesmo dia, e há sempre alguém da gerência na loja.
+- **Cargo com uma só pessoa** (ex.: Escritório): no dia da folga dela, o cargo fica sem ninguém.
+- **Mínimo impossível na semana** (ex.: 6 vendedores, mínimo 5, semana com feriado): é reduzido só o necessário (5 → 4) e somente nessa semana.
+- Todo ajuste aparece em "🤖 Ajustes automáticos aplicados", no aviso de geração, no calendário e na escala da semana.
+- A chave "Ajuste automático da cobertura" fica em Funcionamento e cobertura; desligada, os mínimos valem exatamente como foram informados.
+- Testes: 43 verificações, incluindo a configuração original da equipe (dez/26–jan/27 inteiro gerado sem mudar nenhum mínimo).
+
 ## 2.32 — 03/12/2026
 
 ### Correção: calendário "Sem escala" (a geração não salvava nada)
