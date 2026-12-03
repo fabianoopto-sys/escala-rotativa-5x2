@@ -64,7 +64,7 @@ with sync_playwright() as p:
     st["specialModes"] = {"2026-12-24": "all", "2026-12-26": "none"}
     load_state(page, st)
     check("A0 página carrega sem erros de JS", not errors, "; ".join(errors[:3]))
-    check("A0 versão 2.31 no título", "2.31" in page.title())
+    check("A0 versão 2.32 no título", "2.32" in page.title())
     banner = page.inner_text('#legalBanner')
     check("A0 banner legal mostra 44 h hoje e 42 h em 16/12/2026", "44 h" in banner and "16/12/2026" in banner, banner[:140])
     page.screenshot(path=f"{SHOTS}/desktop_equipe.png", full_page=False)
@@ -174,8 +174,41 @@ with sync_playwright() as p:
     # Quinzenal com só 3 vagas por domingo deve ser recusado (inviável)
     load_state(page, base_state(team_c, open_days=[True]*7, minimum={"Vendedor": 5}, extra={"sundayRuleWeeks": 2}))
     generate(page, "07/12/2026", "28/02/2027")
-    check("C4 regra quinzenal inviável (3 vagas/domingo para 8 pessoas) não é salva", "NÃO SALVO" in page.inner_text('#periodNotice'))
+    note4 = page.inner_text('#periodNotice')
+    wk4 = sorted(get_state(page)["weeks"].values(), key=lambda w: w["week"])
+    viol = []
+    for e in team_c:
+        prev = None
+        for w in wk4:
+            v = w["rows"][e["id"]][6]
+            if prev is not None and prev["v"] == "T" and v == "T" and (time.mktime(time.strptime(w["week"], "%Y-%m-%d")) - time.mktime(time.strptime(prev["w"], "%Y-%m-%d"))) < 8*86400:
+                viol.append((e["name"], w["week"]))
+            prev = {"v": v, "w": w["week"]}
+    check("C4 regra quinzenal inviável: semanas impossíveis bloqueadas com motivo e nenhuma semana salva viola a regra",
+          ("NÃO foram geradas" in note4 or "NÃO SALVO" in note4) and not viol, f"{len(wk4)} salvas; violações={viol[:2]}")
     check("C  sem erros de JS", not errors, "; ".join(errors[:3]))
+
+    # --- Cenário F: equipe real (fotos 03/12): cargo único com mínimo 1, substituto e semana de feriado ---
+    errors.clear()
+    teamF=[("Silvania","Gerente"),("Paula","Sub Gerente")]+[(f"V{i}","Vendedor") for i in range(6)]+[("Kai","Caixa"),("Elvira","Caixa"),("Margareth","Escritório"),("Toninho","Ótico"),("O2","Ótico"),("R1","Ourives"),("R2","Ourives"),("Rel","Relojoeiro")]
+    empsF=[emp(i,n,r,hours=42,brk=96) for i,(n,r) in enumerate(teamF)]
+    minsF={"Gerente":1,"Vendedor":5,"Caixa":1,"Escritório":1,"Ótico":1,"Relojoeiro":0,"Ourives":1,"Sub Gerente":0}
+    load_state(page, base_state(empsF, minimum=dict(minsF), extra={"legalLimit":"42"}))
+    generate(page, "01/12/2026", "31/12/2026")
+    nf = page.inner_text('#periodNotice')
+    check("F1 cargo único com mínimo 1: explica a causa (Gerente) e sugere substituto", "Gerente: 1 pessoa" in nf and "substituto" in nf, nf[:160])
+    load_state(page, base_state(empsF, minimum=dict(minsF, **{"Escritório":0}), extra={"legalLimit":"42","coverBy":{"Gerente":"Sub Gerente"}}))
+    generate(page, "01/12/2026", "31/12/2026")
+    sf = get_state(page); nf2 = page.inner_text('#periodNotice')
+    okcover = all(any(w["rows"][f"e{i}"][d]=="T" for i in (0,1)) for w in sf["weeks"].values() for d in range(6) if w["openSnapshot"][d] and any(v[d]=="T" for v in w["rows"].values()))
+    check("F2 Sub Gerente cobre Gerente: semanas sem feriado salvas e sempre há Gerente ou Sub Gerente", len(sf["weeks"])==3 and okcover, f"{len(sf['weeks'])} semanas")
+    check("F3 semanas de Natal/Ano-Novo bloqueadas com motivo (Vendedor) e sugestão de mínimo 4", "NÃO foram geradas" in nf2 and "Vendedor" in nf2 and "para 4" in nf2)
+    page.click('[data-tab="month"]'); page.evaluate("monthShown='2026-12';drawMonth()")
+    check("F4 calendário mostra aviso das semanas bloqueadas e dias '⚠ Bloqueada'", "não foram geradas" in page.inner_text('#monthOpenSummary') and page.locator('.k-stale').count()>0)
+    load_state(page, base_state(empsF, minimum=dict(minsF, **{"Escritório":0,"Vendedor":4}), extra={"legalLimit":"42","coverBy":{"Gerente":"Sub Gerente"}}))
+    generate(page, "01/12/2026", "31/12/2026")
+    check("F5 com Vendedor mínimo 4: dezembro inteiro gerado", len(get_state(page)["weeks"])==5)
+    check("F  sem erros de JS", not errors, "; ".join(errors[:3]))
 
     # --- Cenário D: data especial salva na data digitada (regressão 26/12 → 01/12) ---
     errors.clear()

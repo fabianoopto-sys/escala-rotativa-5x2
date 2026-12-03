@@ -1,5 +1,19 @@
 # Changelog — Escala Rotativa 5×2
 
+## 2.32 — 03/12/2026
+
+### Correção: calendário "Sem escala" (a geração não salvava nada)
+- Causa 1: um cargo com uma só pessoa e mínimo 1 (Gerente, Escritório). Na 5×2 essa pessoa precisa folgar em dia aberto, então nenhuma semana fechava a conta.
+- Causa 2: nas semanas com feriado em dia útil (Natal e Ano-Novo), sobram 5 dias para folga. Com 6 vendedores e mínimo de 5, não cabem as 6 folgas.
+- Antes, uma única semana impossível descartava o período inteiro, e a mensagem falava em "50h24 excedem o limite", que não era a causa real.
+
+### Novidades
+- **Quem cobre na folga:** cada cargo pode ter um substituto (ex.: Sub Gerente cobre Gerente). O substituto só conta além do mínimo do próprio cargo.
+- **As semanas viáveis são salvas** e as impossíveis ficam bloqueadas, com o motivo e a sugestão de correção (mínimo máximo possível, substituto ou mais pessoas). O calendário mostra o aviso e os dias "⚠ Bloqueada".
+- **Aviso no cadastro de mínimos:** mostra quantas pessoas há em cada cargo e alerta quando o mínimo é igual ao número de pessoas.
+- **Capacidade de folgas:** os feriados não contam mais como dias disponíveis para folga.
+- **Testes:** 40 verificações, incluindo o cenário da equipe real.
+
 ## 2.31 — 17/11/2026
 
 ### Correção: sábado aparecia "Fechado" com a caixa marcada
