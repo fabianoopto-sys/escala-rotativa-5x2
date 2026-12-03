@@ -1,5 +1,8 @@
 # Changelog — Escala Rotativa 5×2
 
+## 2.34 — 03/12/2026
+- Calendário: cada dia mostra a etiqueta "🌴 FOLGA" acima dos nomes, deixando claro que são os folguistas do dia. A legenda foi reforçada no mesmo sentido.
+
 ## 2.33 — 03/12/2026
 
 ### Ajuste automático da cobertura (ligado por padrão)
