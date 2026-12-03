@@ -196,7 +196,7 @@ with sync_playwright() as p:
     load_state(page, base_state(empsF, minimum=dict(minsF), extra={"legalLimit":"42"}))
     generate(page, "01/12/2026", "31/12/2026")
     nf = page.inner_text('#periodNotice')
-    check("F1 cargo único com mínimo 1: explica a causa (Gerente) e sugere substituto", "Gerente: 1 pessoa" in nf and "substituto" in nf, nf[:160])
+    check("F1 cargo único com mínimo 1: explica a causa (Gerente) e sugere substituto", "Gerente: 1 pessoa" in nf and "quem cobre Gerente" in nf, nf[:160])
     load_state(page, base_state(empsF, minimum=dict(minsF, **{"Escritório":0}), extra={"legalLimit":"42","coverBy":{"Gerente":"Sub Gerente"}}))
     generate(page, "01/12/2026", "31/12/2026")
     sf = get_state(page); nf2 = page.inner_text('#periodNotice')
