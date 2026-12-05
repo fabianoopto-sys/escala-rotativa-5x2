@@ -61,6 +61,6 @@ Contraste WCAG AA (verificado automaticamente); `:focus-visible` com contorno az
 
 ## 10. Aparelhos de referência e teste
 
-Notebook 1366×768 e 1280×800 • iPad 820×1180 / 1180×820 • Galaxy Tab A9 ~600×1000 • A9+ ~800×1280 • celular 390×844 • 320 px mínimo.
+Notebook 1366×768 e 1280×800 • iPad 820×1180 / 1180×820 • Galaxy Tab A9 ~600×1000 (e paisagem) • A9+ ~800×1280 (e paisagem) • celular 390×844 • 320 px mínimo • 901 px • monitor 1920 px. Telas também auditadas com uma loja selecionada no seletor global.
 
 `python -X utf8 testes/plataforma_ux.py [--detalhar]` percorre todas as telas e diálogos por perfil nesses aparelhos e reprova: rolagem lateral, botão quebrado, alvo de toque < 40 px, data/código/valor quebrado, contraste < AA, erro de JavaScript. Faz parte de `testes/rodar_todos.py`.

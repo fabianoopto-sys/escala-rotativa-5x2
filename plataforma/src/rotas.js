@@ -17,6 +17,8 @@ const equipes = require('./modulos/equipes');
 const CR = require('./modulos/competencias_regras');
 const A = require('./modulos/aprendizagem_regras');
 const carreira = require('./modulos/carreira_regras');
+const evolution = require('./modulos/evolution');
+const ER = require('./modulos/evolution_regras');
 const conteudoBase = require('../conteudo');
 const path = require('node:path');
 
@@ -34,6 +36,22 @@ function exportar(ctx, base, linhas, formato) {
 const lerArquivo = ctx => PL.lerPlanilha(ctx.bruto, String(ctx.req.headers['x-arquivo-nome'] || ''));
 const escopoFunc = (ctx, id) => auth.garantirAcessoFuncionario(ctx, id);
 const log = (ctx, acao, ent, id, det) => auth.registrar(ctx.db, ctx, acao, ent, id, det);
+// Seletor global de estabelecimento: cabeçalho X-Estabelecimento (ou ?estab= em downloads). Vazio = consolidado, só para quem acessa todas as lojas.
+// Gerente/avaliador vinculado a uma loja fica sempre nela; pedir outra loja (URL, parâmetro ou requisição direta) é recusado no servidor.
+function lojaSel(ctx) {
+  const u = ctx.usuario, pedido = String(ctx.req.headers['x-estabelecimento'] || ctx.query.estab || '').trim();
+  if (!u || u.papel === 'funcionario') return null;
+  if (u.papel !== 'admin' && u.estabelecimento_id) {
+    if (pedido && pedido !== 'todos' && pedido !== u.estabelecimento_id) throw erro(403, 'Sem acesso a este estabelecimento.');
+    if (pedido === 'todos') throw erro(403, 'Visão consolidada disponível apenas para a administração.');
+    return u.estabelecimento_id;
+  }
+  if (!pedido || pedido === 'todos') return null;
+  if (!ctx.db.prepare('SELECT 1 FROM estabelecimentos WHERE id = ?').get(pedido)) throw erro(400, 'Estabelecimento inválido.');
+  return pedido;
+}
+const filtro = (ctx, col = 'f.estabelecimento_id') => { const s = lojaSel(ctx); return s ? { sql: `${col} = ?`, args: [s] } : { sql: '1=1', args: [] }; };
+const lojasEscopo = ctx => { const s = lojaSel(ctx); return s ? [s] : null; };
 
 function criarRotas() {
   const r = new Roteador();
@@ -50,7 +68,12 @@ function criarRotas() {
   r.get('/api/eu', ctx => {
     const s = auth.carregarSessao(ctx.db, ctx);
     if (!s || s.sessao.tipo !== 'web') throw erro(401, 'Não autenticado.');
-    return { usuario: { nome: s.usuario.nome, papel: s.usuario.papel, estabelecimento_id: s.usuario.estabelecimento_id, funcionario_id: s.usuario.funcionario_id, trocarSenha: !!s.usuario.trocar_senha }, csrf: s.sessao.csrf, demo: !!ctx.demo };
+    return { usuario: { nome: s.usuario.nome, papel: s.usuario.papel, estabelecimento_id: s.usuario.estabelecimento_id, funcionario_id: s.usuario.funcionario_id, trocarSenha: !!s.usuario.trocar_senha, prefEstabelecimento: s.usuario.pref_estabelecimento || '' }, csrf: s.sessao.csrf, demo: !!ctx.demo };
+  });
+  r.post('/api/eu/preferencias', TODOS, ctx => {
+    const id = String(ctx.corpo.estabelecimento_id || '');
+    ctx.req.headers['x-estabelecimento'] = id; lojaSel(ctx); // valida o acesso à loja pedida
+    ctx.db.prepare('UPDATE usuarios SET pref_estabelecimento = ? WHERE id = ?').run(id || null, ctx.usuario.id); return { ok: true };
   });
   r.post('/api/senha', TODOS, ctx => {
     const u = ctx.db.prepare('SELECT * FROM usuarios WHERE id = ?').get(ctx.usuario.id);
@@ -63,14 +86,15 @@ function criarRotas() {
   // ---------- Estrutura e cadastro central ----------
   r.get('/api/estrutura', TODOS, ctx => ({
     empresas: ctx.db.prepare('SELECT * FROM empresas').all(),
-    estabelecimentos: ctx.db.prepare('SELECT * FROM estabelecimentos ORDER BY nome').all().map(e => ({ ...e, segmentos: json(e.segmentos, []) })),
+    estabelecimentos: ctx.db.prepare('SELECT * FROM estabelecimentos ORDER BY ordem, nome').all().map(e => ({ ...e, segmentos: json(e.segmentos, []) })),
     funcoes: ctx.db.prepare('SELECT * FROM funcoes ORDER BY nome').all(),
   }));
   r.post('/api/estabelecimentos', ADM, ctx => {
     const c = ctx.corpo, emp = ctx.db.prepare('SELECT id FROM empresas LIMIT 1').get();
     if (!String(c.nome || '').trim()) throw erro(400, 'Nome obrigatório.');
-    if (c.id) ctx.db.prepare('UPDATE estabelecimentos SET nome = ?, segmentos = ?, ativo = ? WHERE id = ?').run(c.nome, JSON.stringify(c.segmentos || []), c.ativo === false ? 0 : 1, c.id);
-    else ctx.db.prepare('INSERT INTO estabelecimentos (id, empresa_id, nome, segmentos, criado_em) VALUES (?,?,?,?,?)').run(c.id = novoId(), emp.id, c.nome, JSON.stringify(c.segmentos || []), agora());
+    if (c.cor && !/^#[0-9a-fA-F]{6}$/.test(c.cor)) throw erro(400, 'Cor inválida (use #RRGGBB).');
+    if (c.id) ctx.db.prepare('UPDATE estabelecimentos SET nome = ?, segmentos = ?, ativo = ?, cor = COALESCE(?, cor), ordem = COALESCE(?, ordem) WHERE id = ?').run(c.nome, JSON.stringify(c.segmentos || []), c.ativo === false ? 0 : 1, c.cor || null, c.ordem ?? null, c.id);
+    else ctx.db.prepare('INSERT INTO estabelecimentos (id, empresa_id, nome, segmentos, criado_em, cor, ordem) VALUES (?,?,?,?,?,?,?)').run(c.id = novoId(), emp.id, c.nome, JSON.stringify(c.segmentos || []), agora(), c.cor || null, Number(c.ordem) || 99);
     log(ctx, 'estabelecimento_salvo', 'estabelecimento', c.id); return { id: c.id };
   });
   r.post('/api/funcoes', ADM, ctx => {
@@ -81,7 +105,7 @@ function criarRotas() {
     log(ctx, 'funcao_salva', 'funcao', c.id); return { id: c.id };
   });
   r.get('/api/funcionarios', AVA, ctx => {
-    const f = auth.filtroEstabelecimento(ctx.usuario);
+    const f = filtro(ctx);
     const campos = ctx.usuario.papel === 'avaliador' ? 'f.id, f.nome, f.estabelecimento_id, f.funcao_id, f.time_almoco' : 'f.*';
     return ctx.db.prepare(`SELECT ${campos}, fu.nome AS funcao, e.nome AS estabelecimento FROM funcionarios f LEFT JOIN funcoes fu ON fu.id = f.funcao_id JOIN estabelecimentos e ON e.id = f.estabelecimento_id WHERE ${f.sql} ORDER BY f.nome`).all(...f.args);
   });
@@ -112,7 +136,7 @@ function criarRotas() {
 
   // ---------- Férias e ausências ----------
   r.get('/api/ferias/painel', GES, ctx => {
-    const f = auth.filtroEstabelecimento(ctx.usuario);
+    const f = filtro(ctx);
     return ctx.db.prepare(`SELECT f.* FROM funcionarios f WHERE f.ativo = 1 AND ${f.sql} ORDER BY f.nome`).all(...f.args)
       .map(x => ({ id: x.id, nome: x.nome, admissao: x.admissao, estabelecimento_id: x.estabelecimento_id, periodos: ferias.situacaoFuncionario(ctx.db, x) }));
   });
@@ -128,7 +152,7 @@ function criarRotas() {
     else throw erro(400, 'Status inválido.');
     log(ctx, 'ferias_status', 'ferias', fe.id, { st }); return { ok: true };
   });
-  r.get('/api/ferias/calendario', GES, ctx => { const f = auth.filtroEstabelecimento(ctx.usuario); return ferias.calendarioAnual(ctx.db, Number(ctx.query.ano) || Number(D.hoje().slice(0, 4)), f.sql, f.args); });
+  r.get('/api/ferias/calendario', GES, ctx => { const f = filtro(ctx); return ferias.calendarioAnual(ctx.db, Number(ctx.query.ano) || Number(D.hoje().slice(0, 4)), f.sql, f.args); });
   r.get('/api/ferias/impacto', GES, ctx => { escopoFunc(ctx, ctx.query.funcionario_id); return ferias.simularImpacto(ctx.db, { funcionarioId: ctx.query.funcionario_id, inicio: ctx.query.inicio, fim: ctx.query.fim }); });
   r.get('/api/ferias/modelo.:formato', GES, ctx => exportar(ctx, 'modelo_importacao_ferias', ferias.modeloImportacao(), ctx.params.formato));
   r.post('/api/ferias/importar', ADM, ctx => { const res = ferias.importar(ctx.db, lerArquivo(ctx), { aplicar: ctx.query.aplicar === '1', usuarioId: ctx.usuario.id }); if (!res.previa) log(ctx, 'ferias_importadas', 'ferias', null, res.resumo); return res; });
@@ -200,7 +224,7 @@ function criarRotas() {
     return CR.analisarIndividual(ctx.db.prepare('SELECT * FROM funcionarios WHERE id = ?').get(ctx.params.id), avaliacao.dadosCompetencias(ctx.db));
   });
   r.get('/api/competencias/matriz', GES, ctx => {
-    const f = auth.filtroEstabelecimento(ctx.usuario); const cond = [f.sql], args = [...f.args];
+    const f = filtro(ctx); const cond = [f.sql], args = [...f.args];
     if (ctx.query.estabelecimento_id) { cond.push('f.estabelecimento_id = ?'); args.push(ctx.query.estabelecimento_id); }
     if (ctx.query.funcao_id) { cond.push('f.funcao_id = ?'); args.push(ctx.query.funcao_id); }
     const funcs = ctx.db.prepare(`SELECT f.* FROM funcionarios f WHERE f.ativo = 1 AND ${cond.join(' AND ')}`).all(...args);
@@ -227,7 +251,7 @@ function criarRotas() {
   r.post('/api/provas', GES, ctx => { escopoFunc(ctx, ctx.corpo.funcionario_id); const res = avaliacao.criarProva(ctx.db, { funcionarioId: ctx.corpo.funcionario_id, tipo: ctx.corpo.tipo || 'diagnostica', modulo: ctx.corpo.modulo, geradaPor: ctx.usuario.id }); log(ctx, 'prova_gerada', 'prova', res.id); return res; });
   r.get('/api/provas', AVA, ctx => {
     if (ctx.query.funcionario_id) escopoFunc(ctx, ctx.query.funcionario_id);
-    const f = auth.filtroEstabelecimento(ctx.usuario);
+    const f = filtro(ctx);
     return ctx.db.prepare(`SELECT p.id, p.funcionario_id, fn.nome, p.tipo, p.modulo, p.status, p.nota, p.disponivel_em, p.finalizada_em, p.pendente_revisao FROM provas p JOIN funcionarios fn ON fn.id = p.funcionario_id JOIN funcionarios f ON f.id = p.funcionario_id WHERE ${f.sql} ${ctx.query.funcionario_id ? 'AND p.funcionario_id = ?' : ''} ORDER BY p.criada_em DESC LIMIT 300`).all(...f.args, ...(ctx.query.funcionario_id ? [ctx.query.funcionario_id] : []));
   });
   r.get('/api/provas/:id/revisao', AVA, ctx => {
@@ -260,11 +284,11 @@ function criarRotas() {
   r.get('/api/funcionarios/:id/comparativo', AVA, ctx => { escopoFunc(ctx, ctx.params.id); return avaliacao.comparativo(ctx.db, ctx.params.id, ctx.usuario.id); });
   r.get('/api/funcionarios/:id/plano', GES, ctx => { escopoFunc(ctx, ctx.params.id); const pl = ctx.db.prepare("SELECT * FROM planos WHERE funcionario_id = ? AND status = 'ativo' ORDER BY criado_em DESC LIMIT 1").get(ctx.params.id); return pl ? avaliacao.planoPublico(ctx.db, pl) : null; });
   r.get('/api/treinamentos/sugestoes', GES, ctx => {
-    const f = auth.filtroEstabelecimento(ctx.usuario, 'fn.estabelecimento_id');
+    const f = filtro(ctx, 'fn.estabelecimento_id');
     const planos = ctx.db.prepare(`SELECT p.*, fn.nome AS funcionario_nome FROM planos p JOIN funcionarios fn ON fn.id = p.funcionario_id WHERE p.status = 'ativo' AND ${f.sql}`).all(...f.args).map(p => ({ ...p, itens: json(p.itens, []) }));
     return A.sugerirTreinamentos(planos, { minimoColetivo: ({ ...A.PARAMETROS_PADRAO, ...obterConfig(ctx.db, 'aprendizagem', {}) }).minimoColetivo });
   });
-  r.get('/api/agendamentos', GES, ctx => { const f = auth.filtroEstabelecimento(ctx.usuario); return ctx.db.prepare(`SELECT a.*, f.nome FROM agendamentos a JOIN funcionarios f ON f.id = a.funcionario_id WHERE ${f.sql} ORDER BY a.inicio DESC LIMIT 300`).all(...f.args); });
+  r.get('/api/agendamentos', GES, ctx => { const f = filtro(ctx); return ctx.db.prepare(`SELECT a.*, f.nome FROM agendamentos a JOIN funcionarios f ON f.id = a.funcionario_id WHERE ${f.sql} ORDER BY a.inicio DESC LIMIT 300`).all(...f.args); });
   r.get('/api/funcionarios/:id/carreira', GES, ctx => {
     escopoFunc(ctx, ctx.params.id);
     const fu = ctx.db.prepare('SELECT * FROM funcionarios WHERE id = ?').get(ctx.params.id), dados = avaliacao.dadosCompetencias(ctx.db);
@@ -281,7 +305,7 @@ function criarRotas() {
     ctx.db.prepare('UPDATE funcionarios SET nivel_carreira = ?, atualizado_em = ? WHERE id = ?').run(ctx.corpo.nivel, agora(), ctx.params.id);
     log(ctx, 'carreira_decisao_humana', 'funcionario', ctx.params.id, ctx.corpo); return { ok: true };
   });
-  r.get('/api/revisoes', GES, ctx => ctx.db.prepare('SELECT s.*, f.nome FROM solicitacoes_revisao s JOIN funcionarios f ON f.id = s.funcionario_id ORDER BY s.criada_em DESC').all().filter(s => auth.podeVerFuncionario(ctx.db, ctx.usuario, s.funcionario_id)));
+  r.get('/api/revisoes', GES, ctx => ctx.db.prepare('SELECT s.*, f.nome, f.estabelecimento_id FROM solicitacoes_revisao s JOIN funcionarios f ON f.id = s.funcionario_id ORDER BY s.criada_em DESC').all().filter(s => auth.podeVerFuncionario(ctx.db, ctx.usuario, s.funcionario_id) && (!lojaSel(ctx) || s.estabelecimento_id === lojaSel(ctx))));
   r.post('/api/revisoes/:id', GES, ctx => {
     const s = ctx.db.prepare('SELECT * FROM solicitacoes_revisao WHERE id = ?').get(ctx.params.id); if (!s) throw erro(404, 'Não encontrada.');
     escopoFunc(ctx, s.funcionario_id);
@@ -333,13 +357,13 @@ function criarRotas() {
   // ---------- Certificados ----------
   const urlValidacao = (ctx, token) => `${obterConfig(ctx.db, 'comunicacao', {}).linkBase || comunicacao.CONFIG_PADRAO.linkBase}/validar/${token}`;
   const assinaturas = db => obterConfig(db, 'assinaturas', [{ nome: '', cargo: '' }, { nome: '', cargo: '' }, { nome: '', cargo: '' }] /* signatários configurados só na base local (Configurações › Certificados) */);
-  r.get('/api/certificados', GES, ctx => ctx.db.prepare('SELECT numero, sequencia, funcionario_id, nome_funcionario, titulo, categoria, natureza, carga_horaria, concluido_em, emitido_em, status, anterior_numero FROM certificados ORDER BY sequencia DESC').all().filter(c => auth.podeVerFuncionario(ctx.db, ctx.usuario, c.funcionario_id)));
+  r.get('/api/certificados', GES, ctx => { const f = filtro(ctx); return ctx.db.prepare(`SELECT c.numero, c.sequencia, c.funcionario_id, c.nome_funcionario, c.titulo, c.categoria, c.natureza, c.carga_horaria, c.concluido_em, c.emitido_em, c.status, c.anterior_numero, f.estabelecimento_id FROM certificados c JOIN funcionarios f ON f.id = c.funcionario_id WHERE ${f.sql} ORDER BY c.sequencia DESC`).all(...f.args).filter(c => auth.podeVerFuncionario(ctx.db, ctx.usuario, c.funcionario_id)); });
   r.post('/api/certificados', ADM, ctx => {
     const c = ctx.corpo; const res = certificados.emitir(ctx.db, { funcionarioId: c.funcionario_id, titulo: c.titulo, categoria: c.categoria, natureza: c.natureza, cargaHoraria: c.carga_horaria, concluidoEm: c.concluido_em, anteriorNumero: c.anterior_numero || null, usuarioId: ctx.usuario.id, aprovadoPor: ctx.usuario.id });
     comunicacao.enfileirar(ctx.db, { funcionarioId: c.funcionario_id, modelo: 'certificado', chave: `cert:${res.numero}` });
     log(ctx, 'certificado_emitido', 'certificado', res.numero); return { numero: res.numero };
   });
-  r.get('/api/certificados/livro', GES, ctx => ctx.db.prepare('SELECT e.*, c.nome_funcionario, c.titulo FROM certificado_eventos e JOIN certificados c ON c.numero = e.numero ORDER BY e.id DESC LIMIT 500').all());
+  r.get('/api/certificados/livro', GES, ctx => { const f = filtro(ctx); return ctx.db.prepare(`SELECT e.*, c.nome_funcionario, c.titulo FROM certificado_eventos e JOIN certificados c ON c.numero = e.numero JOIN funcionarios f ON f.id = c.funcionario_id WHERE ${f.sql} ORDER BY e.id DESC LIMIT 500`).all(...f.args); });
   r.post('/api/certificados/:numero/eventos', ADM, ctx => { const res = certificados.registrarEvento(ctx.db, ctx.params.numero, ctx.corpo.evento, ctx.usuario.id, ctx.corpo.justificativa); log(ctx, 'certificado_evento', 'certificado', ctx.params.numero, { evento: ctx.corpo.evento }); return { numero: res.numero, status: res.status }; });
   r.get('/api/certificados/:numero/pdf', GES, ctx => {
     const c = certificados.obter(ctx.db, ctx.params.numero); escopoFunc(ctx, c.funcionario_id);
@@ -351,7 +375,7 @@ function criarRotas() {
 
   // ---------- Alertas e comunicação ----------
   r.get('/api/alertas', GES, ctx => {
-    const f = auth.filtroEstabelecimento(ctx.usuario, 'a.estabelecimento_id');
+    const f = filtro(ctx, 'a.estabelecimento_id');
     const cond = [`(${f.sql} OR a.estabelecimento_id IS NULL)`], args = [...f.args];
     if (ctx.query.cor) { cond.push('a.cor = ?'); args.push(ctx.query.cor); }
     cond.push(ctx.query.status ? 'a.status = ?' : "a.status IN ('aberto','em_andamento')"); if (ctx.query.status) args.push(ctx.query.status);
@@ -360,7 +384,7 @@ function criarRotas() {
   r.get('/api/alertas/:id/historico', GES, ctx => ctx.db.prepare('SELECT * FROM alerta_historico WHERE alerta_id = ? ORDER BY id').all(ctx.params.id));
   r.post('/api/alertas/gerar', GES, ctx => alertas.gerar(ctx.db));
   r.post('/api/alertas/:id/status', GES, ctx => { const res = alertas.alterarStatus(ctx.db, ctx.params.id, ctx.corpo.status, ctx.usuario.id, ctx.corpo.comentario); log(ctx, 'alerta_status', 'alerta', ctx.params.id, res); return res; });
-  r.get('/api/notificacoes', ADM, ctx => ctx.db.prepare('SELECT n.*, f.nome FROM notificacoes n JOIN funcionarios f ON f.id = n.funcionario_id ORDER BY n.criada_em DESC LIMIT 300').all());
+  r.get('/api/notificacoes', ADM, ctx => { const f = filtro(ctx); return ctx.db.prepare(`SELECT n.*, f.nome FROM notificacoes n JOIN funcionarios f ON f.id = n.funcionario_id WHERE ${f.sql} ORDER BY n.criada_em DESC LIMIT 300`).all(...f.args); });
   r.post('/api/notificacoes/processar', ADM, async ctx => comunicacao.processarFila(ctx.db, ctx.adaptadorMensagens, { horaLocal: ctx.corpo.horaLocal }));
 
   // ---------- Integrações ----------
@@ -372,11 +396,11 @@ function criarRotas() {
   r.get('/api/integracoes/ponto/modelo.:formato', GES, ctx => exportar(ctx, 'modelo_importacao_ponto', integracoes.modeloPonto(), ctx.params.formato));
   r.post('/api/integracoes/ponto/importar', ADM, ctx => { const res = integracoes.importarPonto(ctx.db, integracoes.lerLinhasPonto(lerArquivo(ctx)), { aplicar: ctx.query.aplicar === '1' }); if (!res.previa) log(ctx, 'ponto_importado', 'ponto', res.lote, res.resumo); return res; });
   r.post('/api/integracoes/ponto/mapear', ADM, ctx => { const res = integracoes.mapear(ctx.db, { externoId: ctx.corpo.externo_id, funcionarioId: ctx.corpo.funcionario_id }); log(ctx, 'ponto_mapeado', 'funcionario', ctx.corpo.funcionario_id); return res; });
-  r.get('/api/integracoes/ponto/divergencias', GES, ctx => integracoes.divergencias(ctx.db, { inicio: ctx.query.inicio, fim: ctx.query.fim, estabelecimentoId: ctx.usuario.estabelecimento_id || ctx.query.estabelecimento_id || null }));
+  r.get('/api/integracoes/ponto/divergencias', GES, ctx => integracoes.divergencias(ctx.db, { inicio: ctx.query.inicio, fim: ctx.query.fim, estabelecimentoId: lojaSel(ctx) || ctx.query.estabelecimento_id || null }));
   r.post('/api/integracoes/escala5x2/importar', ADM, ctx => { const res = cadastro.importarEscala5x2(ctx.db, ctx.bruto.toString('utf8'), { estabelecimentoId: ctx.query.estabelecimento_id, aplicar: ctx.query.aplicar === '1' }); if (!res.previa) log(ctx, 'escala5x2_importada', 'funcionario', null, { linhas: res.linhas }); return res; });
 
   // ---------- Equipes ----------
-  r.get('/api/equipes/sugestao', GES, ctx => equipes.sugerirTimes(ctx.db, ctx.usuario.estabelecimento_id || ctx.query.estabelecimento_id));
+  r.get('/api/equipes/sugestao', GES, ctx => equipes.sugerirTimes(ctx.db, lojaSel(ctx) || ctx.query.estabelecimento_id));
   r.post('/api/equipes/aplicar', GES, ctx => {
     const div = ctx.corpo.divisao || {};
     transacao(ctx.db, () => { for (const [id, t] of Object.entries(div)) { escopoFunc(ctx, id); if (!['1', '2', ''].includes(t)) throw erro(400, 'Time inválido.'); ctx.db.prepare('UPDATE funcionarios SET time_almoco = ?, atualizado_em = ? WHERE id = ?').run(t, agora(), id); } });
@@ -385,26 +409,26 @@ function criarRotas() {
 
   // ---------- Relatórios ----------
   r.get('/api/relatorios/painel', GES, ctx => {
-    const f = auth.filtroEstabelecimento(ctx.usuario), q = (sql, ...a) => ctx.db.prepare(sql).get(...f.args, ...a).n;
+    const f = filtro(ctx), q = (sql, ...a) => ctx.db.prepare(sql).get(...f.args, ...a).n;
     return {
       funcionarios: q(`SELECT COUNT(*) n FROM funcionarios f WHERE f.ativo = 1 AND ${f.sql}`),
-      alertas: Object.fromEntries(['vermelho', 'laranja', 'azul', 'verde'].map(c => [c, ctx.db.prepare(`SELECT COUNT(*) n FROM alertas a WHERE a.status IN ('aberto','em_andamento') AND a.cor = ? AND (${auth.filtroEstabelecimento(ctx.usuario, 'a.estabelecimento_id').sql} OR a.estabelecimento_id IS NULL)`).get(c, ...f.args).n])),
+      alertas: Object.fromEntries(['vermelho', 'laranja', 'azul', 'verde'].map(c => [c, ctx.db.prepare(`SELECT COUNT(*) n FROM alertas a WHERE a.status IN ('aberto','em_andamento') AND a.cor = ? AND (${filtro(ctx, 'a.estabelecimento_id').sql} OR a.estabelecimento_id IS NULL)`).get(c, ...f.args).n])),
       provasPendentes: q(`SELECT COUNT(*) n FROM provas p JOIN funcionarios f ON f.id = p.funcionario_id WHERE p.status IN ('disponivel','em_andamento') AND ${f.sql}`),
       revisoesPendentes: q(`SELECT COUNT(*) n FROM provas p JOIN funcionarios f ON f.id = p.funcionario_id WHERE p.pendente_revisao = 1 AND ${f.sql}`),
       questoes: Object.fromEntries(ctx.db.prepare('SELECT status, COUNT(*) n FROM questoes GROUP BY status').all().map(x => [x.status, x.n])),
-      certificados: ctx.db.prepare("SELECT COUNT(*) n FROM certificados WHERE status = 'emitido'").get().n,
+      certificados: q(`SELECT COUNT(*) n FROM certificados c JOIN funcionarios f ON f.id = c.funcionario_id WHERE c.status = 'emitido' AND ${f.sql}`),
       feriasProximas: q(`SELECT COUNT(*) n FROM ferias fe JOIN funcionarios f ON f.id = fe.funcionario_id WHERE fe.status IN ('programada','aprovada') AND fe.inicio BETWEEN date('now') AND date('now','+60 days') AND ${f.sql}`),
     };
   });
   // Relatório de equipe SEM notas individuais (apto a ser compartilhado).
   r.get('/api/relatorios/equipe', GES, ctx => {
-    const f = auth.filtroEstabelecimento(ctx.usuario);
+    const f = filtro(ctx);
     const funcs = ctx.db.prepare(`SELECT f.* FROM funcionarios f WHERE f.ativo = 1 AND ${f.sql} ${ctx.query.estabelecimento_id ? 'AND f.estabelecimento_id = ?' : ''}`).all(...f.args, ...(ctx.query.estabelecimento_id ? [ctx.query.estabelecimento_id] : []));
     const col = CR.analisarColetivo(funcs, avaliacao.dadosCompetencias(ctx.db));
     return { pessoas: funcs.length, competencias: col.linhas.map(l => ({ competencia: l.competencia, exigidaPor: l.exigidaPor, autonomos: l.qtdAutonomos, abaixoDaMeta: l.abaixo.length, naoAvaliados: l.naoAvaliados.length, dependenciaEspecialista: l.dependenciaEspecialista })), criticas: col.criticas, semCoberturaNoAlmoco: col.semCoberturaNoAlmoco };
   });
   r.get('/api/relatorios/exportar/:tipo', GES, ctx => {
-    const formato = ctx.query.formato === 'xlsx' ? 'xlsx' : 'csv', f = auth.filtroEstabelecimento(ctx.usuario);
+    const formato = ctx.query.formato === 'xlsx' ? 'xlsx' : 'csv', f = filtro(ctx);
     const funcs = ctx.db.prepare(`SELECT f.*, e.nome AS est FROM funcionarios f JOIN estabelecimentos e ON e.id = f.estabelecimento_id WHERE f.ativo = 1 AND ${f.sql} ORDER BY f.nome`).all(...f.args);
     let linhas;
     if (ctx.params.tipo === 'ferias') {
@@ -421,6 +445,64 @@ function criarRotas() {
     } else throw erro(404, 'Relatório inexistente.');
     log(ctx, 'relatorio_exportado', 'relatorio', ctx.params.tipo, { formato });
     exportar(ctx, `relatorio_${ctx.params.tipo}_${D.hoje()}`, linhas, formato);
+  });
+
+  // ---------- Mundial Evolution ----------
+  // Painel administrativo: índices por loja (sem lista de pessoas). Gerente: a própria loja + índice coletivo das demais, se autorizado.
+  const semPessoas = res => ({ ...res, P: undefined, participantes: undefined, totalParticipantes: res.participantes.length });
+  r.get('/api/evolution/painel', GES, ctx => {
+    const escopo = lojasEscopo(ctx), res = evolution.calcular(ctx.db, { temporadaId: ctx.query.temporada_id || null, lojas: escopo });
+    const out = semPessoas(res);
+    if (ctx.usuario.papel !== 'admin' && escopo) {
+      out.comparativo = res.P.gerenteVeComparativo ? evolution.calcular(ctx.db, { temporadaId: ctx.query.temporada_id || null }).lojas.filter(l => !escopo.includes(l.id)).map(l => ER.protegerColetivo(l, res.P)) : [];
+    }
+    out.temporadas = evolution.temporadas(ctx.db);
+    // Galeria: contagem agregada por loja (sem nomes) das medalhas da temporada.
+    const cont = ctx.db.prepare("SELECT codigo, estabelecimento_id, COUNT(*) n FROM ev_conquistas WHERE tipo = 'medalha' AND temporada_id IS ? GROUP BY codigo, estabelecimento_id").all(res.temporada?.id || null).filter(x => !escopo || escopo.includes(x.estabelecimento_id));
+    out.medalhas = ER.MEDALHAS.map(([codigo, nome]) => { const porLoja = cont.filter(x => x.codigo === codigo); return { codigo, nome, porLoja, total: porLoja.reduce((a, x) => a + x.n, 0) }; });
+    return out;
+  });
+  // Painel coletivo motivacional (tablets/monitores): somente dados coletivos protegidos; acessível a todos os perfis logados.
+  r.get('/api/evolution/coletivo', TODOS, ctx => {
+    const escopo = ctx.usuario.papel === 'funcionario' ? null : lojasEscopo(ctx);
+    const res = evolution.calcular(ctx.db, {});
+    const lojas = res.lojas.filter(l => !escopo || escopo.includes(l.id)).map(l => ER.protegerColetivo(l, res.P));
+    return { lema: ER.LEMA, temporada: res.temporada && { nome: res.temporada.nome, inicio: res.temporada.inicio, fim: res.temporada.fim }, lojas,
+      missaoMundial: res.missaoMundial, reconhecimentos: res.reconhecimentos.map(x => ({ codigo: x.codigo, nome: x.nome, situacao: x.situacao, vencedores: x.vencedores })) };
+  });
+  r.get('/api/evolution/meu', FUNC, ctx => evolution.individual(ctx.db, ctx.usuario.funcionario_id));
+  r.get('/api/evolution/funcionario/:id', GES, ctx => { escopoFunc(ctx, ctx.params.id); return evolution.individual(ctx.db, ctx.params.id); });
+  r.get('/api/evolution/lideranca', GES, ctx => evolution.lideranca(ctx.db, lojasEscopo(ctx)));
+  r.get('/api/evolution/parametros', GES, ctx => ({ atual: evolution.parametros(ctx.db), historico: ctx.usuario.papel === 'admin' ? evolution.historicoParametros(ctx.db) : [], indicadores: ER.INDICADORES, rotulosPontos: ER.PONTOS_ROTULO, medalhas: ER.MEDALHAS, missoes: ER.MISSOES }));
+  r.put('/api/evolution/parametros', ADM, ctx => { const res = evolution.salvarParametros(ctx.db, ctx.corpo.parametros || {}, { justificativa: ctx.corpo.justificativa, usuarioId: ctx.usuario.id }); log(ctx, 'evolution_parametros', 'evolution', String(res.versao), { justificativa: ctx.corpo.justificativa }); return res; });
+  r.get('/api/evolution/temporadas', GES, ctx => evolution.temporadas(ctx.db));
+  r.post('/api/evolution/temporadas', ADM, ctx => { const res = evolution.criarTemporada(ctx.db, ctx.corpo); log(ctx, 'temporada_criada', 'temporada', res.id); return res; });
+  r.post('/api/evolution/temporadas/:id/encerrar', ADM, ctx => { const res = evolution.encerrarTemporada(ctx.db, ctx.params.id, ctx.usuario.id); log(ctx, 'temporada_encerrada', 'temporada', ctx.params.id); return res; });
+  r.get('/api/evolution/elegibilidade', GES, ctx => {
+    const P = evolution.parametros(ctx.db), t = evolution.temporada(ctx.db, null);
+    const { participantes } = evolution.montarParticipantes(ctx.db, t, lojasEscopo(ctx), P);
+    const f = filtro(ctx, 'e.estabelecimento_id');
+    return { participantes: participantes.map(p => ({ id: p.id, nome: p.nome, estabelecimento_id: p.estabelecimento_id, funcao: p.funcao, funcoes: p.funcoes, elegivel: p.elegivel, origem: p.origemElegibilidade, situacao: ER.situacaoCompeticao(p, P), participacao: Math.round(100 * p.participacao) })),
+      funcoesElegiveis: P.funcoesElegiveis,
+      historico: ctx.db.prepare(`SELECT e.*, u.nome AS responsavel, COALESCE(fn.nome, fu.nome) AS alvo FROM ev_elegibilidade e LEFT JOIN usuarios u ON u.id = e.responsavel_id LEFT JOIN funcionarios fn ON fn.id = e.alvo_id LEFT JOIN funcoes fu ON fu.id = e.alvo_id WHERE (${f.sql} OR e.estabelecimento_id IS NULL) ORDER BY e.registrado_em DESC`).all(...f.args) };
+  });
+  r.post('/api/evolution/elegibilidade', ADM, ctx => { const res = evolution.registrarElegibilidade(ctx.db, ctx.corpo, ctx.usuario.id); log(ctx, 'elegibilidade', ctx.corpo.alvo_tipo, ctx.corpo.alvo_id, { participa: !!ctx.corpo.participa, justificativa: ctx.corpo.justificativa }); return res; });
+  r.get('/api/evolution/pontos', GES, ctx => { const f = filtro(ctx, 'p.estabelecimento_id'); return ctx.db.prepare(`SELECT p.*, fn.nome FROM ev_pontos p LEFT JOIN funcionarios fn ON fn.id = p.funcionario_id WHERE ${f.sql} ORDER BY p.data DESC, p.criado_em DESC LIMIT 300`).all(...f.args); });
+  r.post('/api/evolution/pontos/:id/estorno', ADM, ctx => { const res = evolution.estornar(ctx.db, ctx.params.id, ctx.corpo.justificativa, ctx.usuario.id); log(ctx, 'pontos_estorno', 'ev_pontos', ctx.params.id, { justificativa: ctx.corpo.justificativa }); return res; });
+  r.post('/api/evolution/sincronizar', GES, ctx => { const res = evolution.sincronizarPontos(ctx.db); log(ctx, 'evolution_sincronizar', 'evolution', null, res); return res; });
+  r.get('/api/evolution/colaboracoes', GES, ctx => { const f = filtro(ctx, 'm.estabelecimento_id'); return ctx.db.prepare(`SELECT c.*, m.nome AS mentor, a.nome AS aprendiz FROM ev_colaboracoes c JOIN funcionarios m ON m.id = c.mentor_id LEFT JOIN funcionarios a ON a.id = c.aprendiz_id WHERE ${f.sql} ORDER BY c.data DESC LIMIT 200`).all(...f.args); });
+  r.post('/api/evolution/colaboracoes', GES, ctx => { escopoFunc(ctx, ctx.corpo.mentor_id); const res = evolution.registrarColaboracao(ctx.db, ctx.corpo, ctx.usuario); log(ctx, 'colaboracao_validada', 'funcionario', ctx.corpo.mentor_id, { tipo: ctx.corpo.tipo }); return res; });
+  // Exportação com denominadores, critérios, período, estabelecimento e data de emissão — respeita o seletor e as permissões.
+  r.get('/api/evolution/exportar', GES, ctx => {
+    const res = evolution.calcular(ctx.db, { lojas: lojasEscopo(ctx) }), formato = ctx.query.formato === 'xlsx' ? 'xlsx' : 'csv';
+    const linhas = [['Emitido em', D.br(D.hoje()), 'Período', `${D.br(res.periodo.inicio)} a ${D.br(res.periodo.referencia)}`, 'Parâmetros', `v${res.parametros.versao}${res.parametros.provisorio ? ' (provisórios)' : ''}`],
+      ['Estabelecimento', 'Indicador', 'Peso', 'Média', 'Participantes com dado', 'Denominador', 'Cobertura %', 'Pendentes', 'Não aplicável', 'Contribuição']];
+    for (const l of res.lojas) {
+      for (const i of Object.values(l.idx.indicadores)) linhas.push([l.nome, i.nome, i.peso, i.media ?? 'sem dado', i.n, i.base, i.cobertura ?? '', i.pendentes, i.naoAplicavel, i.contribuicao ?? '']);
+      linhas.push([l.nome, 'IEM', 100, l.idx.iem ?? 'sem dado', l.idx.elegiveis, l.idx.participantes, l.idx.coberturaMedia, '', '', `${l.idx.status} • confiabilidade ${l.idx.confiabilidade}`]);
+    }
+    log(ctx, 'relatorio_exportado', 'relatorio', 'evolution', { formato, estab: lojaSel(ctx) });
+    exportar(ctx, `relatorio_evolution_${D.hoje()}`, linhas, formato);
   });
 
   // ---------- Sistema ----------

@@ -9,6 +9,7 @@ const ferias = require('../src/modulos/ferias');
 const avaliacao = require('../src/modulos/avaliacao');
 const certificados = require('../src/modulos/certificados');
 const alertas = require('../src/modulos/alertas');
+const evolution = require('../src/modulos/evolution');
 
 const SENHAS_DEMO = { admin: 'demo-admin-2026', gerente1: 'demo-gerente-2026', avaliador: 'demo-avaliador-2026', carla: 'demo-func-2026', hugo: 'demo-func-2026' };
 
@@ -26,6 +27,7 @@ function popular(db, { hoje = D.hoje() } = {}) {
     ['Kleber Demo', 'loja1', 'Ótico', anos(10), '', 1, 0, 0], ['Lia Demo', 'loja1', 'Escritório', anos(7), '', 0, 0, 0],
     ['Marcos Demo', 'loja2', 'Gerente', anos(8), '1', 1, 0, 1], ['Nina Demo', 'loja2', 'Vendedor', anos(3), '1', 0, 0, 0],
     ['Otávio Demo', 'loja2', 'Vendedor', anos(1, -100), '2', 0, 0, 0], ['Priscila Demo', 'loja2', 'Vendedor', anos(4), '2', 1, 0, 0],
+    ['Rita Demo', 'loja2', 'Caixa', anos(3, 20), '', 0, 0, 0], ['Sara Demo', 'loja2', 'Ourives', anos(6), '', 0, 0, 0],
   ];
   const ids = {};
   for (const [nome, loja, funcao, admissao, time, mentor, novato, responde] of pessoas) {
@@ -43,7 +45,7 @@ function popular(db, { hoje = D.hoje() } = {}) {
   }
   // Níveis demonstrados (fictícios) com evidência, e algumas competências deliberadamente não avaliadas.
   const comps = Object.entries(b.comp);
-  const nivelPara = { Ana: 4, Bruno: 4, Diego: 4, Fábio: 3, Gabi: 3, Carla: 3, Elisa: 2, Kleber: 4, Marcos: 4, Priscila: 4, Nina: 3, Otávio: 2, Joana: 3, Lia: 3 };
+  const nivelPara = { Ana: 4, Bruno: 4, Diego: 4, Fábio: 3, Gabi: 3, Carla: 3, Elisa: 2, Kleber: 4, Marcos: 4, Priscila: 4, Nina: 3, Otávio: 2, Joana: 3, Lia: 3, Rita: 3, Sara: 3 };
   for (const [nome, base] of Object.entries(nivelPara)) comps.forEach(([cod, cid], i) => {
     if ((nome === 'Elisa' && i > 6) || (nome === 'Otávio' && i % 3 === 0)) return; // não avaliadas: não viram zero
     const nivel = Math.max(1, Math.min(5, base + ((i * 7 + nome.length) % 9 === 0 ? -1 : (i * 5 + nome.length) % 4 === 0 ? 1 : 0)));
@@ -67,7 +69,67 @@ function popular(db, { hoje = D.hoje() } = {}) {
   certificados.emitir(db, { funcionarioId: ids.Diego, titulo: 'Excelência no Atendimento — Módulo 1 (demonstração)', categoria: 'atendimento', natureza: 'conclusao', cargaHoraria: 4, concluidoEm: hoje, usuarioId: adminId, aprovadoPor: adminId });
   db.prepare("INSERT INTO ausencias (id, funcionario_id, tipo, inicio, fim, observacao, criado_em) VALUES (?,?,?,?,?,?,?)").run(novoId(), ids.Fábio, 'treinamento', D.somarDias(hoje, 10), D.somarDias(hoje, 10), 'Treinamento externo fictício', agora());
   alertas.gerar(db, hoje);
+  popularEvolution(db, { hoje, ids, b, adminId, provaDiego: p1.id });
   return { ids, senhas: SENHAS_DEMO };
+}
+
+// Mundial Evolution: temporadas trimestrais, Marco Zero, reavaliações, avaliações práticas, planos e colaborações — tudo FICTÍCIO.
+// Lojas de tamanhos e composições diferentes (Loja 1: 10 elegíveis + integração + funções fora da competição; Loja 2: 5 elegíveis + ourives).
+function popularEvolution(db, { hoje, ids, b, adminId, provaDiego }) {
+  const tri = Math.floor((Number(hoje.slice(5, 7)) - 1) / 3), iniT = `${hoje.slice(0, 4)}-${String(tri * 3 + 1).padStart(2, '0')}-01`;
+  const fimT = D.somarDias(D.somarMeses(iniT, 3), -1), iniAnt = D.somarMeses(iniT, -3), fimAnt = D.somarDias(iniT, -1);
+  const nomeT = i => `Temporada T${Math.floor((Number(i.slice(5, 7)) - 1) / 3) + 1}/${i.slice(0, 4)}`;
+  const tAnt = evolution.criarTemporada(db, { nome: nomeT(iniAnt), inicio: iniAnt, fim: fimAnt }).id;
+  evolution.criarTemporada(db, { nome: nomeT(iniT), inicio: iniT, fim: fimT });
+  const ontem = D.somarDias(hoje, -1), dentro = k => { const d = D.somarDias(iniT, k); return d < hoje ? d : ontem; }, antes = k => D.somarDias(iniAnt, k);
+  const ts = d => `${d}T14:00:00.000Z`;
+  // Bruno acumula a função de Caixa (conta uma única vez no índice).
+  db.prepare('INSERT INTO funcionario_funcoes (funcionario_id, funcao_id) VALUES (?,?)').run(ids.Bruno, b.funcoes.Caixa);
+  const prova = (fid, modulo, tipo, acerto, data, planoOrigemId = null) => {
+    const pr = avaliacao.criarProva(db, { funcionarioId: fid, modulo, tipo, planoOrigemId });
+    const it = avaliacao.iniciarProva(db, pr.id, fid).itens, reais = JSON.parse(db.prepare('SELECT itens FROM provas WHERE id = ?').get(pr.id).itens);
+    it.forEach((x, i) => { const g = reais[i].gabarito, certo = (i * 37 + fid.charCodeAt(0)) % 100 < acerto; avaliacao.salvarResposta(db, pr.id, fid, i, certo ? g : (x.tipo === 'vf' ? !g : (g + 1) % x.alternativas.length)); });
+    avaliacao.finalizarProva(db, pr.id, fid);
+    db.prepare('UPDATE provas SET criada_em = ?, disponivel_em = ?, iniciada_em = ?, finalizada_em = ? WHERE id = ?').run(ts(data), data, ts(data), ts(data), pr.id);
+    return pr.id;
+  };
+  const pratica = (fid, pct, data) => {
+    const atende = Math.floor(pct / 10), parcial = pct % 10 >= 5 ? 1 : 0;
+    const itens = Array.from({ length: 10 }, (_, i) => ({ criterio: `Critério ${i + 1}`, resultado: i < atende ? 'atende' : i < atende + parcial ? 'parcial' : 'nao_atende', evidencia: i < atende ? '' : 'Observação fictícia de demonstração.' }));
+    db.prepare("INSERT INTO avaliacoes_observadas (id, funcionario_id, tipo, avaliador_id, itens, observacoes, ciclo, status, criada_em, concluida_em) VALUES (?,?,'pratica',?,?,?,?,'concluida',?,?)")
+      .run(novoId(), fid, adminId, JSON.stringify(itens), 'Avaliação fictícia de demonstração.', data.slice(0, 7), ts(data), ts(data));
+  };
+  // [nome, prática atual, Marco Zero atendimento, reavaliação, cultura, plano]  (null = não realizado → "pendente", nunca zero)
+  const perfis = [
+    ['Ana', 92, 80, 90, 88, 'prazo'], ['Bruno', 85, 70, 85, 75, 'prazo'], ['Carla', 70, null, null, null, null], ['Diego', 88, 'existente', 86, 80, 'prazo'],
+    ['Elisa', 60, 45, null, null, 'atraso'], ['Fábio', 78, 60, 74, 70, 'prazo'], ['Gabi', 82, 72, 80, 82, null], ['Íris', 65, 55, null, null, null], ['Joana', 80, 65, 76, 72, 'prazo'],
+    ['Kleber', 90, null, null, 85, null],
+    ['Marcos', 94, 82, 93, 90, 'prazo'], ['Nina', 84, 65, 82, 85, 'prazo'], ['Otávio', 72, 48, 70, 60, 'prazo'], ['Priscila', 90, 88, 92, 86, 'prazo'], ['Rita', 86, 70, 84, 80, null],
+  ];
+  perfis.forEach(([nome, prat, marco, reav, cult, plano], i) => {
+    const fid = ids[nome];
+    if (prat != null) { pratica(fid, Math.max(40, prat - 8), antes(40 + i)); pratica(fid, prat, dentro(15 + i)); }
+    let diag = null;
+    if (marco === 'existente') { diag = provaDiego; db.prepare('UPDATE provas SET criada_em = ?, disponivel_em = ?, iniciada_em = ?, finalizada_em = ? WHERE id = ?').run(ts(antes(30)), antes(30), ts(antes(30)), ts(antes(30)), diag); }
+    else if (marco != null) diag = prova(fid, 'atendimento', 'diagnostica', marco, antes(30 + i));
+    if (diag) {
+      const pl = db.prepare("SELECT id FROM planos WHERE prova_id = ?").get(diag);
+      if (pl && plano) db.prepare('UPDATE planos SET reavaliar_em = ? WHERE id = ?').run(dentro(plano === 'prazo' ? 40 : 20), pl.id);
+      if (reav != null) prova(fid, 'atendimento', 'direcionada', reav, dentro(30 + (i % 5)), pl?.id || null);
+    }
+    if (cult != null) prova(fid, 'cultura', 'diagnostica', cult, dentro(10 + i));
+  });
+  // Colaborações validadas (mentorias), inclusive entre lojas — evidência do indicador de colaboração e da Missão Mundial.
+  const colab = (tipo, m, a, k, desc) => evolution.registrarColaboracao(db, { tipo, mentor_id: ids[m], aprendiz_id: a ? ids[a] : null, data: dentro(k), descricao: desc }, { id: adminId });
+  colab('mentoria', 'Ana', 'Hugo', 5, 'Mentoria de integração: etapas do método de atendimento (fictícia).');
+  colab('mentoria', 'Diego', 'Elisa', 12, 'Acompanhamento em atendimento consultivo (fictícia).');
+  colab('mentoria', 'Priscila', 'Otávio', 9, 'Mentoria em pós-venda (fictícia).');
+  colab('mentoria', 'Marcos', 'Carla', 18, 'Mentoria entre lojas: negociação (fictícia).');
+  colab('mentoria', 'Ana', 'Nina', 21, 'Mentoria entre lojas: organização da loja (fictícia).');
+  colab('compartilhamento', 'Kleber', null, 7, 'Treinamento rápido sobre lentes para a equipe (fictício).');
+  colab('treinamento_ministrado', 'Nina', null, 14, 'Treinamento sobre a história da empresa (fictício).');
+  evolution.sincronizarPontos(db, hoje);
+  evolution.encerrarTemporada(db, tAnt, adminId);
 }
 
 module.exports = { popular, SENHAS_DEMO };

@@ -6,6 +6,15 @@
 2. Fabiano testa a plataforma em modo demonstração (`iniciar_plataforma.bat`).
 3. Resolver `PENDENCIAS.md` itens 1–7.
 
+## Mundial Evolution — próximos passos
+
+- Validar pesos, metas, faixas e pontuação (hoje provisórios, versão 0) e concluir o Marco Zero.
+- Histórico de lotação (transferências com data) e data de desligamento no cadastro.
+- Regras automáticas para "cobertura técnica" e "toda a equipe concluiu módulo obrigatório".
+- Competências técnicas por segmento (ótica, joias, relógios, casa/decoração) para ativar as medalhas de especialista.
+- Evolução mensal do IEM em gráfico (exige fechamentos mensais registrados).
+- Painel coletivo em modo quiosque dedicado (usuário de exibição) para monitores das lojas.
+
 ## Próximos incrementos
 
 - **Base real**: criar a base de produção (sem `--demo`), usuário admin real, importar funcionários do backup da escala e o relatório de férias.

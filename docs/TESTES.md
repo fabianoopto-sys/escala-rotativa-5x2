@@ -19,10 +19,13 @@ Requisitos: Node.js ≥ 22.5; Python 3 com Playwright (`pip install playwright`)
 | `testes/beta_check.py` | BETA usa chave isolada e não toca `mundial_escalas_v2` | aprovado |
 | `plataforma/testes/ferias_regras.test.js` | CLT arts. 130–145, última data segura, alertas | 9/9 |
 | `plataforma/testes/integracao.test.js` | HTTP real: cabeçalhos, bloqueio de login, CSRF, permissões por papel e loja, quiosque ponta a ponta sem gabarito, idempotência, nota imutável, 8 certificados simultâneos sem duplicidade, PDF, validação, cancelamento, férias inválidas, importação inválida, relatório sem notas, auditoria imutável, retentativas de mensagem, backup | 11/11 |
-| `testes/plataforma_e2e.py` | Navegador: todas as telas por perfil, simulação de férias, quiosque no tablet, passaporte no celular, validação pública, responsividade 320/768/1920 px, layout da tela de férias (botão, datas, cartões), sem erros de JS | 76/76 |
+| `plataforma/testes/evolution_regras.test.js` | Evolution (regras puras): equipes de tamanhos diferentes, exemplo 800 × 900, composição funcional, loja sem participantes, avaliações insuficientes, zero × sem dado × pendente × não aplicável, competência não aplicável, Marco Zero (antimanipulação), repetição de provas, preliminar, férias/integração/inelegíveis, missões proporcionais, Missão Mundial cooperativa, empate técnico, medalhas, privacidade em equipe pequena, níveis e pesos | 16/16 |
+| `plataforma/testes/evolution_integracao.test.js` | HTTP: seletor global (separação e consolidado = soma), persistência da preferência, permissões por loja (cabeçalho, parâmetro, exportação), exportação filtrada com denominadores, IEM proporcional na demonstração, função dupla contada uma vez, pontos sem duplicidade/imutáveis/estorno, elegibilidade sem retroatividade, versionamento dos pesos, temporada congelada, privacidade do painel coletivo, colaboração entre lojas, liderança por loja | 10/10 |
+| `testes/plataforma_e2e.py` | Navegador: todas as telas por perfil, simulação de férias, quiosque, passaporte, validação pública, layout de férias, **seletor global (separação, persistência após recarregar, Evolution filtrado) em 320/390/768/901/1024/1280/1366/1920 px**, Missão Mundial com o lema, galeria, reconhecimentos, painel coletivo sem nomes, seletor fixo do gerente, sem erros de JS | 130/130 |
+| `testes/plataforma_ux.py` | Auditoria de UX (docs/PADRAO_VISUAL.md): todas as telas e diálogos por perfil, também com uma loja selecionada, em 12 aparelhos (notebooks, iPad, Galaxy Tab A9/A9+, celular, 320, 901, 1920 px): rolagem lateral, botões quebrados, alvos de toque, datas/códigos/valores quebrados, contraste AA, erros de JS | 483 verificações, 0 problemas |
 
-Só a plataforma: `cd plataforma && node --test testes/`.
+Só a plataforma: `cd plataforma && node --test testes/` (46 testes).
 
 ## Não coberto (manual)
 
-Safari/iOS real, tablets Samsung A9, impressão física, rede local com HTTPS.
+Safari/iOS real, tablets Samsung A9/A9+ físicos (só emulação de tamanho e toque no Chrome), leitores de tela, impressão física, rede local com HTTPS.

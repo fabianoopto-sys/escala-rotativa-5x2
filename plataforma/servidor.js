@@ -22,7 +22,7 @@ function iniciar({ porta = 8080, host = '127.0.0.1', arquivoBanco, demo = false,
     try {
       avaliacao.disponibilizarProvas(db);
       const hoje = new Date().toISOString().slice(0, 10);
-      if (ultimoDia !== hoje) { alertas.gerar(db); ultimoDia = hoje; }
+      if (ultimoDia !== hoje) { alertas.gerar(db); require('./src/modulos/evolution').sincronizarPontos(db); ultimoDia = hoje; }
       await comunicacao.processarFila(db, adaptadorMensagens);
     } catch (e) { console.error('[agendador]', e.message); }
   };

@@ -59,7 +59,7 @@ function carregarSessao(db, ctx) {
   if (!token) return null;
   const s = db.prepare('SELECT * FROM sessoes WHERE token_hash = ? AND encerrada = 0').get(sha256(token));
   if (!s || s.expira_em < agora()) return null;
-  const u = db.prepare('SELECT id, login, nome, papel, funcionario_id, estabelecimento_id, ativo, trocar_senha FROM usuarios WHERE id = ?').get(s.usuario_id);
+  const u = db.prepare('SELECT id, login, nome, papel, funcionario_id, estabelecimento_id, ativo, trocar_senha, pref_estabelecimento FROM usuarios WHERE id = ?').get(s.usuario_id);
   if (!u || !u.ativo) return null;
   return { sessao: s, usuario: u };
 }

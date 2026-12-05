@@ -13,6 +13,14 @@ Nada aqui foi inventado no sistema: cada item aparece como campo vazio, alerta o
 7. **Onde hospedar** a plataforma (computador da loja com acesso pela rede, ou servidor) e HTTPS para os tablets.
 8. **Composição real dos times** e datas de admissão (a escala já aceita pelo cadastro).
 
+## Mundial Evolution (parâmetros provisórios em uso)
+
+17. **Validar a metodologia** de `GAMIFICACAO.md`: pesos do IEM, meta de conhecimento (70), limiar de excelência (85), cobertura mínima (60%), margem de empate (3), participação mínima (50%), integração (60 dias), mínimo de privacidade (3), pontos, níveis, faixas e metas das missões.
+18. **Elegibilidade**: confirmar que Gerente, Sub Gerente, Vendedor e Caixa são as funções da competição inicial.
+19. **Marco Zero**: definir quando se considera concluído e calibrado (até lá, resultados preliminares).
+20. **Transferências e desligamentos**: o cadastro ainda não guarda histórico de lotação nem data de desligamento.
+21. **Declaração formal de missão** da empresa (o lema da Missão Mundial não a substitui).
+
 ## Integrações
 
 9. **Easydots**: documentação oficial da API e credenciais (hoje: importação por arquivo Excel/CSV com modelo próprio).

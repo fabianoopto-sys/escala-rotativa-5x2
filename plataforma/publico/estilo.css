@@ -9,6 +9,8 @@
   --raio: 10px; --raio-p: 8px; --sombra: 0 1px 3px rgba(40, 30, 10, .08), 0 4px 14px rgba(40, 30, 10, .05);
   --esp-1: .25rem; --esp-2: .5rem; --esp-3: .75rem; --esp-4: 1rem; --esp-5: 1.5rem;
   --fonte-p: .8rem; --fonte-pp: .75rem; --alvo: 40px; --largura-menu: 230px;
+  /* Identidade dos estabelecimentos (vem do cadastro; estes são os iniciais). Nunca usar como cor de alerta. */
+  --loja-1: #2563EB; --loja-2: #0D9488; --cor-loja: var(--ouro);
 }
 
 /* 2. Base --------------------------------------------------------------- */
@@ -29,7 +31,11 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 /* 3. Estrutura ---------------------------------------------------------- */
 .demo-faixa { background: repeating-linear-gradient(45deg, #fff3d6, #fff3d6 10px, #fdeec4 10px, #fdeec4 20px); color: var(--ouro-escuro); text-align: center; font-size: var(--fonte-p); padding: var(--esp-1) var(--esp-2); }
-.topo { display: flex; align-items: center; gap: var(--esp-3); padding: var(--esp-2) var(--esp-4); background: var(--papel); border-bottom: 1px solid var(--linha); position: sticky; top: 0; z-index: 5; }
+.topo { display: flex; flex-wrap: wrap; align-items: center; gap: var(--esp-2) var(--esp-3); padding: var(--esp-2) var(--esp-4); background: var(--papel); border-bottom: 3px solid var(--cor-loja); position: sticky; top: 0; z-index: 5; }
+/* Seletor global de estabelecimento */
+.seletor-loja-caixa { display: flex; align-items: center; gap: var(--esp-2); min-width: 0; }
+.seletor-loja { width: auto; min-width: 210px; max-width: 280px; font-weight: 600; border-color: var(--cor-loja); }
+.seletor-loja:disabled { opacity: 1; background: var(--fundo-neutro); }
 .marca { font-weight: 700; letter-spacing: .02em; white-space: nowrap; }
 .marca small { display: block; font-weight: 400; color: var(--suave); font-size: var(--fonte-pp); }
 .selo-versao { background: #fff3d6; color: var(--ouro-escuro); border: 1px solid #ecd9a8; border-radius: 999px; padding: .1em .6em; font-size: var(--fonte-pp); white-space: nowrap; }
@@ -64,7 +70,7 @@ label:has(> input[type=checkbox]) { display: flex; align-items: center; gap: var
 /* Barras de ações e filtros */
 .linha-acoes { display: flex; flex-wrap: wrap; gap: var(--esp-2); align-items: center; margin: var(--esp-3) 0; }
 .linha-acoes > a:not(.botao) { display: inline-flex; align-items: center; min-height: var(--alvo); }
-.filtros > select, .filtros > input { width: auto; flex: 1 1 200px; max-width: 320px; }
+.filtros > select, .filtros > input { width: auto; flex: 1 1 200px; max-width: 320px; min-width: 0; }
 /* Cartões, grade, indicadores */
 .cartao { background: var(--papel); border: 1px solid var(--linha); border-radius: var(--raio); padding: var(--esp-4); box-shadow: var(--sombra); margin-bottom: var(--esp-4); min-width: 0; }
 .grade { display: grid; gap: var(--esp-4); grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); margin-bottom: var(--esp-4); }
@@ -141,6 +147,113 @@ th.col-data, td.col-data, th.col-num, td.col-num, th.col-periodo, td.col-periodo
 .modo-cartao .col-acao > * + * { margin-left: 0; }
 .modo-cartao .periodo { justify-content: flex-end; }
 
+/* 5b. Estabelecimentos -------------------------------------------------------- */
+.escudo { --tam: 2rem; display: inline-grid; place-items: center; width: var(--tam); height: calc(var(--tam) * 1.15); flex: none; background: var(--cor-loja); color: #fff;
+  font-weight: 800; font-size: calc(var(--tam) * .42); clip-path: polygon(50% 0, 100% 14%, 100% 58%, 50% 100%, 0 58%, 0 14%); text-shadow: 0 1px 1px rgba(0,0,0,.25); }
+.escudo-p { --tam: 1.35rem; } .escudo-g { --tam: 3rem; }
+.nome-loja { display: inline-flex; align-items: center; gap: var(--esp-2); font-weight: 600; }
+.visao-loja { display: inline-block; margin-left: var(--esp-3); vertical-align: middle; font-size: var(--fonte-p); font-weight: 600; color: var(--tinta); border: 1px solid var(--linha-forte); border-left: 4px solid var(--cor-loja); border-radius: var(--raio-p); padding: .1em .6em; }
+.bloco-loja { background: var(--papel); border: 1px solid var(--linha); border-top: 4px solid var(--cor-loja); border-radius: var(--raio); box-shadow: var(--sombra); margin-bottom: var(--esp-4); }
+.bloco-loja > summary { display: flex; align-items: center; flex-wrap: wrap; gap: var(--esp-2) var(--esp-3); padding: var(--esp-3) var(--esp-4); cursor: pointer; min-height: 48px; list-style: none; }
+.bloco-loja > summary::-webkit-details-marker { display: none; }
+.bloco-loja > summary::after { content: "▾"; margin-left: auto; color: var(--suave); }
+.bloco-loja:not([open]) > summary::after { content: "▸"; }
+.bloco-titulo { font-size: 1.1rem; font-weight: 700; }
+.bloco-resumo { color: var(--suave); font-size: .85rem; }
+.bloco-corpo { padding: 0 var(--esp-4) var(--esp-4); min-width: 0; }
+.bloco-corpo > .grade { margin-bottom: 0; }
+.resumo-numeros { gap: var(--esp-2) var(--esp-4); font-size: .9rem; }
+.lema-linha { color: var(--ouro-escuro); font-size: .9rem; margin: calc(-1 * var(--esp-2)) 0 var(--esp-4); }
+.ok-texto { color: var(--verde); } .erro-texto { color: var(--vermelho); }
+input.campo-cor { width: 56px; padding: 2px; }
+
+/* 5c. Mundial Evolution ------------------------------------------------------ */
+.hero-evo { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--esp-4); padding: var(--esp-5); margin-bottom: var(--esp-4); border-radius: var(--raio);
+  background: linear-gradient(120deg, #2b2416 0%, #4a3b1d 55%, #7d6128 100%); color: #fff8e8; }
+.hero-evo h1 { margin: 0 0 var(--esp-1); font-size: 1.6rem; color: #fff; }
+.hero-evo p { margin: 0; color: #f3e6c4; }
+.hero-marca { text-transform: uppercase; letter-spacing: .14em; font-size: var(--fonte-pp); color: #f0d48f; font-weight: 700; }
+.filosofia { list-style: none; margin: 0; padding: 0; text-align: right; font-weight: 600; color: #fbe9bd; line-height: 1.6; }
+.grade-lojas { display: grid; gap: var(--esp-4); grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); margin-bottom: var(--esp-4); }
+.grade-lojas > .cartao { margin-bottom: 0; }
+.evo-loja { border-top: 4px solid var(--cor-loja); }
+.evo-loja-cabeca { display: flex; align-items: center; gap: var(--esp-3); margin-bottom: var(--esp-3); }
+.evo-loja-cabeca h3 { margin: 0 0 var(--esp-1); font-size: 1.15rem; }
+.evo-loja-corpo { display: flex; flex-wrap: wrap; align-items: center; gap: var(--esp-4); }
+.evo-numeros { display: grid; grid-template-columns: auto 1fr; gap: var(--esp-1) var(--esp-3); margin: 0; font-size: .88rem; flex: 1 1 200px; }
+.evo-numeros dt { color: var(--suave); } .evo-numeros dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.evo-detalhes { margin-top: var(--esp-3); } .evo-detalhes > summary { cursor: pointer; min-height: var(--alvo); display: flex; align-items: center; color: var(--ouro-escuro); font-weight: 600; }
+.evo-cabeca { display: flex; flex-wrap: wrap; align-items: center; gap: var(--esp-2); margin-bottom: var(--esp-3); } .evo-cabeca h2 { margin: 0 var(--esp-2) 0 0; }
+.evo-lojas { display: grid; gap: var(--esp-3); grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); margin-bottom: var(--esp-3); }
+.evo-loja-mini { display: flex; align-items: center; gap: var(--esp-3); padding: var(--esp-3); border: 1px solid var(--linha); border-left: 4px solid var(--cor-loja); border-radius: var(--raio-p); background: #fff; }
+.evo-loja-mini .selo { margin: var(--esp-1) 0; }
+.faixa-loja { font-weight: 700; color: var(--tinta); }
+/* Anel (indicador circular) */
+.anel { --tam: 104px; --esp: 11px; width: var(--tam); height: var(--tam); border-radius: 50%; flex: none; display: grid; place-items: center;
+  background: conic-gradient(var(--cor-anel) calc(var(--pct) * 1%), #ece4d3 0); }
+.anel-p { --tam: 68px; --esp: 8px; } .anel-g { --tam: 132px; --esp: 13px; }
+.anel-centro { width: calc(var(--tam) - 2 * var(--esp)); height: calc(var(--tam) - 2 * var(--esp)); border-radius: 50%; background: var(--papel); display: grid; place-content: center; text-align: center; line-height: 1.1; }
+.anel-centro strong { font-size: calc(var(--tam) * .22); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.anel-centro small { color: var(--suave); font-size: var(--fonte-pp); }
+.anel-vazio .anel-centro strong { color: var(--suave); }
+/* Barra de progresso */
+.barra-progresso { height: 10px; background: #ece4d3; border-radius: 99px; overflow: hidden; min-width: 60px; flex: 1 1 auto; }
+.barra-progresso > span { display: block; height: 100%; background: var(--cor-loja, var(--ouro)); border-radius: 99px; }
+/* Comparativo */
+.comp-linha { padding: var(--esp-2) 0; border-bottom: 1px solid var(--linha); }
+.comp-rotulo { font-weight: 600; font-size: .9rem; margin-bottom: var(--esp-1); }
+.comp-barra { display: grid; grid-template-columns: minmax(70px, 120px) 1fr 70px; align-items: center; gap: var(--esp-3); margin: 3px 0; }
+.comp-loja { font-size: var(--fonte-p); color: var(--suave); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.comp-valor { font-variant-numeric: tabular-nums; text-align: right; font-size: .88rem; white-space: nowrap; }
+/* Medalhas e níveis */
+.galeria { display: grid; gap: var(--esp-3); grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr)); margin-bottom: var(--esp-4); }
+.medalha { text-align: center; padding: var(--esp-3); border: 1px solid var(--linha); border-radius: var(--raio); background: #fff; display: flex; flex-direction: column; align-items: center; gap: var(--esp-1); }
+.medalha-disco { width: 62px; height: 62px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; letter-spacing: .04em; color: #4a3610;
+  background: radial-gradient(circle at 35% 30%, #fff4cf, #e2b85c 55%, #a77b2c); box-shadow: inset 0 0 0 3px rgba(255,255,255,.55), 0 2px 6px rgba(80,55,10,.25); position: relative; }
+.medalha.bloqueada .medalha-disco { filter: grayscale(1); opacity: .55; }
+.medalha-nome { font-weight: 700; font-size: .9rem; }
+.medalha-progresso { width: 100%; display: grid; gap: 2px; }
+.nivel { display: flex; align-items: center; gap: var(--esp-3); }
+.nivel-disco { width: 64px; height: 64px; clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); display: grid; place-items: center; font-weight: 800; color: #fff; flex: none; }
+.nivel-bronze .nivel-disco { background: linear-gradient(135deg, #c98a52, #8a5428); } .nivel-prata .nivel-disco { background: linear-gradient(135deg, #cfd6dc, #7d8891); color: #23292e; }
+.nivel-ouro .nivel-disco { background: linear-gradient(135deg, #f1d27a, #b8892c); color: #3b2a08; } .nivel-platina .nivel-disco { background: linear-gradient(135deg, #e3eef0, #8fb3ba); color: #183338; }
+.nivel-diamante .nivel-disco { background: linear-gradient(135deg, #bfe3ff, #3b82c4); } .nivel-excelencia .nivel-disco { background: linear-gradient(135deg, #2b2416, #b08d45); color: #fff3d0; }
+.evo-nivel-linha { display: grid; gap: var(--esp-4); grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); align-items: center; margin-bottom: var(--esp-3); }
+.evo-proximo { display: grid; gap: var(--esp-1); }
+/* Troféus / reconhecimentos */
+.grade-trofeus { grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); }
+.trofeu { text-align: center; display: flex; flex-direction: column; align-items: center; gap: var(--esp-2); }
+.trofeu h3 { margin: 0; }
+.trofeu-icone { width: 44px; height: 48px; background: linear-gradient(180deg, #e9c867, #a77b2c); clip-path: polygon(10% 0, 90% 0, 90% 30%, 65% 60%, 62% 78%, 80% 100%, 20% 100%, 38% 78%, 35% 60%, 10% 30%); opacity: .45; }
+.trofeu.com-vencedor .trofeu-icone { opacity: 1; }
+/* Missões */
+.missoes { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--esp-3); }
+.missao { display: grid; gap: var(--esp-1); padding-bottom: var(--esp-2); border-bottom: 1px dashed var(--linha); }
+.missao-topo { display: flex; flex-wrap: wrap; align-items: center; gap: var(--esp-2); }
+/* Missão Mundial (identidade institucional dourada) */
+.missao-mundial { border-radius: var(--raio); padding: var(--esp-5); margin: var(--esp-4) 0; background: linear-gradient(135deg, #fffaf0, #fbefd2); border: 1px solid #ecd9a8; box-shadow: var(--sombra); }
+.mm-cabeca { display: flex; flex-wrap: wrap; align-items: center; gap: var(--esp-4); margin-bottom: var(--esp-3); }
+.mm-textos { flex: 1 1 260px; }
+.mm-escudo { width: 56px; height: 64px; display: grid; grid-template-columns: 1fr 1fr; overflow: hidden; clip-path: polygon(50% 0, 100% 14%, 100% 58%, 50% 100%, 0 58%, 0 14%); box-shadow: inset 0 0 0 4px var(--ouro); flex: none; border: 3px solid var(--ouro); }
+.mm-titulo { font-weight: 800; letter-spacing: .12em; color: var(--ouro-escuro); }
+.mm-lema { font-size: 1.15rem; font-weight: 700; font-style: italic; color: var(--tinta); margin: var(--esp-1) 0; }
+.mm-desafios { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--esp-2); }
+.mm-desafios li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--esp-2) var(--esp-3); align-items: center; padding: var(--esp-3); background: #fff; border: 1px solid #efe1bd; border-radius: var(--raio-p); }
+.mm-desafios li.desbloqueada { border-color: var(--ouro); box-shadow: inset 4px 0 0 var(--ouro); }
+.mm-lojas { display: flex; flex-wrap: wrap; gap: var(--esp-1) var(--esp-2); grid-column: 1 / -1; }
+.mm-loja { font-size: var(--fonte-pp); padding: .1em .55em; border-radius: 99px; border: 1px solid var(--linha); border-left: 4px solid var(--cor-loja); color: var(--suave); white-space: nowrap; }
+.mm-loja.ok { color: var(--tinta); font-weight: 600; }
+.mm-faixa { display: flex; align-items: center; gap: var(--esp-3); margin: var(--esp-3) 0; color: var(--ouro-escuro); }
+/* Celebração discreta: só sem preferência por movimento reduzido. */
+@media (prefers-reduced-motion: no-preference) {
+  .medalha.conquistada .medalha-disco, .mm-desafios li.desbloqueada, .trofeu.com-vencedor .trofeu-icone { animation: brilho 2.8s ease-in-out 1; }
+  .barra-progresso > span, .anel { transition: width .6s ease, background .6s ease; }
+}
+@keyframes brilho { 0%, 100% { filter: brightness(1); } 40% { filter: brightness(1.18); } }
+/* Modo apresentação (tablets e monitores das lojas) */
+body.apresentacao .topo, body.apresentacao nav.lateral, body.apresentacao .demo-faixa { display: none !important; }
+body.apresentacao .layout { display: block; } body.apresentacao main { max-width: none; font-size: 1.08rem; }
+
 /* 6. Login e validação ------------------------------------------------------ */
 .centro { min-height: 100vh; display: grid; place-items: center; padding: var(--esp-4); }
 .caixa-login { width: min(420px, 100%); }
@@ -165,9 +278,15 @@ button.marcada { border-color: var(--ouro-escuro); background: var(--fundo-ouro)
   main { padding: var(--esp-3); }
   .topo { gap: var(--esp-2); padding: var(--esp-2) var(--esp-3); }
   .topo .nome-usuario, .marca small { display: none; }
+  .seletor-loja-caixa { order: 10; flex: 1 1 100%; } .seletor-loja { max-width: none; flex: 1; }
   .topo button { padding: 0 .7em; }
   dialog { padding: var(--esp-4); }
   dialog > .linha-acoes:last-child { bottom: calc(-1 * var(--esp-4)); margin: var(--esp-4) calc(-1 * var(--esp-4)) calc(-1 * var(--esp-4)); padding: var(--esp-3) var(--esp-4); }
+}
+@media (max-width: 600px) {
+  .hero-evo { padding: var(--esp-4); } .filosofia { text-align: left; }
+  .comp-barra { grid-template-columns: 1fr 64px; } .comp-loja { grid-column: 1 / -1; }
+  .visao-loja { margin: var(--esp-1) 0 0; display: table; }
 }
 @media (max-width: 420px) {
   .marca { font-size: .95rem; }

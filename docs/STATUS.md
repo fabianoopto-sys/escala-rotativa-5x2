@@ -7,7 +7,7 @@ Atualizado em **05/12/2026**. Branch local: **`v2.36-plataforma`**. Nada foi env
 | Frente | Situação | Testes |
 |---|---|---|
 | Escala 5×2 — versão **2.36** (`index.html`) | Pronta para avaliação via BETA (`BETA_Escala_5x2_v2.36.html`, não versionado) | e2e 48/48 • v236 29/29 • check_auto, check_teams, repro_dez, sizes, beta_check aprovados |
-| Plataforma Mundial — **BETA 0.1.0** (`plataforma/`) | Funcional em modo demonstração (dados fictícios) | Node: 20/20 (9 unitários de férias + 11 de integração HTTP) • Navegador: 76/76 (`testes/plataforma_e2e.py`) |
+| Plataforma Mundial — **BETA 0.2.0** (`plataforma/`) | Funcional em modo demonstração (dados fictícios): quatro pilares, seletor global de loja, Mundial Evolution | Node: 46/46 • Navegador: 130/130 (`plataforma_e2e.py`) • Auditoria de UX: 483 verificações em 12 aparelhos, 0 problemas (`plataforma_ux.py`) |
 
 ## Fases do pedido
 
@@ -23,6 +23,9 @@ Atualizado em **05/12/2026**. Branch local: **`v2.36-plataforma`**. Nada foi env
 | 8 | Certificados | ✅ AM-AAAA-NNNNNN atômico, PDF A4 paisagem marfim/dourado, QR, validação pública mínima, livro de registro, 2ª via, cancelamento justificado |
 | 9 | Comunicação | ✅ Central de alertas (4 cores), fila com janela de horário e retentativas, simulador de WhatsApp (envio real bloqueado) |
 | 10 | Integrações Easydots/ERP | ✅ Adaptadores por arquivo; APIs **aguardando documentação** (nada inventado) |
+| 12 | Padrão visual global + auditoria automática de UX | ✅ `docs/PADRAO_VISUAL.md`, `testes/plataforma_ux.py` |
+| 13 | Seletor global de estabelecimento (Consolidado / Loja 1 / Loja 2), blocos por loja, cores das lojas | ✅ aplicado a Painel, Funcionários, Férias, Alertas, Competências, Times, Avaliações, Treinamentos, Certificados, Relatórios/exportações, Comunicação, Integrações e Evolution |
+| 14 | Mundial Evolution: elegibilidade, IEM normalizado, Marco Zero, pontos, níveis, medalhas, missões, temporadas, Missão Mundial, reconhecimentos, liderança, painel coletivo, configuração | ✅ parâmetros **provisórios** (ver `GAMIFICACAO.md` e `PENDENCIAS.md` 17–21) |
 | 11 | Homologação | ⏳ Depende do Fabiano: testar a BETA, aprovar conteúdo, informar pendências (ver `PENDENCIAS.md`) |
 
 ## Commits locais (não enviados)
@@ -30,6 +33,9 @@ Atualizado em **05/12/2026**. Branch local: **`v2.36-plataforma`**. Nada foi env
 - `d586e9e` v2.36: férias no meio da semana, tipos de ausência, avisos fiéis dos times e testes portáveis
 - `ff6eadb` Plataforma: servidor local, banco, autenticação e módulos (BETA, dados fictícios)
 - `bc1ee70` Plataforma: interface web, quiosque, validação, iniciador Windows, testes de navegador e documentação
+- `295a73c` / `9bc3b6d` Layout da tela de férias
+- `058a731` Padrão visual global e auditoria automática de UX
+- (este) Seletor global de estabelecimento e Mundial Evolution — BETA 0.2.0
 
 ## Como executar
 
@@ -38,6 +44,10 @@ Atualizado em **05/12/2026**. Branch local: **`v2.36-plataforma`**. Nada foi env
 - **Escala 2.36 (BETA):** `python ferramentas/build_beta.py index.html BETA_Escala_5x2_v2.36.html` e abrir o arquivo no Chrome.
 - **Testes:** `python -X utf8 testes/rodar_todos.py` (precisa de Playwright: `pip install playwright`).
 
+## Não implementado nesta etapa (sem dados ou decisão)
+
+Escalas e Controle de ponto não têm telas por loja na plataforma (a escala segue no app próprio; ponto só por importação de arquivo). Evolução mensal do IEM em gráfico depende de fechamentos mensais. Histórico de transferências/desligamentos não existe no cadastro.
+
 ## Próximo passo
 
-Fabiano testar as duas BETAs e responder às pendências de `PENDENCIAS.md` (principalmente: regra de semana parcial com o contador, aprovação do conteúdo, logo/assinaturas e onde hospedar).
+Fabiano homologar a BETA 0.2 (Painel consolidado, Férias por loja, seletor, Evolution, comparativo, medalhas, missões, Missão Mundial, liderança, passaporte), validar os parâmetros provisórios do Evolution, testar as duas BETAs e responder às pendências de `PENDENCIAS.md` (principalmente: regra de semana parcial com o contador, aprovação do conteúdo, logo/assinaturas e onde hospedar).

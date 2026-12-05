@@ -28,6 +28,10 @@ Uma plataforma modular, privada e de baixo custo que:
 | Certificados | `certificados.js`, `util/pdf.js`, `util/qr.js`, `publico/validar.*` |
 | Alertas e comunicação | `alertas.js`, `comunicacao.js` |
 | Integrações | `integracoes.js`, `util/planilhas.js` |
+| Seletor global de estabelecimento (consolidado / por loja) | `rotas.js` (`lojaSel`, `filtro`), `publico/app.js` (`seletorLoja`, `blocoLoja`) |
+| Mundial Evolution (IEM, pontos, níveis, medalhas, missões, Missão Mundial, temporadas, liderança, painel coletivo) | `evolution_regras.js`, `evolution.js`, `publico/evolution.js` — metodologia em `GAMIFICACAO.md` |
+
+Identidade: **Mundial Gestão** (organização e eficiência) • **Mundial Academia** (conhecimento e desenvolvimento) • **Mundial Intelligence** (análise gerencial) • **Mundial Evolution** (motivação, conquistas e evolução coletiva) — um cadastro e uma infraestrutura.
 
 ## Restrições permanentes
 

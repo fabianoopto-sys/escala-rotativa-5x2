@@ -60,6 +60,16 @@ Número global `AM-AAAA-NNNNNN`, sequência atômica, nunca reutilizado. Token d
 
 Cores: vermelho (urgente), laranja (atenção), azul (informativo), verde (em dia). Descartar alerta vermelho exige justificativa. Fila com deduplicação por chave, janela 08:00–20:00, até 3 tentativas. WhatsApp só com consentimento (opt-in); **sem envio real nesta etapa**.
 
+## Estabelecimentos
+
+Seletor global: Consolidado (somente administração) ou uma loja; persiste na preferência do usuário e no navegador. Gerente/avaliador ficam presos à própria loja — pedido de outra loja por URL, parâmetro ou requisição direta é recusado (403), inclusive em exportações. Cores iniciais: Loja 1 #2563EB, Loja 2 #0D9488, Mundial dourado; configuráveis e sempre acompanhadas do nome. Na visão consolidada, cada loja aparece em bloco próprio (recolhível).
+
+Férias (apresentação, sem mudar cálculos): concessivo vencido ≠ prazo de comunicação ultrapassado ≠ risco de vencimento ≠ revisão administrativa ≠ regular ≠ em aquisição; resumo separa funcionários de períodos aquisitivos.
+
+## Mundial Evolution
+
+Regras completas em `GAMIFICACAO.md`: lojas comparadas só pelo IEM proporcional (nunca pela soma de pontos), pesos versionados, sem redistribuição de pesos, sem vencedor artificial, elegibilidade sem efeito retroativo, pontos sem duplicidade e corrigidos por estorno, privacidade em equipes pequenas. Obrigações legais (férias, ponto, escalas) não são gamificadas.
+
 ## Relatórios e decisões
 
-Sem ranking público. Relatório de equipe **sem notas individuais**. Exportação individual só pela administração. Nenhuma decisão trabalhista exclusivamente automatizada.
+Sem ranking público. Relatório de equipe **sem notas individuais**. Exportação individual só pela administração. Nenhuma decisão trabalhista exclusivamente automatizada. Gamificação nunca é critério automático de remuneração, promoção, demissão, medida disciplinar ou alteração contratual.

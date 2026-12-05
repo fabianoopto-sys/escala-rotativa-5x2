@@ -1,10 +1,16 @@
 'use strict';
 // Utilidades compartilhadas (sem dependências). Todo texto entra via textContent: nada de innerHTML com dados.
 const PM = (() => {
-  let csrf = '';
+  let csrf = '', loja = '';
   const definirCsrf = t => { csrf = t || ''; };
+  // Estabelecimento do seletor global ('' = consolidado). Enviado em toda requisição; o servidor valida o acesso.
+  const definirLoja = id => { loja = id || ''; };
+  const lojaAtual = () => loja;
+  const comLoja = url => loja ? url + (url.includes('?') ? '&' : '?') + 'estab=' + encodeURIComponent(loja) : url;
   async function api(metodo, url, corpo, opcoes = {}) {
     const h = { ...(csrf ? { 'X-CSRF': csrf } : {}) };
+    const est = opcoes.loja !== undefined ? opcoes.loja : loja;
+    if (est) h['X-Estabelecimento'] = est;
     let body;
     if (opcoes.arquivo) { body = opcoes.arquivo; h['X-Arquivo-Nome'] = opcoes.arquivo.name || 'arquivo'; h['Content-Type'] = 'application/octet-stream'; }
     else if (corpo !== undefined) { body = JSON.stringify(corpo); h['Content-Type'] = 'application/json'; }
@@ -58,7 +64,14 @@ const PM = (() => {
   // Porte: 'largo' (≥6 colunas, < 1000 px), 'medio' (4–5, < 720 px), 'curto' (≤3, < 460 px).
   const LIMITE_CARTAO = { largo: 1000, medio: 720, curto: 460 };
   const observador = typeof ResizeObserver === 'function' ? new ResizeObserver(itens => {
-    for (const it of itens) it.target.classList.toggle('modo-cartao', it.contentRect.width < LIMITE_CARTAO[it.target.dataset.porte]);
+    for (const it of itens) {
+      const el = it.target, w = Math.round(it.contentRect.width);
+      if (el._largura === w) continue; // só reavalia quando a LARGURA muda (evita laço do observador)
+      el._largura = w;
+      el.classList.toggle('modo-cartao', w < LIMITE_CARTAO[el.dataset.porte]);
+      // Salvaguarda: se ainda assim a tabela não couber (conteúdo largo), usa cartões em vez de rolagem lateral.
+      if (!el.classList.contains('modo-cartao') && el.scrollWidth - el.clientWidth > 1) el.classList.add('modo-cartao');
+    }
   }) : null;
   function tabela(colunas, linhas, aoClicar, opcoes = {}) {
     const tipos = colunas.map(tipoColuna);
@@ -75,5 +88,5 @@ const PM = (() => {
   function opcoes(lista, valor, vazio) { return [vazio != null ? h('option', { value: '' }, vazio) : null, ...lista.map(([v, t]) => h('option', { value: v, selected: String(v) === String(valor ?? '') }, t))]; }
   // replaceChildren converteria null em texto "null": filtra antes.
   const trocar = (el, ...filhos) => el.replaceChildren(...filhos.flat(Infinity).filter(x => x != null && x !== false));
-  return { trocar, api, h, br, brHora, toast, erroTexto, dialogo, etiqueta, detalhe, botaoAcao, tabela, campo, opcoes, definirCsrf };
+  return { trocar, api, h, br, brHora, toast, erroTexto, dialogo, etiqueta, detalhe, botaoAcao, tabela, campo, opcoes, definirCsrf, definirLoja, lojaAtual, comLoja };
 })();

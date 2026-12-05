@@ -18,8 +18,9 @@ function carregarBase(db, { aprovarDemo = false } = {}) {
     const empresa = novoId(), t = agora();
     db.prepare('INSERT INTO empresas (id, nome, fundacao, municipio, criado_em) VALUES (?,?,?,?,?)').run(empresa, 'Óticas Mundial', '1979-10-19', 'Cornélio Procópio/PR', t);
     const loja1 = novoId(), loja2 = novoId();
-    db.prepare('INSERT INTO estabelecimentos (id, empresa_id, nome, segmentos, criado_em) VALUES (?,?,?,?,?)').run(loja1, empresa, 'Loja 1', JSON.stringify(SEGMENTOS_LOJA), t);
-    db.prepare('INSERT INTO estabelecimentos (id, empresa_id, nome, segmentos, criado_em) VALUES (?,?,?,?,?)').run(loja2, empresa, 'Loja 2', JSON.stringify([...SEGMENTOS_LOJA, 'Decoração']), t);
+    // Identidade inicial (configurável): Loja 1 azul, Loja 2 verde-petróleo; o dourado é institucional (Mundial).
+    db.prepare('INSERT INTO estabelecimentos (id, empresa_id, nome, segmentos, criado_em, cor, ordem) VALUES (?,?,?,?,?,?,?)').run(loja1, empresa, 'Loja 1', JSON.stringify(SEGMENTOS_LOJA), t, '#2563EB', 1);
+    db.prepare('INSERT INTO estabelecimentos (id, empresa_id, nome, segmentos, criado_em, cor, ordem) VALUES (?,?,?,?,?,?,?)').run(loja2, empresa, 'Loja 2', JSON.stringify([...SEGMENTOS_LOJA, 'Decoração']), t, '#0D9488', 2);
     const funcoes = {};
     for (const [nome, g] of FUNCOES) { funcoes[nome] = novoId(); db.prepare('INSERT INTO funcoes (id, empresa_id, nome, gerencia) VALUES (?,?,?,?)').run(funcoes[nome], empresa, nome, g); }
     const seg = nome => { const id = novoId(); db.prepare('INSERT INTO segmentos (id, empresa_id, nome, estabelecimentos) VALUES (?,?,?,?)').run(id, empresa, nome, JSON.stringify(nome === 'Decoração' ? [loja2] : [])); return id; };

@@ -18,10 +18,11 @@ BASE = f"http://127.0.0.1:{PORTA}"
 SENHAS = {"admin": "demo-admin-2026", "gerente1": "demo-gerente-2026", "avaliador": "demo-avaliador-2026", "carla": "demo-func-2026"}
 # Larguras CSS: notebook, notebook pequeno, iPad (retrato/paisagem), Galaxy Tab A9 8,7" (~600×1000 CSS) e A9+ 11" (800×1280 CSS), celular.
 APARELHOS = [("notebook", 1366, 768, False), ("notebook1280", 1280, 800, False), ("ipad_retrato", 820, 1180, True), ("ipad_paisagem", 1180, 820, True),
-             ("a9_retrato", 600, 1000, True), ("a9_paisagem", 1000, 600, True), ("a9mais_retrato", 800, 1280, True), ("a9mais_paisagem", 1280, 800, True), ("celular", 390, 844, True)]
+             ("a9_retrato", 600, 1000, True), ("a9_paisagem", 1000, 600, True), ("a9mais_retrato", 800, 1280, True), ("a9mais_paisagem", 1280, 800, True), ("celular", 390, 844, True),
+             ("minimo320", 320, 640, True), ("tablet901", 901, 1000, True), ("monitor1920", 1920, 1080, False)]
 
 MEDIR = r"""(toque) => {
-  const prob = [], doc = document.documentElement, vis = el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'; };
+  const prob = [], doc = document.documentElement, vis = el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden' && (!el.checkVisibility || el.checkVisibility()); }; // checkVisibility: ignora conteúdo de <details> fechado
   const lh = el => { const cs = getComputedStyle(el); return parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.45; };
   const raiz = document.querySelector('dialog[open]') || document.body;
   if (doc.scrollWidth - doc.clientWidth > 1) prob.push('página com rolagem lateral de ' + (doc.scrollWidth - doc.clientWidth) + 'px');
@@ -58,8 +59,11 @@ MEDIR = r"""(toque) => {
   return [...new Set(prob)];
 }"""
 
-TELAS = {"admin": ["painel", "alertas", "funcionarios", "ferias", "competencias", "equipes", "academia", "avaliacoes", "treinamentos", "certificados", "comunicacao", "integracoes", "relatorios", "sistema"],
-         "gerente1": ["painel", "funcionarios", "ferias", "avaliacoes"], "avaliador": ["painel", "funcionarios", "avaliacoes"], "carla": ["meu"]}
+TELAS = {"admin": ["painel", "alertas", "funcionarios", "ferias", "competencias", "equipes", "academia", "avaliacoes", "treinamentos", "certificados", "comunicacao", "integracoes", "relatorios", "sistema",
+                   "evolution", "coletivo", "lideranca", "evolution_config"],
+         "gerente1": ["painel", "funcionarios", "ferias", "avaliacoes", "evolution", "lideranca", "coletivo"], "avaliador": ["painel", "funcionarios", "avaliacoes", "coletivo"], "carla": ["meu", "coletivo"]}
+# Telas reauditadas com o seletor global numa loja específica (o consolidado é o padrão do administrador).
+TELAS_LOJA = ["painel", "funcionarios", "ferias", "evolution"]
 # Diálogos: (tela, texto do botão que abre)
 DIALOGOS = [("funcionarios", "Novo funcionário"), ("ferias", "Programar"), ("academia", "Método de atendimento"), ("academia", "Checklist de observação"),
             ("certificados", "Emitir certificado"), ("certificados", "Livro de registro"), ("sistema", "Novo usuário")]
@@ -98,6 +102,11 @@ def main():
                         pg.goto(f"{BASE}/#{t}"); pg.wait_for_function("() => !/Carregando/.test(document.querySelector('#conteudo')?.textContent || 'Carregando')", timeout=10000); pg.wait_for_timeout(150)
                         registrar(f"{nome} • {login} • #{t}", pg.evaluate(MEDIR, toque))
                     if login == "admin":
+                        pg.goto(f"{BASE}/#painel"); pg.wait_for_selector("#seletor-loja"); pg.select_option("#seletor-loja", index=2); pg.wait_for_timeout(300)
+                        for t in TELAS_LOJA:
+                            pg.goto(f"{BASE}/#{t}"); pg.wait_for_function("() => !/Carregando/.test(document.querySelector('#conteudo')?.textContent || 'Carregando')", timeout=10000); pg.wait_for_timeout(150)
+                            registrar(f"{nome} • admin (Loja 2) • #{t}", pg.evaluate(MEDIR, toque))
+                        pg.select_option("#seletor-loja", index=0); pg.wait_for_timeout(300)
                         for t, rot in DIALOGOS:
                             pg.goto(f"{BASE}/#{t}"); pg.wait_for_function("() => !/Carregando/.test(document.querySelector('#conteudo')?.textContent || 'Carregando')"); pg.wait_for_timeout(100)
                             pg.click(f"#conteudo button:has-text('{rot}') >> nth=0"); pg.wait_for_selector("dialog[open]"); pg.wait_for_timeout(400)
