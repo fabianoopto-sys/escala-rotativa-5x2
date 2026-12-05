@@ -8,10 +8,16 @@ from comum import servidor
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 BATERIA = [["e2e_testes.py", "http://localhost:8765/index.html"], ["v236_testes.py"],
-           ["check_auto.py"], ["check_teams.py"], ["check_teams.py", "ferias"], ["repro_dez.py"], ["sizes.py"], ["beta_check.py"]]
+           ["check_auto.py"], ["check_teams.py"], ["check_teams.py", "ferias"], ["repro_dez.py"], ["sizes.py"], ["beta_check.py"], ["plataforma_e2e.py"]]
 
 srv = servidor()
 falhas = []
+# Plataforma: testes unitários e de integração do servidor Node (sem navegador).
+print("=" * 70 + "\n▶ node --test plataforma/testes", flush=True)
+r = subprocess.run(["node", "--no-warnings", "--test", "testes/"], cwd=os.path.join(os.path.dirname(AQUI), "plataforma"), capture_output=True, text=True, encoding="utf-8", errors="replace")
+print("\n".join(l for l in (r.stdout + r.stderr).splitlines() if l.startswith(("✔", "✖", "ℹ pass", "ℹ fail"))))
+if r.returncode != 0:
+    falhas.append("plataforma (node --test)")
 for item in BATERIA:
     if not os.path.exists(os.path.join(AQUI, item[0])):
         continue

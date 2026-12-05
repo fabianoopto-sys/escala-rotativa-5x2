@@ -1,0 +1,65 @@
+# REGRAS DE NEGÓCIO
+
+Regras da Escala 5×2 (jornada, domingos, times, segundo dia de folga): ver `HANDOFF.md` §3 e `CHANGELOG.md` 2.36.
+
+## Empresa (somente fatos confirmados)
+
+Óticas Mundial — fundada em 19/10/1979 por Kazumiti e Rosa, em Cornélio Procópio/PR. Dois estabelecimentos; a Loja 2 possui decoração. Usa ERP Five e Easydots.
+**Missão, visão e valores: campos editáveis vazios até a definição oficial.** Nada de história, nomes completos, valores ou assinaturas inventados.
+
+## Férias (CLT)
+
+| Regra | Artigo | Implementação |
+|---|---|---|
+| Dias de direito por faltas injustificadas (30/24/18/12/0) | 130 | `diasDireitoPorFaltas` |
+| Período aquisitivo de 12 meses e concessivo nos 12 seguintes | 130/134 | `periodosAquisitivos`, `fimConcessivo` |
+| Fracionamento em até 3 partes, uma ≥ 14 dias e demais ≥ 5, com concordância | 134 §1º | erro se violar |
+| Início vedado nos 2 dias antes de feriado ou DSR | 134 §3º | erro (DSR padrão = domingo, configurável) |
+| Comunicação com 30 dias de antecedência | 135 | alerta + data "comunicar até" |
+| Gozo após o concessivo = pagamento em dobro | 137 | erro |
+| Abono até 1/3, pedido até 15 dias antes do fim do aquisitivo | 143 | erro/alerta |
+| Pagamento até 2 dias antes do início | 145 | data "pagar até" |
+
+- **Última data segura**: último início possível que ainda permite comunicar com 30 dias e gozar o saldo dentro do concessivo.
+- **Alertas**: azul ≤ 180 dias, laranja ≤ 120/90, vermelho ≤ 60/30, vencido ou prazo de comunicação ultrapassado.
+- **Períodos comerciais críticos** (Natal, Dia das Mães etc.): só alertam, nunca impedem obrigação legal.
+- **Revisão administrativa obrigatória**: importações, ausência coincidente e qualquer ponto ambíguo.
+- **Semana parcial de férias na escala** (2.36): regra `proporcional` por padrão (`round(2N/7)` dias de descanso para N dias disponíveis), com alternativas `integral` e `mínimo`. **Pendente de confirmação do contador/CCT**; a escala mostra "⚠ Revisão administrativa".
+
+## Ausências
+
+Tipos: licença, afastamento, dispensa, banco de horas, treinamento, atestado, outra. Na escala: férias = `V`, licença/afastamento = `L`, demais = `A` (conta como expediente, como `H`, e não substitui a folga `F`). Atestado guarda só o necessário (sem CID nem dados de saúde).
+
+## Competências
+
+- Níveis 1–5; nível ≥ 3 com autonomia = profissional autônomo.
+- Classificação por função: essencial, operacional, desejável, não aplicável (ajuste individual possível).
+- **Não avaliado não é zero.** Média geral **nunca** esconde deficiência em competência essencial.
+- Coletivo: dependência de especialista (≤ 1 autônomo em competência essencial) e cobertura no almoço (cada time precisa de autônomo enquanto o outro almoça).
+
+## Academia e avaliações
+
+- Todo conteúdo e questão nasce **rascunho** → revisão → **aprovado somente pela administração**. Questão aprovada editada volta para revisão (com versão).
+- Prova usa só questões aprovadas, distribui dificuldade, evita repetir questões recentes, embaralha alternativas e **nunca envia gabarito ao navegador antes de finalizar**.
+- Faixas do plano: < 50% crítica, < 70% moderada, < 85% leve, ≥ 85% consolidada. Reavaliação em 21/30/60/180 dias.
+- Sem material aprovado, o plano **não recomenda estudo** — gera alerta para cadastrar conteúdo.
+- Agendamento só dentro da jornada, fora do almoço do time, sem folga/férias/ausência/feriado.
+- Avaliações observadas: só **comportamento observável**. Proibido julgar aparência, peso, idade ou características pessoais.
+- Estilos de comportamento: autoconhecimento, **sem diagnóstico psicológico e sem validade psicométrica** (CFP/SATEPSI). Não entram em salário, promoção ou disciplina.
+- Comparativo percepção × conhecimento × prática só após a avaliação da gerência concluída.
+
+## Carreira
+
+Júnior / Pleno / Sênior com pesos conhecimento 30, prática 30, situacional 20, processos 10, autonomia 10. Resultado é **sugestão** ("dados insuficientes" quando faltam dimensões). **Nenhuma promoção automática**: decisão humana com justificativa, registrada em auditoria.
+
+## Certificados
+
+Número global `AM-AAAA-NNNNNN`, sequência atômica, nunca reutilizado. Token de validação de 192 bits. Validação pública mostra só número, nome, certificação, categoria, carga, datas e status. Cancelamento exige justificativa; certificado não pode ser apagado. Natureza **interna e não acadêmica**. Assinaturas: espaços reservados até receber autorização e arquivos oficiais.
+
+## Comunicação
+
+Cores: vermelho (urgente), laranja (atenção), azul (informativo), verde (em dia). Descartar alerta vermelho exige justificativa. Fila com deduplicação por chave, janela 08:00–20:00, até 3 tentativas. WhatsApp só com consentimento (opt-in); **sem envio real nesta etapa**.
+
+## Relatórios e decisões
+
+Sem ranking público. Relatório de equipe **sem notas individuais**. Exportação individual só pela administração. Nenhuma decisão trabalhista exclusivamente automatizada.

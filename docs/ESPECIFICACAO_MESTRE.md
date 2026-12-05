@@ -1,0 +1,43 @@
+# ESPECIFICAÇÃO MESTRE — Projeto Mundial
+
+Gestão de Pessoas, Academia e Inteligência Operacional para a Óticas Mundial (Cornélio Procópio/PR, 2 lojas).
+
+## Objetivo
+
+Uma plataforma modular, privada e de baixo custo que:
+1. mantém a **Escala 5×2** (já em uso) como aplicação independente;
+2. centraliza **cadastro de pessoas, férias/ausências e competências**;
+3. oferece uma **Academia** com conteúdo aprovado, avaliações no tablet da loja e planos de desenvolvimento adaptativos;
+4. dá à gerência **inteligência operacional** (matriz de competências, cobertura no almoço, dependência de especialista, sugestão de times e de nível de carreira) — sempre como **apoio à decisão humana**;
+5. emite **certificados internos** verificáveis;
+6. centraliza **alertas** e prepara a comunicação (WhatsApp) sem envio real nesta etapa.
+
+## Módulos
+
+| Módulo | Onde |
+|---|---|
+| Escala 5×2 | `index.html` (arquivo único, GitHub Pages) |
+| Cadastro central, estrutura, usuários | `plataforma/src/modulos/cadastro.js`, `rotas.js` |
+| Férias e ausências (CLT) | `ferias_regras.js`, `ferias.js` |
+| Competências | `competencias_regras.js` |
+| Academia (biblioteca, questões, método) | `academia.js`, `conteudo/` |
+| Avaliações (quiosque, provas, correção) | `provas_regras.js`, `avaliacao.js`, `publico/avaliacao.*` |
+| Aprendizagem adaptativa | `aprendizagem_regras.js` |
+| Carreira | `carreira_regras.js` |
+| Equipes (times do almoço) | `equipes.js` |
+| Certificados | `certificados.js`, `util/pdf.js`, `util/qr.js`, `publico/validar.*` |
+| Alertas e comunicação | `alertas.js`, `comunicacao.js` |
+| Integrações | `integracoes.js`, `util/planilhas.js` |
+
+## Restrições permanentes
+
+- Português em tudo; termo **"segundo dia de folga"**.
+- Não alterar `main` nem publicar sem aprovação explícita do Fabiano; commits só locais nesta etapa.
+- Não mudar as chaves `mundial_escalas_v2` e `escala_rotativa_dados_local_2_8`.
+- Início das 42 h em **16/12/2026** não muda.
+- Nada inventado: história, valores, nomes completos, assinaturas, endpoints ou dados de funcionários.
+- Repositório público sem dados pessoais, credenciais, assinaturas ou gabaritos confidenciais; BETA só com dados fictícios.
+- Sem serviços pagos, APIs de IA, envio real de mensagens ou mudanças administrativas no Windows sem autorização.
+- Avaliação só de comportamento observável; sem diagnóstico psicológico; sem ranking público; sem notas individuais em relatórios de equipe; sem decisão trabalhista exclusivamente automatizada.
+
+Detalhes: `REGRAS_DE_NEGOCIO.md`, `ARQUITETURA.md`, `SEGURANCA_LGPD.md`, `TESTES.md`, `PENDENCIAS.md`, `ROADMAP.md`, `STATUS.md`.

@@ -1,0 +1,57 @@
+# ARQUITETURA — Plataforma Mundial
+
+## Princípios
+
+- **Zero dependências externas.** Só Node.js ≥ 22.5 (módulos nativos `node:http`, `node:sqlite`, `node:crypto`, `node:zlib`, `node:test`). Nada de `npm install`, nada de serviço pago.
+- **Dados privados fora do repositório.** O banco fica em `plataforma/dados/` (ignorado pelo Git). O repositório só tem código, conteúdo em rascunho e dados fictícios de demonstração.
+- **A Escala 5×2 continua independente.** O `index.html` da escala não depende da plataforma; a integração é por importação do backup JSON (`/api/integracoes/escala5x2/importar`). As chaves `mundial_escalas_v2` e `escala_rotativa_dados_local_2_8` nunca são tocadas.
+- **Regras puras separadas de E/S.** Arquivos `*_regras.js` não acessam o banco e têm testes unitários; os módulos com banco orquestram.
+
+## Estrutura
+
+```
+plataforma/
+  servidor.js              inicia HTTP + agendador (60 s): libera provas, gera alertas 1×/dia, processa fila
+  src/
+    db.js                  abrir/migrar (SQLite WAL), transacao (BEGIN IMMEDIATE), config, backup (VACUUM INTO)
+    http.js                roteador, cabeçalhos de segurança (CSP), cookies, JSON, estáticos, erros
+    auth.js                scrypt, sessões, CSRF, bloqueio, papéis e escopo, auditoria
+    rotas.js               ~90 endpoints REST (/api/...)
+    migracoes/001..004     esquema versionado (triggers de imutabilidade)
+    modulos/               cadastro, ferias(+_regras), competencias_regras, academia, provas_regras,
+                           avaliacao, aprendizagem_regras, carreira_regras, certificados, alertas,
+                           comunicacao, integracoes, equipes
+    util/                  datas, qr (QR próprio, verificado com OpenCV), pdf (gerador próprio), planilhas (CSV/XLSX)
+  conteudo/                competências, método, checklist, estilos, 100 questões (RASCUNHO)
+  seed/base.js             estrutura inicial (empresa, lojas, funções, competências, feriados nacionais, conteúdo)
+  seed/demo.js             16 funcionários fictícios + usuários de demonstração
+  publico/                 index.html + app.js (painel), avaliacao.html/js (quiosque), validar.html/js, estilo.css
+  testes/                  node --test (unitários + integração HTTP)
+```
+
+## Papéis e escopo
+
+| Papel | Vê | Pode |
+|---|---|---|
+| `admin` | tudo | aprovar conteúdo/questões, emitir/cancelar certificados, usuários, importações, decisões de carreira, backup |
+| `gerente` | só o próprio estabelecimento | cadastro, férias, provas, códigos de quiosque, alertas, times (com aprovação), relatórios de equipe |
+| `avaliador` | só o próprio estabelecimento (campos mínimos) | avaliação prática/observada e níveis de competência |
+| `funcionario` | só os próprios dados | passaporte, plano, agenda, certificados, pedido de revisão |
+| sessão de **quiosque** | só a própria avaliação | autoavaliação, prova, estilos; expira em 2 h e encerra por inatividade (10 min) |
+
+## Fluxo da avaliação
+
+1. Gerente gera prova (`POST /api/provas`) — só questões **aprovadas**; alternativas embaralhadas por prova.
+2. Gerente gera código de 8 dígitos (30 min, uso único, 5 tentativas).
+3. Funcionário entra em `/avaliacao` com código + senha própria → sessão de quiosque.
+4. Autoavaliação → prova (itens sem gabarito/justificativa) → respostas salvas a cada clique (retomável).
+5. Finalização idempotente → correção → plano adaptativo → agendamentos dentro da jornada → notificações na fila.
+6. Nota fica imutável no banco (trigger); itens abertos vão para correção humana.
+
+## Agendador
+
+`servidor.js` roda a cada 60 s: `disponibilizarProvas` (provas agendadas cuja data chegou; cancela se alguma questão deixou de ser aprovada), `alertas.gerar` uma vez por dia e `comunicacao.processarFila` com o adaptador configurado (padrão: simulador).
+
+## Hospedagem (decisão pendente)
+
+Hoje roda em um computador da loja (`127.0.0.1`). Para acesso pelos tablets da rede local: `--host 0.0.0.0` + HTTPS (variável `HTTPS=1` atrás de um proxy com certificado). Ver `PENDENCIAS.md`.

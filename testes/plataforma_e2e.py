@@ -1,0 +1,227 @@
+"""E2E da Plataforma Mundial no navegador (base de demonstração temporária, dados fictícios).
+
+Sobe `node plataforma/servidor.js --demo` com um banco temporário, percorre todas as telas
+com cada perfil, executa o fluxo completo do quiosque, valida um certificado e confere
+rolagem horizontal em celular, tablet e PC.
+"""
+import os, sys, re, time, tempfile, subprocess, urllib.request
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from comum import RAIZ, CAPTURAS, abrir_navegador
+from playwright.sync_api import sync_playwright
+
+PORTA = int(os.environ.get("PLATAFORMA_PORTA", "8790"))
+BASE = f"http://127.0.0.1:{PORTA}"
+SENHAS = {"admin": "demo-admin-2026", "gerente1": "demo-gerente-2026", "avaliador": "demo-avaliador-2026", "carla": "demo-func-2026"}
+falhas, ok = [], 0
+LOG = []
+
+
+def checar(cond, nome):
+    global ok
+    if cond:
+        ok += 1
+        print("  ✔", nome)
+    else:
+        falhas.append(nome)
+        print("  ✖", nome)
+
+
+def subir():
+    pasta = tempfile.mkdtemp(prefix="pm_e2e_")
+    env = {**os.environ, "BANCO": os.path.join(pasta, "demo.db")}
+    proc = subprocess.Popen(["node", "--no-warnings", os.path.join(RAIZ, "plataforma", "servidor.js"), "--demo", "--porta", str(PORTA)], env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    for _ in range(100):
+        try:
+            urllib.request.urlopen(BASE + "/", timeout=1)
+            return proc
+        except Exception:
+            time.sleep(0.15)
+    proc.kill()
+    raise SystemExit("Servidor não subiu: " + proc.stdout.read().decode("utf-8", "replace"))
+
+
+def entrar(pg, login):
+    pg.goto(BASE + "/")
+    pg.fill("input[autocomplete=username]", login)
+    pg.fill("input[type=password]", SENHAS[login])
+    pg.click("button[type=submit]")
+    pg.wait_for_selector("nav.lateral a", state="attached", timeout=8000)
+
+
+def percorrer(pg, perfil):
+    ids = pg.eval_on_selector_all("nav.lateral a", "els => els.map(e => e.dataset.id)")
+    for i in ids:
+        pg.goto(f"{BASE}/#{i}")
+        pg.wait_for_function("() => !document.querySelector('#conteudo p.muted') || document.querySelector('#conteudo').children.length > 1 || !/Carregando/.test(document.querySelector('#conteudo').textContent)", timeout=8000)
+        erro = pg.query_selector("#conteudo .aviso.erro")
+        checar(erro is None, f"[{perfil}] tela {i} sem erro" + (f" ({erro.inner_text()[:120]})" if erro else ""))
+    return ids
+
+
+def main():
+    proc = subir()
+    try:
+        with sync_playwright() as p:
+            nav = abrir_navegador(p)
+            erros_console = []
+            ctx = nav.new_context(viewport={"width": 1366, "height": 860})
+            pg = ctx.new_page()
+            pg.on("console", lambda m: erros_console.append(m.text) if m.type == "error" and "status of 401" not in m.text else None)
+            pg.on("pageerror", lambda e: erros_console.append(str(e)))
+
+            print("Administração")
+            entrar(pg, "admin")
+            checar(pg.is_visible(".demo-faixa"), "faixa de DEMONSTRAÇÃO visível")
+            checar("BETA" in pg.inner_text(".selo"), "selo BETA no cabeçalho")
+            ids = percorrer(pg, "admin")
+            checar(len(ids) >= 13, f"admin vê os módulos ({len(ids)})")
+            pg.goto(BASE + "/#painel"); pg.wait_for_selector(".kpi")
+            pg.screenshot(path=os.path.join(CAPTURAS, "plataforma_painel.png"), full_page=True)
+            # Detalhe de funcionário e simulação de férias.
+            pg.goto(BASE + "/#ferias"); pg.wait_for_selector("table")
+            botao = pg.query_selector("button:has-text('Programar')")
+            checar(botao is not None, "há períodos com saldo para programar")
+            if botao:
+                botao.click(); pg.wait_for_selector("dialog[open]")
+                pg.fill("dialog input[type=date]", "2026-12-24"); pg.dispatch_event("dialog input[type=date]", "change")
+                try:
+                    pg.wait_for_selector("dialog .aviso.erro:has-text('véspera')", timeout=8000)
+                    recusou = True
+                except Exception:
+                    recusou = False
+                checar(recusou, "simulação recusa início na véspera de feriado (art. 134, §3º)")
+                pg.click("dialog button:has-text('Fechar')")
+            pg.goto(BASE + "/#funcionarios"); pg.wait_for_selector("tr.clicavel")
+            pg.click("tr.clicavel >> nth=0"); pg.wait_for_selector("h2:has-text('Competências')", timeout=8000)
+            checar(pg.query_selector("#conteudo .aviso.erro") is None, "detalhe do funcionário abre")
+            pg.screenshot(path=os.path.join(CAPTURAS, "plataforma_funcionario.png"), full_page=True)
+            # Academia: questão com gabarito visível só aqui (gestão).
+            pg.goto(BASE + "/#academia"); pg.wait_for_selector("tr.clicavel")
+            checar(pg.locator("tr.clicavel").count() >= 80, "banco de atendimento listado")
+            # Certificado e validação pública.
+            pg.goto(BASE + "/#certificados"); pg.wait_for_selector("a:has-text('PDF')")
+            resp = ctx.request.get(BASE + pg.get_attribute("a:has-text('PDF') >> nth=0", "href"))
+            checar(resp.ok and resp.body()[:5] == b"%PDF-", "PDF do certificado baixa")
+            ctx.close()
+
+            print("Gerente (Loja 1)")
+            ctx = nav.new_context(viewport={"width": 1024, "height": 768}); pg = ctx.new_page()
+            pg.on("pageerror", lambda e: erros_console.append(str(e)))
+            entrar(pg, "gerente1")
+            ids = percorrer(pg, "gerente")
+            checar("sistema" not in ids and "comunicacao" not in ids, "gerente não vê usuários/sistema nem comunicação")
+            pg.goto(BASE + "/#funcionarios"); pg.wait_for_selector("tr.clicavel")
+            checar("Loja 2" not in pg.inner_text("#conteudo"), "gerente só lista a própria loja")
+            # Gera prova + código de acesso para a Carla.
+            pg.goto(BASE + "/#avaliacoes"); pg.wait_for_selector("select")
+            carla = pg.eval_on_selector("#conteudo select", "s => [...s.options].find(o => o.text === 'Carla Demo').value")
+            pg.select_option("#conteudo select >> nth=0", carla)
+            pg.click("button:has-text('Gerar prova e código')"); pg.wait_for_selector("dialog[open] .kpi")
+            codigo = re.sub(r"\D", "", pg.inner_text("dialog .kpi"))
+            checar(len(codigo) == 8, "código de 8 dígitos gerado")
+            ctx.close()
+
+            print("Quiosque (tablet)")
+            ctx = nav.new_context(viewport={"width": 800, "height": 1280}, has_touch=True); pg = ctx.new_page()
+            pg.on("pageerror", lambda e: erros_console.append(str(e)))
+            pg.on("request", lambda r: LOG.append(r.method + " " + r.url.split("/api/")[-1]) if "/api/" in r.url else None)
+            pg.goto(BASE + "/avaliacao")
+            pg.fill("input[autocomplete=one-time-code]", codigo)
+            pg.fill("input[type=password]", SENHAS["carla"])
+            pg.click("button[type=submit]")
+            pg.wait_for_selector("h2:has-text('Autoavaliação')", timeout=8000)
+            checar(True, "quiosque abre na autoavaliação")
+            for card in pg.query_selector_all(".cartao:has(.escala)"):
+                card.query_selector(".escala button >> nth=2").click()
+            pg.click("button:has-text('Salvar e continuar')")
+            pg.wait_for_selector("button:has-text('Iniciar prova')"); pg.click("button:has-text('Iniciar prova')")
+            pg.wait_for_selector(".alternativa")
+            html = pg.content()
+            checar("gabarito" not in html and "justificativa" not in html, "página da prova não contém gabarito")
+            total = pg.locator(".progresso button").count()
+            for i in range(total):
+                pg.click(".alternativa >> nth=0")
+                try:
+                    pg.wait_for_selector(f".progresso button:nth-child({i + 1}).respondida", timeout=6000)
+                except Exception:
+                    print("    DEPURAÇÃO questão", i + 1, "| toast:", pg.inner_text(".toast") if pg.query_selector(".toast") else "-", "| tela:", pg.inner_text("main")[:300].replace(chr(10), " / "))
+                    raise
+                if i < total - 1:
+                    pg.click("button:text-is('Próxima →')")
+                    try:
+                        pg.wait_for_selector(f"strong:has-text('Questão {i + 2} de')", timeout=5000)
+                    except Exception:
+                        print("    DEPURAÇÃO próxima", i + 2, "| tela:", pg.inner_text("main")[:120].replace(chr(10), " / "), "| log:", LOG[-6:])
+                        raise
+            pg.screenshot(path=os.path.join(CAPTURAS, "plataforma_quiosque.png"))
+            pg.once("dialog", lambda d: d.accept())
+            pg.click("button:text-is('Finalizar prova')")
+            pg.wait_for_selector("h1:has-text('Prova finalizada')", timeout=8000)
+            checar(pg.locator(".kpi").count() == 1, "resultado exibido após finalizar")
+            pg.screenshot(path=os.path.join(CAPTURAS, "plataforma_resultado.png"), full_page=True)
+            pg.click("button:has-text('Encerrar')"); pg.wait_for_selector("input[autocomplete=one-time-code]")
+            checar(True, "sessão do quiosque encerrada")
+            ctx.close()
+
+            print("Funcionária (celular)")
+            ctx = nav.new_context(viewport={"width": 375, "height": 740}, is_mobile=True, has_touch=True); pg = ctx.new_page()
+            pg.on("pageerror", lambda e: erros_console.append(str(e)))
+            pg.goto(BASE + "/")
+            pg.fill("input[autocomplete=username]", "carla"); pg.fill("input[type=password]", SENHAS["carla"]); pg.click("button[type=submit]")
+            pg.wait_for_selector("h1:has-text('Passaporte')", timeout=8000)
+            checar(pg.query_selector("#conteudo .aviso.erro") is None, "passaporte abre no celular")
+            checar("%" in pg.inner_text("#conteudo"), "passaporte mostra o resultado da prova")
+            larg = pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
+            checar(larg <= 1, f"sem rolagem horizontal no celular ({larg}px)")
+            pg.screenshot(path=os.path.join(CAPTURAS, "plataforma_passaporte_celular.png"), full_page=True)
+            r = ctx.request.get(BASE + "/api/funcionarios")
+            checar(r.status == 403, "funcionária não acessa lista de funcionários pela API")
+            ctx.close()
+
+            print("Validação pública")
+            ctx = nav.new_context(); pg = ctx.new_page()
+            token = None
+            for linha in proc_tokens():
+                token = linha
+            pg.goto(f"{BASE}/validar/{token}"); pg.wait_for_selector("h1")
+            checar("válido" in pg.inner_text("h1").lower(), "página de validação confirma certificado")
+            pg.goto(f"{BASE}/validar/inexistente-0000000000000"); pg.wait_for_selector("h1:has-text('não encontrado')")
+            checar(True, "token inexistente informa não encontrado")
+            ctx.close()
+
+            print("Responsividade")
+            for w, hgt in [(320, 640), (768, 1024), (1920, 1080)]:
+                ctx = nav.new_context(viewport={"width": w, "height": hgt}); pg = ctx.new_page()
+                entrar(pg, "admin")
+                for tela in ["painel", "ferias", "academia", "competencias"]:
+                    pg.goto(f"{BASE}/#{tela}"); pg.wait_for_timeout(400)
+                    larg = pg.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")
+                    checar(larg <= 1, f"{w}px #{tela} sem rolagem horizontal da página ({larg}px)")
+                ctx.close()
+
+            checar(not erros_console, "sem erros de JavaScript" + (f": {erros_console[:3]}" if erros_console else ""))
+            nav.close()
+    finally:
+        proc.kill()
+    print(f"\n{ok} aprovados, {len(falhas)} falhas")
+    if falhas:
+        print("Falhas:", *falhas, sep="\n - ")
+        sys.exit(1)
+
+
+def proc_tokens():
+    """Token de um certificado emitido, lido da base temporária via API administrativa."""
+    import json, http.cookiejar
+    cj = http.cookiejar.CookieJar()
+    op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(cj))
+    req = urllib.request.Request(BASE + "/api/login", data=json.dumps({"login": "admin", "senha": SENHAS["admin"]}).encode(), headers={"Content-Type": "application/json"})
+    op.open(req).read()
+    # A API não expõe tokens; o PDF contém o link de validação no QR. Lemos o texto do link no PDF.
+    lista = json.loads(op.open(BASE + "/api/certificados").read())
+    pdf = op.open(f"{BASE}/api/certificados/{lista[-1]['numero']}/pdf").read().decode("latin-1")
+    m = re.search(r"/validar/([A-Za-z0-9_-]{20,64})", pdf)
+    return [m.group(1)] if m else []
+
+
+if __name__ == "__main__":
+    main()

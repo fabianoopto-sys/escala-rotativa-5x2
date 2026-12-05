@@ -1,11 +1,17 @@
-# Instruções para o Claude Code — Escala Rotativa 5×2
+# Instruções para o Claude Code — Projeto Mundial (Escala 5×2 + Plataforma)
 
-- Leia **HANDOFF.md** antes de qualquer tarefa: ele traz o estado atual, as regras de negócio e as pendências.
+- Leia **HANDOFF.md** e **docs/STATUS.md** antes de qualquer tarefa: estado atual, regras e pendências.
 - Responda sempre em **português**, de forma direta.
-- App de arquivo único: `index.html`. Não mude as chaves de armazenamento (`mundial_escalas_v2`, `escala_rotativa_dados_local_2_8`).
+- **Escala:** arquivo único `index.html`. Não mude as chaves de armazenamento (`mundial_escalas_v2`, `escala_rotativa_dados_local_2_8`).
+- **Plataforma:** `plataforma/` (Node ≥ 22.5, sem dependências). Banco em `plataforma/dados/` — nunca versionar dados reais.
 - Mantenha o layout responsivo (celular, tablet e PC).
 - Use o termo **"segundo dia de folga"**.
 - Em pedidos de regra de negócio, confirme o entendimento antes de alterar o código.
-- **Teste antes de afirmar que funciona** (`testes/e2e_testes.py`).
+- **Teste antes de afirmar que funciona** (`python -X utf8 testes/rodar_todos.py`).
 - **Não faça push em `main` sem aprovação explícita do Fabiano:** `main` é o site publicado (GitHub Pages). Entregue primeiro o BETA (`ferramentas/build_beta.py`).
-- A cada versão, atualize o `CHANGELOG.md` e o número da versão em `<meta name="version">`, `<title>` e no selo do cabeçalho.
+- A cada versão da escala, atualize o `CHANGELOG.md` e o número da versão em `<meta name="version">`, `<title>` e no selo do cabeçalho.
+- Repositório público: sem dados pessoais, credenciais, assinaturas ou gabaritos confidenciais. Nada inventado (história, valores, nomes, endpoints).
+
+## Documentos (`docs/`)
+
+`STATUS.md` (atualizar a cada etapa) • `ESPECIFICACAO_MESTRE.md` • `ARQUITETURA.md` • `REGRAS_DE_NEGOCIO.md` • `PENDENCIAS.md` • `TESTES.md` • `SEGURANCA_LGPD.md` • `ROADMAP.md`

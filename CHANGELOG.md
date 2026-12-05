@@ -1,5 +1,10 @@
 # Changelog — Escala Rotativa 5×2
 
+## Plataforma Mundial BETA 0.1.0 — 05/12/2026 (pasta `plataforma/`, branch local — não publicada)
+- Nova aplicação separada da escala (a escala continua funcionando sozinha). Servidor local em Node.js, sem dependências; banco privado fora do repositório.
+- Módulos: cadastro central, férias e ausências (CLT), competências, Academia (100 questões em rascunho), avaliações no tablet (quiosque), planos adaptativos, carreira (só sugestão), times do almoço, certificados com QR, central de alertas, fila de mensagens (simulador) e importações Excel/CSV.
+- Iniciador `iniciar_plataforma.bat` com demonstração de dados fictícios. Detalhes em `docs/STATUS.md`.
+
 ## 2.36 — 05/12/2026 (branch local v2.36-plataforma — BETA, não publicada)
 
 ### Correções da 2.35
