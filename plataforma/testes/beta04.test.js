@@ -10,6 +10,7 @@ const A = require('../src/modulos/aprendizagem_regras');
 const T = require('../src/modulos/treinamentos');
 const EQ = require('../src/modulos/equipes');
 const R = require('../src/modulos/evolution_regras');
+const H = require('../src/modulos/horarios');
 
 // ---------- Regras puras ----------
 test('horário: várias faixas de almoço são todas evitadas e o treino fica dentro da jornada', () => {
@@ -72,7 +73,9 @@ test('central: programa dentro da jornada de todos, fora do almoço, e não conc
   assert.equal(r.status, 200, JSON.stringify(r.dados));
   const t = r.dados; assert.equal(t.status, 'programado'); assert.equal(t.participantes.length, 2);
   const hm = t.inicio.slice(11, 16); assert.ok(hm >= '09:00' && t.fim.slice(11, 16) <= '17:00', 'fora da jornada útil');
-  const almocos = [p1, p2].map(p => ({ '1': ['11:00', '13:00'], '2': ['13:00', '15:00'] })[p.time_almoco]).filter(Boolean);
+  // Almoço efetivo resolvido pela plataforma (escala importada > horários configurados > padrão provisório).
+  const almocos = [p1, p2].map(p => H.resolver(db(), p, t.inicio.slice(0, 10))).filter(a => a && a.inicio).map(a => [a.inicio, a.fim]);
+  assert.equal(almocos.length, 2, 'almoço não resolvido');
   for (const [a, b] of almocos) assert.ok(!(hm < b && t.fim.slice(11, 16) > a), 'choca com almoço');
   assert.ok(t.inicio.slice(0, 10) > D.hoje());
   assert.equal(db().prepare("SELECT COUNT(*) n FROM agendamentos WHERE referencia = ? AND status = 'agendado'").get('treinamento:' + t.id).n, 2);

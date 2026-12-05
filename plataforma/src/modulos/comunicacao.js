@@ -13,6 +13,13 @@ const MODELOS = {
   certificado: d => `Parabéns, ${d.nome}! Um novo certificado está disponível na Academia Mundial. Acesse: ${d.link}`,
   ferias_vencimento: d => `Aviso interno: há férias com prazo próximo para ${d.nome}. Consulte a plataforma: ${d.link}`,
   conflito_operacional: d => `Aviso interno: conflito operacional que precisa de revisão. Consulte: ${d.link}`,
+  // BETA 0.5 — Agenda Inteligente (somente nome, data/hora e link; nunca notas ou avaliações).
+  treinamento_programado: d => `Olá, ${d.nome}! ${d.atividade || 'Atividade'} da Academia Mundial programada para ${d.quando}. Detalhes: ${d.link}`,
+  reavaliacao_programada: d => `Olá, ${d.nome}! Sua reavaliação da Academia Mundial está programada para ${d.quando}. Detalhes: ${d.link}`,
+  alteracao_horario: d => `Olá, ${d.nome}! Uma atividade da Academia Mundial mudou de horário: agora em ${d.quando}. Detalhes: ${d.link}`,
+  cancelamento: d => `Olá, ${d.nome}! A atividade "${d.atividade}" da Academia Mundial foi cancelada. Detalhes: ${d.link}`,
+  plano_estudo: d => `Olá, ${d.nome}! Lembrete do seu plano de estudo: ${d.quando}. Acesse: ${d.link}`,
+  atividade_pendente: d => `Aviso interno: a atividade "${d.atividade}" está pendente de registro. Consulte: ${d.link}`,
 };
 // Mensagens nunca contêm notas, avaliações comportamentais ou dados confidenciais (somente nome e link autenticado).
 const CONFIG_PADRAO = { janela: { inicio: '08:00', fim: '20:00' }, maxTentativas: 3, esperaMinutos: 5, linkBase: 'https://plataforma.local', canalPadrao: 'whatsapp' };

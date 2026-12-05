@@ -68,6 +68,14 @@ Cartões automáticos (`.modo-cartao`) quando a **largura do contêiner** fica a
 - **Insígnias, medalhas e troféus**: vetoriais, sóbrios (ouro `--ouro`), sem estética infantil; animação `.celebra` só com `prefers-reduced-motion: no-preference`.
 - **Botões compostos** (cartões clicáveis, cabeçalhos de categoria) usam `data-multilinha` e ficam fora da regra "botão em uma linha" da auditoria.
 
+## 8d. Componentes da BETA 0.5
+
+- **Agenda:** barra ‹ / Hoje / › com rótulo do período e alternador Diária/Semanal/Mensal (`.alternar-modo`, `aria-pressed`); itens `.agenda-item` com a cor da loja (`--cor-loja`) **e** rótulo de texto (tipo, loja, situação); cor de loja nunca substitui cor de alerta. Cabeçalhos de dia (`.ag-dia-link`) e links de pendência (`button.link`) com alvo de toque ≥ 44 px.
+- **Faixa da escala** (`.faixa-escala`): data e origem da última importação por loja; desatualizada/incompleta em aviso amarelo, nunca omitida.
+- **Disponibilidade:** etiqueta com texto do estado (confirmada, prevista, informação insuficiente, conflito, revisão).
+- **Parâmetros provisórios** (`.param-grade`) sempre com selo "Provisório".
+- **Identidade do certificado:** prévias de imagem (`.previa-img`) só para o administrador; signatário sem dados aparece como "(a configurar)".
+
 ## 9. Acessibilidade e toque
 
 Contraste WCAG AA (verificado automaticamente); `:focus-visible` com contorno azul de 3 px; linhas clicáveis acessíveis por teclado (Enter); alvos ≥ 44 px em telas de toque; nada depende só da cor.

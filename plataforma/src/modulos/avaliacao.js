@@ -142,6 +142,8 @@ function indisponibilidade(db, f) {
   const escala = obterConfig(db, 'escala5x2_semanas', null);
   return dia => {
     if (feriados.has(dia) || require('./ferias').ausente(db, f.id, dia)) return true;
+    const esc = db.prepare('SELECT situacao FROM escala_dias WHERE funcionario_id = ? AND data = ?').get(f.id, dia); // BETA 0.5: escala importada
+    if (esc) return esc.situacao !== 'trabalho';
     if (escala && f.id_escala_5x2) { // folga na escala importada da Escala 5×2
       const seg = D.somarDias(dia, -((D.diaSemana(dia) + 6) % 7)), w = escala['Local|' + seg];
       const cod = w?.rows?.[f.id_escala_5x2]?.[(D.diaSemana(dia) + 6) % 7];
@@ -150,7 +152,8 @@ function indisponibilidade(db, f) {
     return false;
   };
 }
-function almocoDe(db, f) { const t = obterConfig(db, 'times', { '1': '11:00-13:00', '2': '13:00-15:00' }); return f.time_almoco ? t[f.time_almoco] : null; }
+// Faixa de almoço vigente (horários configuráveis; padrão provisório só na falta de cadastro).
+function almocoDe(db, f, data = D.hoje()) { const a = require('./horarios').resolver(db, f, data); return a ? `${a.inicio}-${a.fim}` : null; }
 
 function agendar(db, f, { tipo, titulo, aPartirDe, duracaoMin = 30, referencia = null, motivo = null }) {
   const ocupados = db.prepare("SELECT inicio, fim FROM agendamentos WHERE funcionario_id = ? AND status = 'agendado'").all(f.id);

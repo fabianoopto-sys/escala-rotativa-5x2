@@ -59,14 +59,14 @@ MEDIR = r"""(toque) => {
   return [...new Set(prob)];
 }"""
 
-TELAS = {"admin": ["painel", "alertas", "funcionarios", "ferias", "competencias", "equipes", "academia", "avaliacoes", "treinamentos", "certificados", "comunicacao", "integracoes", "relatorios", "sistema",
+TELAS = {"admin": ["painel", "alertas", "funcionarios", "ferias", "competencias", "equipes", "academia", "avaliacoes", "treinamentos", "agenda", "certificados", "comunicacao", "integracoes", "relatorios", "sistema",
                    "evolution", "coletivo", "lideranca", "evolution_config"],
-         "gerente1": ["painel", "funcionarios", "ferias", "avaliacoes", "evolution", "lideranca", "coletivo"], "avaliador": ["painel", "funcionarios", "avaliacoes", "coletivo"], "carla": ["meu", "coletivo"]}
+         "gerente1": ["painel", "funcionarios", "ferias", "avaliacoes", "agenda", "evolution", "lideranca", "coletivo"], "avaliador": ["painel", "funcionarios", "avaliacoes", "coletivo"], "carla": ["meu", "coletivo"]}
 # Telas reauditadas com o seletor global numa loja específica (o consolidado é o padrão do administrador).
-TELAS_LOJA = ["painel", "funcionarios", "ferias", "evolution"]
+TELAS_LOJA = ["painel", "funcionarios", "ferias", "evolution", "agenda"]
 # Diálogos: (tela, texto do botão que abre)
 DIALOGOS = [("funcionarios", "Novo funcionário"), ("ferias", "Programar"), ("academia", "Método de atendimento"), ("academia", "Checklist de observação"),
-            ("certificados", "Emitir certificado"), ("certificados", "Livro de registro"), ("sistema", "Novo usuário")]
+            ("certificados", "Emitir certificado"), ("certificados", "Livro de registro"), ("sistema", "Novo usuário"), ("agenda", "Nova atividade"), ("treinamentos", "Programar treinamento avulso")]
 DIALOGOS_FUNC = ["Editar cadastro", "Registrar ausência", "Registrar evento", "Registrar nível de competência", "Avaliação prática (checklist)"]
 
 

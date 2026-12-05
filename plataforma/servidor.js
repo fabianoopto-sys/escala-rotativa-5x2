@@ -27,6 +27,7 @@ function iniciar({ porta = 8080, host = '127.0.0.1', arquivoBanco, demo = false,
         const H = require('./src/modulos/historico'), E = require('./src/modulos/evolution');
         H.garantirAdmissao(db); H.aplicarTodos(db);           // eventos com vigência futura entram em vigor no dia
         E.sincronizarPontos(db); E.fecharPendentes(db, { origem: 'agendador' });   // fechamento mensal automático (idempotente)
+        require('./src/modulos/agenda').rotinaDiaria(db);                         // avisos de pendência e plano de estudo (simulados, sem duplicidade)
         ultimoDia = hoje;
       }
       await comunicacao.processarFila(db, adaptadorMensagens);

@@ -1,7 +1,7 @@
 'use strict';
 // Plataforma Mundial — interface administrativa (SPA por hash, sem bibliotecas).
 const { trocar, api, h, br, brHora, toast, erroTexto, dialogo, etiqueta, detalhe, botaoAcao, tabela, campo, opcoes, icone } = PM;
-const VERSAO = '0.4.0-beta';
+const VERSAO = '0.5.0-beta';
 let EU = null, ESTRUTURA = null;
 const raiz = () => document.getElementById('raiz');
 // Equipes de almoço: rótulo visível A/B (valor interno '1'/'2' preservado por compatibilidade com a Escala 5×2).
@@ -41,6 +41,7 @@ const MENU = [
   { id: 'academia', titulo: 'Biblioteca e questões', papeis: ['admin', 'gerente'] },
   { id: 'avaliacoes', titulo: 'Avaliações', papeis: ['admin', 'gerente', 'avaliador'] },
   { id: 'treinamentos', titulo: 'Central de treinamentos', papeis: ['admin', 'gerente'] },
+  { id: 'agenda', titulo: 'Agenda Mundial', papeis: ['admin', 'gerente'] },
   { id: 'certificados', titulo: 'Certificados', papeis: ['admin', 'gerente'] },
   { grupo: 'Mundial Intelligence', dica: 'Análise e inteligência gerencial' },
   { id: 'competencias', titulo: 'Matriz de competências', papeis: ['admin', 'gerente'] },
@@ -459,6 +460,15 @@ const TELAS = {
     const fPrio = sel('Prioridade', Object.entries(PRIO_TREINO), fr.prioridade, 'Todas');
     const fMod = sel('Modalidade', Object.entries(MOD_TREINO), fr.modalidade, 'Todas');
     const cont = h('div');
+    const combinar = new Set();
+    const botaoCombinar = h('button', { type: 'button', disabled: true, onclick: () => {
+      const gs = nec.filter(g => combinar.has(g.competencia_id)), pessoas = [...new Map(gs.flatMap(g => g.pessoas).map(p => [p.id, p])).values()];
+      const lojas = new Set(pessoas.map(p => p.estabelecimento_id)), n = pessoas.length;
+      programarTreino({ combinado: true, competencia: gs.map(g => g.competencia).join(' + '), pessoas, prioridade: gs.some(g => g.prioridade === 'critica') ? 'critica' : 'moderada',
+        modalidadeSugerida: n === 1 ? 'individual' : n === 2 ? 'dupla' : lojas.size > 1 ? 'entre_lojas' : 'coletivo', formatoSugerido: n === 1 ? 'individual' : n === 2 ? 'dupla' : 'coletivo',
+        duracaoSugerida: Math.max(...gs.map(g => g.duracaoSugerida || 30)), mentores: [...new Map(gs.flatMap(g => g.mentores).map(m => [m.id, m])).values()], conteudos: gs.flatMap(g => g.conteudos) });
+    } }, 'Programar combinado');
+    const atualizarCombinar = () => { botaoCombinar.disabled = combinar.size < 2; botaoCombinar.textContent = combinar.size >= 2 ? `Programar combinado (${combinar.size})` : 'Programar combinado'; };
     const desenhar = () => {
       const [vc, vf, vp, vm] = [fComp, fFunc, fPrio, fMod].map(x => x.querySelector('select').value);
       const funcao = id => funcs.find(f => f.id === id)?.funcao_id;
@@ -473,22 +483,26 @@ const TELAS = {
           h('p', { class: 'detalhe' }, 'A partir dos planos de desenvolvimento ativos (prioridades crítica e moderada). A sugestão de formato é apoio: a gerência decide e programa.'),
           necF.length ? h('div', { class: 'grade-treinos' }, necF.map(g => h('article', { class: `treino-card prio-${g.prioridade}` },
             h('div', { class: 'evo-cabeca' }, h('h3', {}, g.competencia || 'Competência'), etiqueta(PRIO_TREINO[g.prioridade], g.prioridade === 'critica' ? 'vermelho' : 'laranja')),
-            h('div', { class: 'resumo' }, etiqueta(`Sugestão: ${MOD_TREINO[g.modalidadeSugerida]}`, 'azul'), g.funcoes.length ? etiqueta(g.funcoes.join(', ')) : null),
+            h('div', { class: 'resumo' }, etiqueta(`Sugestão: ${MOD_TREINO[g.modalidadeSugerida]} • ${g.duracaoSugerida} min`, 'azul'), g.funcoes.length ? etiqueta(g.funcoes.join(', ')) : null, g.exigidaPor ? etiqueta(`${g.proporcao}% de quem precisa (${g.pessoas.length}/${g.exigidaPor})`) : null),
             h('p', { class: 'detalhe' }, g.justificativa),
             h('ul', { class: 'lista-simples' }, g.pessoas.map(p => h('li', {}, p.nome, ' ', etiqueta(p.nivel === 'critica' ? 'crítica' : 'moderada', p.nivel === 'critica' ? 'vermelho' : 'laranja'), p.programado ? etiqueta('já programado', 'verde') : null))),
             h('div', { class: 'detalhe' }, `Mentores possíveis: ${g.mentores.length ? g.mentores.slice(0, 3).map(m => m.nome).join(', ') + (g.mentores.length > 3 ? ` e mais ${g.mentores.length - 3}` : '') : 'nenhum habilitado e autônomo'} • Conteúdos aprovados: ${g.conteudos.length}`),
-            g.pendentes ? h('button', { class: 'primario', onclick: () => programarTreino(g) }, 'Programar') : etiqueta('Todos já programados', 'verde')))) : h('p', { class: 'muted' }, 'Nenhuma necessidade com os filtros atuais.'),
-          h('div', { class: 'linha-acoes' }, h('button', { onclick: () => programarTreino(null) }, 'Programar treinamento avulso'))),
+            g.pendentes ? h('div', { class: 'linha-acoes' }, h('button', { class: 'primario', onclick: () => programarTreino(g) }, 'Programar'),
+              h('label', { class: 'linha-check' }, h('input', { type: 'checkbox', checked: combinar.has(g.competencia_id), onchange: e => { e.target.checked ? combinar.add(g.competencia_id) : combinar.delete(g.competencia_id); atualizarCombinar(); } }), ' Combinar')) : etiqueta('Todos já programados', 'verde')))) : h('p', { class: 'muted' }, 'Nenhuma necessidade com os filtros atuais.'),
+          h('div', { class: 'linha-acoes' }, botaoCombinar, h('button', { onclick: () => programarTreino(null) }, 'Programar treinamento avulso')),
+          h('p', { class: 'detalhe' }, 'Combinar une necessidades semelhantes (ex.: competências do mesmo segmento) numa única atividade, evitando treinamentos redundantes.')),
         h('section', { class: 'cartao' }, h('h2', {}, `Treinamentos (${lisF.length})`),
           tabela([{ titulo: 'Data e hora', tipo: 'data', valor: t => h('span', { class: 'data' }, brHora(t.inicio)) }, { titulo: 'Treinamento', valor: t => h('div', {}, h('strong', {}, t.titulo), detalhe([t.competencia, t.conteudo ? `Conteúdo: ${t.conteudo}` : null].filter(Boolean).join(' • '))) },
             { titulo: 'Modalidade', valor: t => `${MOD_TREINO[t.modalidade]} • ${t.duracao_min} min` }, { titulo: 'Participantes', valor: t => t.participantes.map(p => p.nome + (p.presenca === 'ausente' ? ' (ausente)' : '')).join(', ') },
-            { titulo: 'Mentor', valor: t => t.mentor || '—' }, { titulo: 'Etapa', valor: t => etiqueta(...ETAPA_TREINO[t.etapa]) },
-            { titulo: 'Ação', valor: t => t.etapa === 'execucao' ? botaoAcao('Registrar realização', () => registrarTreino(t)) : t.etapa === 'programacao' ? botaoAcao('Cancelar', () => cancelarTreino(t), { classe: 'perigo' }) : botaoAcao('Detalhes', () => verTreino(t)) }], lisF)));
+            { titulo: 'Mentor', valor: t => t.mentor || '—' }, { titulo: 'Etapa', valor: t => [etiqueta(...ETAPA_TREINO[t.etapa]), t.status === 'programado' && t.confirmacao !== 'confirmada' ? etiqueta(t.confirmacao === 'aguardando_aprovacao' ? 'Aguarda aprovação' : 'Aguarda confirmação', t.confirmacao === 'aguardando_aprovacao' ? 'laranja' : 'azul') : null] },
+            { titulo: 'Ação', valor: t => t.etapa === 'execucao' ? botaoAcao('Registrar realização', () => registrarTreino(t)) : t.etapa === 'programacao' ? [
+              t.confirmacao !== 'confirmada' ? botaoAcao(t.confirmacao === 'aguardando_aprovacao' ? 'Aprovar' : 'Confirmar', () => confirmarItem({ origem: 'treinamento', id: t.id }, t)) : null,
+              botaoAcao('Reagendar', () => reagendarItem({ origem: 'treinamento', id: t.id }, t)), botaoAcao('Cancelar', () => cancelarTreino(t), { classe: 'perigo' })] : botaoAcao('Detalhes', () => verTreino(t)) }], lisF)));
     };
     for (const f of [fComp, fFunc, fPrio, fMod]) f.querySelector('select').onchange = desenhar;
     desenhar();
     return [tituloVisao('Central de treinamentos'),
-      h('div', { class: 'aviso' }, 'Horários sugeridos somente dentro da jornada de todos os envolvidos, fora do almoço, folgas, férias, ausências e feriados. Nenhum treinamento é concluído automaticamente.'),
+      h('div', { class: 'aviso' }, 'Horários sugeridos somente dentro da jornada de todos os envolvidos, fora do almoço, folgas, férias, ausências, feriados e outras atividades, preservando a cobertura da loja. Nenhum treinamento é concluído automaticamente. Veja também a Agenda Mundial.'),
       h('div', { class: 'linha-acoes filtros' }, fComp, fFunc, fPrio, fMod), cont];
   },
 
@@ -618,9 +632,12 @@ const ORDEM_MAPA = {
   nao_avaliados: (a, b) => b.naoAvaliados.length - a.naoAvaliados.length, alfabetica: (a, b) => a.competencia.localeCompare(b.competencia, 'pt-BR'),
   segmento: (a, b) => (a.segmento || '').localeCompare(b.segmento || '', 'pt-BR') || a.competencia.localeCompare(b.competencia, 'pt-BR'),
 };
+const COB_COR = { sem_autonomo: 'vermelho', dependencia_unica: 'laranja', insuficiente: 'laranja', dados_insuficientes: 'azul', adequada: 'verde' };
 function sinaisCompetencia(l) {
   const s = [];
-  if (l.exigidaPor && l.dependenciaEspecialista) s.push(['concentracao', l.qtdAutonomos ? `Concentração: só ${l.qtdAutonomos} autônomo` : 'Nenhum autônomo', 'laranja']);
+  // BETA 0.5: cobertura configurável por loja/equipe (sem autônomo • dependência única • insuficiente • dados insuficientes).
+  if (l.cobertura) { if (l.cobertura.estado !== 'adequada') s.push(['concentracao', l.cobertura.rotulo, COB_COR[l.cobertura.estado]]); }
+  else if (l.exigidaPor && l.dependenciaEspecialista) s.push(['concentracao', l.qtdAutonomos ? `Concentração: só ${l.qtdAutonomos} autônomo` : 'Nenhum autônomo', 'laranja']);
   if (l.abaixo.length >= 2 && l.abaixo.length * 2 >= l.exigidaPor) s.push(['coletiva', 'Necessidade coletiva de treinamento', 'azul']);
   return s;
 }
@@ -636,6 +653,7 @@ function mapaCompetencias(linhas) {
       const abrir = () => dialogo(l.competencia, h('div', {}, l.segmento ? h('p', { class: 'muted' }, `Segmento: ${l.segmento}`) : null,
         h('p', {}, `Exigida para ${l.exigidaPor} pessoa(s)${l.essencialPara ? ` • essencial para ${l.essencialPara}` : ''}.`),
         ...sinaisCompetencia(l).map(([, t, c]) => etiqueta(t, c)),
+        l.cobertura ? h('div', { class: 'detalhe' }, l.cobertura.porLoja.map(x => `${nomeEst(x.loja)}: ${x.rotulo} — ${x.motivo}`).join(' | ')) : null,
         h('h3', {}, `Autônomos (${aut})`), h('p', {}, l.autonomos.map(a => a.nome).join(', ') || '—'),
         h('h3', {}, `Abaixo da meta (${ab})`), h('p', {}, l.abaixo.join(', ') || '—'),
         h('h3', {}, `Não avaliados (${na})`), h('p', {}, l.naoAvaliados.join(', ') || '—'),
@@ -651,15 +669,15 @@ function mapaCompetencias(linhas) {
   const conc = linhas.filter(l => sinaisCompetencia(l).some(x => x[0] === 'concentracao')).length, col = linhas.filter(l => sinaisCompetencia(l).some(x => x[0] === 'coletiva')).length;
   return h('div', { class: 'cartao' }, h('div', { class: 'evo-cabeca' }, h('h2', {}, 'Mapa de competências'), campo('Ordenar por', ordem)),
     h('div', { class: 'legenda-mapa' }, h('span', {}, h('i', { class: 'seg aut' }), 'Autônomos'), h('span', {}, h('i', { class: 'seg meta' }), 'Na meta, sem autonomia'), h('span', {}, h('i', { class: 'seg abaixo' }), 'Abaixo da meta'), h('span', {}, h('i', { class: 'seg na' }), 'Não avaliados')),
-    h('div', { class: 'resumo' }, etiqueta(`${conc} competência(s) com concentração`, conc ? 'laranja' : 'verde'), etiqueta(`${col} com necessidade coletiva de treinamento`, col ? 'azul' : 'verde')),
-    lista, h('p', { class: 'detalhe' }, 'Toque em uma competência para ver quem está em cada situação. Sinais calculados apenas a partir das avaliações registradas.'));
+    h('div', { class: 'resumo' }, etiqueta(`${conc} competência(s) com cobertura a atenção`, conc ? 'laranja' : 'verde'), etiqueta(`${col} com necessidade coletiva de treinamento`, col ? 'azul' : 'verde')),
+    lista, h('p', { class: 'detalhe' }, 'Toque em uma competência para ver quem está em cada situação. Sinais calculados apenas a partir das avaliações registradas; mínimos de autônomos por loja e por equipe são parâmetros provisórios (Agenda Mundial › Parâmetros).'));
 }
 // §15 Comparativo visual Equipe A × B: por faixa de almoço (quem fica na loja), teórica (composição) × efetiva (descontadas férias/ausências da data).
 function comparativoEquipes(comp, data, qual) {
   const linha = (rot, t, e, fmtv = v => v) => h('tr', {}, h('th', { scope: 'row' }, rot), h('td', {}, fmtv(t)), h('td', { class: t !== e ? 'difere' : '' }, fmtv(e)));
   const pct = v => v == null ? '—' : `${String(v).replace('.', ',')}%`;
   return h('section', { class: 'cartao' }, h('h2', {}, `Comparativo das equipes (${qual === 'atual' ? 'composição atual' : 'composição sugerida'})`),
-    h('p', { class: 'detalhe' }, `Durante o almoço de uma equipe, a loja fica com a outra. "Teórica" considera só a composição; "efetiva em ${br(data)}" desconta férias e ausências registradas. Folgas da escala oficial não estão integradas: confira a escala do dia. A composição não garante presença da gerência em todos os momentos.`),
+    h('p', { class: 'detalhe' }, `Durante o almoço de uma equipe, a loja fica com a outra. "Teórica" considera só a composição; "efetiva em ${br(data)}" desconta férias e ausências registradas. Folgas entram quando a escala da loja está sincronizada (Integrações › Escala 5×2). A composição não garante presença da gerência em todos os momentos.`),
     h('div', { class: 'duas-colunas comparativo-equipes' }, comp.map(c => h('div', { class: 'equipe-faixa' },
       h('div', { class: 'evo-cabeca' }, h('h3', {}, `${c.rotulo} na loja`), h('span', { class: 'detalhe' }, `durante o almoço da ${c.almocoDe}`)),
       h('div', { class: 'faixa-cobertura' }, h('div', { class: 'kpi-rotulo' }, 'Cobertura técnica efetiva'), barraProgresso(c.efetiva.cobertura || 0, c.efetiva.cobertura === 100 ? 'var(--verde)' : '#d97a1a'),
@@ -675,26 +693,38 @@ const MOD_TREINO = { individual: 'Individual', dupla: 'Em dupla', coletivo: 'Col
 const PRIO_TREINO = { critica: 'Crítica', moderada: 'Moderada', pequena: 'Pequena' };
 const ETAPA_TREINO = { programacao: ['Programado', 'azul'], execucao: ['Aguardando registro', 'laranja'], reavaliacao: ['Aguardando reavaliação', 'azul'], resultado: ['Resultado medido', 'verde'], cancelado: ['Cancelado', 'neutro'] };
 async function programarTreino(g) {
-  const funcs = await api('GET', '/api/funcionarios');
+  const [funcs, P] = await Promise.all([api('GET', '/api/funcionarios'), paramsAgenda()]);
   const titulo = h('input', { value: g ? `Treinamento: ${g.competencia}` : '' });
   const modalidade = h('select', {}, opcoes(Object.entries(MOD_TREINO), g?.modalidadeSugerida || 'individual'));
+  const formato = h('select', {}, opcoes(Object.entries(P.formatos).map(([k, f]) => [k, `${f.rotulo} (${P.duracoes[k]?.min ?? f.min}–${P.duracoes[k]?.max ?? 'livre'} min)`]), g?.formatoSugerido || 'individual'));
   const prioridade = h('select', {}, opcoes(Object.entries(PRIO_TREINO), g?.prioridade || 'moderada'));
-  const duracao = h('input', { type: 'number', min: 15, max: 240, step: 15, value: 30 });
+  const complexidade = h('select', {}, opcoes([['baixa', 'Baixa'], ['media', 'Média'], ['alta', 'Alta']], 'media'));
+  const duracao = h('input', { type: 'number', min: 5, max: 960, step: 5, value: g?.duracaoSugerida || 30 });
+  const motivoDur = h('p', { class: 'detalhe largura-total' }, g?.duracaoMotivo || '');
+  const justDur = h('input', { placeholder: 'Obrigatória se a duração ficar fora da faixa do formato' });
   const aPartir = h('input', { type: 'date', value: new Date(Date.now() + 864e5).toISOString().slice(0, 10) });
+  const quando = h('input', { type: 'datetime-local', 'aria-label': 'Data e hora definidas (opcional)' });
   const mentor = h('select', {}, opcoes((g ? g.mentores : funcs.filter(f => f.habilitado_mentoria)).map(m => [m.id, m.nome]), '', 'Sem mentor'));
   const conteudo = h('select', {}, opcoes((g?.conteudos || []).map(c => [c.id, `${c.titulo}${c.minutos ? ` (${c.minutos} min)` : ''}`]), '', g?.conteudos?.length ? 'Nenhum' : 'Nenhum conteúdo aprovado vinculado'));
+  const sugerirDur = async () => { try { const r = await api('GET', `/api/agenda/sugerir-duracao?formato=${formato.value}&complexidade=${complexidade.value}&prioridade=${prioridade.value}&pessoas=${marcados.size || 1}${conteudo.value ? '&conteudo_id=' + conteudo.value : ''}`); duracao.value = r.minutos; motivoDur.textContent = r.motivo; } catch (e) { toast(erroTexto(e)); } };
+  formato.onchange = complexidade.onchange = sugerirDur;
+  modalidade.onchange = () => { formato.value = ({ individual: 'individual', dupla: 'dupla', coletivo: 'coletivo', entre_lojas: 'coletivo' })[modalidade.value]; sugerirDur(); };
   const candidatos = g ? g.pessoas : funcs;
   const marcados = new Set(g ? g.pessoas.filter(p => !p.programado).map(p => p.id) : []);
   const caixas = h('div', { class: 'lista-marcar' }, candidatos.map(p => h('label', {}, h('input', { type: 'checkbox', checked: marcados.has(p.id), onchange: e => e.target.checked ? marcados.add(p.id) : marcados.delete(p.id) }), ' ', p.nome, p.programado ? ' (já programado)' : '')));
+  const aprova = h('input', { type: 'checkbox' }), justImp = h('input');
   const saida = h('div');
-  const d = dialogo('Programar treinamento', h('div', { class: 'form-grade' }, campo('Título', titulo), campo('Modalidade', modalidade), campo('Prioridade', prioridade), campo('Duração (min)', duracao),
-    campo('A partir de', aPartir), campo('Mentor', mentor), campo('Conteúdo vinculado', conteudo), h('div', { class: 'largura-total' }, h('label', {}, 'Participantes'), caixas),
-    h('p', { class: 'detalhe largura-total' }, 'O sistema procura o primeiro horário comum dentro da jornada de todos (participantes e mentor), fora do almoço, folgas, férias, ausências e feriados.'), saida),
+  const d = dialogo(g?.combinado ? 'Programar treinamento combinado' : 'Programar treinamento', h('div', { class: 'form-grade' }, campo('Título', titulo), campo('Modalidade', modalidade), campo('Formato', formato), campo('Prioridade', prioridade),
+    campo('Complexidade', complexidade), campo('Duração (min)', duracao), motivoDur, campo('Justificativa da duração (exceção)', justDur),
+    campo('A partir de', aPartir), campo('Data e hora (opcional)', quando), campo('Mentor', mentor), campo('Conteúdo vinculado', conteudo), h('div', { class: 'largura-total' }, h('label', {}, 'Participantes'), caixas),
+    h('details', { class: 'largura-total' }, h('summary', {}, 'Aprovação gerencial (se houver impacto na cobertura)'), h('label', { class: 'linha-check' }, aprova, ' Aprovo a saída simultânea destes profissionais'), campo('Justificativa', justImp)),
+    h('p', { class: 'detalhe largura-total' }, 'Sem data definida, o sistema procura o primeiro horário dentro da jornada de todos (participantes e mentor), fora do almoço, folgas, férias, ausências, feriados e outras atividades, preservando a cobertura da loja. Sem dados confirmados, o treinamento fica "aguarda confirmação".'), saida),
     [h('button', { class: 'primario', onclick: async () => {
       try {
-        const t = await api('POST', '/api/treinamentos', { titulo: titulo.value, modalidade: modalidade.value, prioridade: prioridade.value, duracao_min: Number(duracao.value), a_partir_de: aPartir.value,
-          mentor_id: mentor.value || null, conteudo_id: conteudo.value || null, competencia_id: g?.competencia_id || null, participantes: [...marcados] });
-        toast(`Programado para ${brHora(t.inicio)}.`); d.close(); recarregar();
+        const t = await api('POST', '/api/treinamentos', { titulo: titulo.value, modalidade: modalidade.value, formato: formato.value, prioridade: prioridade.value, duracao_min: Number(duracao.value), justificativa_duracao: justDur.value,
+          a_partir_de: aPartir.value, inicio: quando.value ? quando.value.slice(0, 16) : null, mentor_id: mentor.value || null, conteudo_id: conteudo.value || null, competencia_id: g?.combinado ? null : g?.competencia_id || null,
+          participantes: [...marcados], aprovar_impacto: aprova.checked, impacto_justificativa: justImp.value });
+        toast(`Programado para ${brHora(t.inicio)} — ${({ confirmada: 'confirmado', pendente: 'aguarda confirmação', aguardando_aprovacao: 'aguarda aprovação gerencial' })[t.confirmacao]}.`); d.close(); recarregar();
       } catch (e) { trocar(saida, h('div', { class: 'aviso erro' }, erroTexto(e))); }
     } }, 'Programar')]);
 }
@@ -703,10 +733,10 @@ function registrarTreino(t) {
   const linhas = t.participantes.map(p => h('div', { class: 'linha-presenca' }, h('span', {}, p.nome), h('select', { 'aria-label': `Presença de ${p.nome}`, onchange: e => { pres[p.funcionario_id] = e.target.value; } }, opcoes([['presente', 'Presente'], ['ausente', 'Ausente']], '', 'Selecione'))));
   const evid = h('textarea', { rows: 3, placeholder: 'Ex.: lista de presença, atividade prática realizada, observação do mentor.' });
   const obs = h('textarea', { rows: 2 });
-  const reav = h('input', { type: 'number', min: 7, max: 120, value: 30 });
+  const reav = h('input', { type: 'number', min: 7, max: 365, value: t.sugestaoReavaliacao?.dias || 30 });
   const saida = h('div');
   const d = dialogo(`Registrar realização — ${t.titulo}`, h('div', {}, h('p', { class: 'muted' }, `${brHora(t.inicio)} • ${MOD_TREINO[t.modalidade]}`), ...linhas,
-    campo('Evidência (obrigatória)', evid), campo('Observação', obs), campo('Reavaliar os presentes em (dias)', reav), saida),
+    campo('Evidência (obrigatória)', evid), campo('Observação', obs), campo('Reavaliar os presentes em (dias)', reav), t.sugestaoReavaliacao ? h('p', { class: 'detalhe' }, `Prazo sugerido: ${t.sugestaoReavaliacao.dias} dias (${t.sugestaoReavaliacao.motivo}). Parâmetro provisório.`) : null, saida),
     [h('button', { class: 'primario', onclick: async () => {
       try { await api('POST', `/api/treinamentos/${t.id}/registrar`, { presencas: pres, evidencia: evid.value, observacao: obs.value, reavaliar_dias: Number(reav.value) }); toast('Realização registrada e reavaliação agendada.'); d.close(); recarregar(); }
       catch (e) { trocar(saida, h('div', { class: 'aviso erro' }, erroTexto(e))); }

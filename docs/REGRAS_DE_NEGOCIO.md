@@ -48,6 +48,16 @@ Tipos: licença, afastamento, dispensa, banco de horas, treinamento, atestado, o
 - **Nunca concluído automaticamente:** o registro só a partir da data, com presença de cada participante e evidência (≥ 10 caracteres); sem presentes → cancelar com motivo. Registro e cancelamento são definitivos (gatilhos no banco).
 - Reavaliação agendada só para presentes (padrão 30 dias, 7–120). Evolução = nível da **nova** avaliação registrada após o treinamento − nível antes; sem nova avaliação, nada é presumido.
 
+## Agenda e disponibilidade (BETA 0.5)
+
+- **Escala:** só leitura do backup importado; nunca cria funcionário; vínculo por id da escala (nome igual é apenas sugestão; repetições = duplicidade, bloqueiam o vínculo). A escala não distingue DSR do segundo dia de folga: ambos são "folga".
+- **Disponibilidade:** "confirmada" só com dia na escala, importação atualizada (≤ 7 dias, provisório) e almoço não provisório; senão "prevista". Folga, férias, feriado, ausência, desligamento ou outra atividade = "conflito"; dia marcado para revisão na escala = "revisão"; sem jornada = "insuficiente". Atividade não confirmada exige verificação humana registrada.
+- **Cobertura:** tirar do atendimento o único gerente, deixar menos de 2 pessoas ou nenhum autônomo presente em competência crítica/essencial = impacto → aguarda aprovação do gerente com justificativa (≥ 10 caracteres).
+- **Durações:** faixa por formato; fora da faixa só com justificativa; nunca fora de 5–960 min.
+- **Reavaliação adaptativa:** 15 (crítica) / 30 (moderada) / 60 (pequena) / 180 (consolidada) dias; +7 com prática supervisionada; +7 sem conteúdo aprovado; prazo por competência quando configurado; resultado sempre aprovado por pessoa.
+- **Lembretes:** simulados, configuráveis por tipo, com chave única (sem duplicidade); cancelamento remove lembretes pendentes e avisa os participantes.
+- Nada é concluído automaticamente: registro só após a data, com texto do responsável.
+
 ## Academia e avaliações
 
 - Todo conteúdo e questão nasce **rascunho** → revisão → **aprovado somente pela administração**. Questão aprovada editada volta para revisão (com versão).

@@ -14,13 +14,13 @@
 - Após a homologação do Marco Zero: aposentar os meses simulados da demonstração e acompanhar só fechamentos reais.
 - Linha do tempo também para afastamentos com data de retorno prevista e para mudanças de jornada.
 - Painel coletivo em modo quiosque dedicado (usuário de exibição) para monitores das lojas (a BETA 0.4 já tem tela cheia e atualização a cada 5 min).
-- Central de treinamentos: lembretes pelo simulador de comunicação, agenda semanal visual e indicadores de efetividade por competência após reavaliações reais.
+- Central de treinamentos: indicadores de efetividade por competência após reavaliações reais (lembretes simulados e agenda visual entregues na BETA 0.5).
 
 ## Próximos incrementos
 
 - **Base real**: criar a base de produção (sem `--demo`), usuário admin real, importar funcionários do backup da escala e o relatório de férias.
 - **Conteúdo**: revisão e aprovação das 100 questões; novas questões para os demais segmentos (ótica, lentes, relógios, joias etc.) com a equipe técnica.
-- **Integração escala ↔ plataforma**: férias e ausências aprovadas na plataforma exportadas para a escala (arquivo), mantendo a escala independente.
+- **Integração escala ↔ plataforma**: a leitura da escala (backup JSON) foi entregue na BETA 0.5; falta exportar férias e ausências aprovadas na plataforma para a escala (arquivo), mantendo a escala independente.
 - **Rede local**: HTTPS e acesso pelos tablets da loja.
 - **Easydots/ERP Five**: implementar adaptadores reais quando houver documentação oficial.
 - **WhatsApp**: API oficial após credenciais, modelos aprovados e autorização.

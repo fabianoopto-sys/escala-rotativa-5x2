@@ -20,12 +20,15 @@ plataforma/
     migracoes/001..004     esquema versionado (triggers de imutabilidade)
     modulos/               cadastro, ferias(+_regras), competencias_regras, academia, provas_regras,
                            avaliacao, aprendizagem_regras, carreira_regras, certificados, alertas,
-                           comunicacao, integracoes, equipes
-    util/                  datas, qr (QR próprio, verificado com OpenCV), pdf (gerador próprio), planilhas (CSV/XLSX)
+                           comunicacao, integracoes, equipes,
+                           escala_integracao (leitura do backup JSON da escala), horarios (almoço com precedência),
+                           disponibilidade (estados e impacto na cobertura), agenda (visões, atividades, lembretes),
+                           parametros_agenda (regras puras e parâmetros provisórios)
+    util/                  datas, qr (QR próprio, verificado com OpenCV), pdf (gerador próprio; imagens PNG/JPEG para logo e assinaturas), planilhas (CSV/XLSX)
   conteudo/                competências, método, checklist, estilos, 100 questões (RASCUNHO)
   seed/base.js             estrutura inicial (empresa, lojas, funções, competências, feriados nacionais, conteúdo)
   seed/demo.js             16 funcionários fictícios + usuários de demonstração
-  publico/                 index.html + app.js (painel), avaliacao.html/js (quiosque), validar.html/js, estilo.css
+  publico/                 index.html + app.js (painel), agenda.js (Agenda, Integrações › Escala, Identidade do certificado), avaliacao.html/js (quiosque), validar.html/js, estilo.css
   testes/                  node --test (unitários + integração HTTP)
 ```
 
@@ -50,7 +53,11 @@ plataforma/
 
 ## Agendador
 
-`servidor.js` roda a cada 60 s: `disponibilizarProvas` (provas agendadas cuja data chegou; cancela se alguma questão deixou de ser aprovada), `alertas.gerar` uma vez por dia e `comunicacao.processarFila` com o adaptador configurado (padrão: simulador).
+`servidor.js` roda a cada 60 s: `disponibilizarProvas` (provas agendadas cuja data chegou; cancela se alguma questão deixou de ser aprovada), `alertas.gerar` uma vez por dia e `comunicacao.processarFila` com o adaptador configurado (padrão: simulador). Desde a BETA 0.5, a rotina diária também chama `agenda.rotinaDiaria` (lembretes de atividades pendentes e de planos de estudo, com chave única contra duplicidade).
+
+## Integração com a escala (BETA 0.5)
+
+Somente leitura. O administrador envia o backup JSON da escala (Integrações › Escala) → `analisar` (prévia: vínculos por `id_escala_5x2`, sugestões por nome, duplicidades, divergências, não vinculados) → `aplicar` (confirma vínculos e grava `escala_dias` do período, registrando a importação em `escala_importacoes`). Nunca cria funcionários nem escreve na escala. Migração `008_integracao_agenda.sql`.
 
 ## Hospedagem (decisão pendente)
 

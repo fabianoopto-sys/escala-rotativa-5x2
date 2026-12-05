@@ -31,7 +31,7 @@ function avaliarDivisao(pessoas, divisao, essenciais) {
 }
 
 // §15 Comparativo por equipe. Durante o almoço de uma equipe, quem atende é a outra: a "faixa" mostra quem fica na loja.
-// Teórica = composição; efetiva = composição menos quem está em férias ou ausência registrada na data (folgas da escala oficial não são integradas).
+// Teórica = composição; efetiva = composição menos quem está em férias, ausência ou folga (escala importada) na data.
 function resumoEquipes(pessoas, div, essenciais, ausentes = new Set()) {
   return ['1', '2'].map(t => {
     const todos = pessoas.filter(p => div[p.id] === t), presentes = todos.filter(p => !ausentes.has(p.id));
@@ -50,8 +50,9 @@ function resumoEquipes(pessoas, div, essenciais, ausentes = new Set()) {
 }
 function ausentesEm(db, estabelecimentoId, data) {
   const ids = db.prepare(`SELECT a.funcionario_id AS id FROM ausencias a JOIN funcionarios f ON f.id = a.funcionario_id WHERE f.estabelecimento_id = ? AND a.inicio <= ? AND a.fim >= ?
-    UNION SELECT fe.funcionario_id FROM ferias fe JOIN funcionarios f ON f.id = fe.funcionario_id WHERE f.estabelecimento_id = ? AND fe.status <> 'cancelada' AND fe.inicio <= ? AND date(fe.inicio, '+' || (fe.dias - 1) || ' days') >= ?`)
-    .all(estabelecimentoId, data, data, estabelecimentoId, data, data);
+    UNION SELECT fe.funcionario_id FROM ferias fe JOIN funcionarios f ON f.id = fe.funcionario_id WHERE f.estabelecimento_id = ? AND fe.status <> 'cancelada' AND fe.inicio <= ? AND date(fe.inicio, '+' || (fe.dias - 1) || ' days') >= ?
+    UNION SELECT funcionario_id FROM escala_dias WHERE estabelecimento_id = ? AND data = ? AND situacao IN ('folga', 'feriado', 'ferias', 'ausencia')`) /* BETA 0.5: folgas da escala importada */
+    .all(estabelecimentoId, data, data, estabelecimentoId, data, data, estabelecimentoId, data);
   return new Set(ids.map(x => x.id));
 }
 

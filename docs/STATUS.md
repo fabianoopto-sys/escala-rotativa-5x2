@@ -7,7 +7,7 @@ Atualizado em **05/12/2026**. Branch local: **`v2.36-plataforma`**. Nada foi env
 | Frente | Situação | Testes |
 |---|---|---|
 | Escala 5×2 — versão **2.36** (`index.html`) | Pronta para avaliação via BETA (`BETA_Escala_5x2_v2.36.html`, não versionado) | e2e 48/48 • v236 29/29 • check_auto, check_teams, repro_dez, sizes, beta_check aprovados |
-| Plataforma Mundial — **BETA 0.4.0** (`plataforma/`) | Funcional em modo demonstração (dados fictícios): quatro pilares, seletor global de loja, Mundial Evolution, histórico funcional, evolução temporal do IEM, Central de treinamentos e aprimoramento visual/gerencial | Node: 66/66 • Navegador: 161/161 (`plataforma_e2e.py`) • Auditoria de UX: 495 verificações em 12 aparelhos, 0 problemas (`plataforma_ux.py`) |
+| Plataforma Mundial — **BETA 0.5.0** (`plataforma/`) | Funcional em modo demonstração (dados fictícios): quatro pilares, seletor global de loja, Mundial Evolution, histórico funcional, evolução temporal do IEM, Central de treinamentos, **integração somente leitura com a escala, horários de almoço configuráveis, Agenda Inteligente, disponibilidade efetiva e identidade do certificado** | Node: 82/82 • Navegador: 173/173 (`plataforma_e2e.py`) • Auditoria de UX: 546 verificações em 12 aparelhos, 0 problemas (`plataforma_ux.py`) |
 
 ## Fases do pedido
 
@@ -28,6 +28,7 @@ Atualizado em **05/12/2026**. Branch local: **`v2.36-plataforma`**. Nada foi env
 | 14 | Mundial Evolution: elegibilidade, IEM normalizado, Marco Zero, pontos, níveis, medalhas, missões, temporadas, Missão Mundial, reconhecimentos, liderança, painel coletivo, configuração | ✅ parâmetros **provisórios** (ver `GAMIFICACAO.md` e `PENDENCIAS.md` 17–21) |
 | 15 | BETA 0.3 — histórico funcional (linha do tempo com vigência, responsável, justificativa e correções), lotação histórica no Evolution, fechamento mensal persistente do IEM (agendador + conferência), gráficos mensal/trimestral/semestral/anual/desde o Marco Zero, evolução desde o Marco Zero, auditoria de metodologia (índice padronizado por função) | ✅ parâmetros **provisórios** (ver `GAMIFICACAO.md` §13–15) |
 | 16 | BETA 0.4 — nomenclatura **Equipe** (Equipe A/B, Equipes de almoço, Equipe Loja 1/2), painel reorganizado com indicadores clicáveis e lojas lado a lado, menu com ícones/categorias/barra recolhíveis e preferências salvas, volta ao topo, férias Tabela/Cartões/Automático, certificações e treinamentos na linha do tempo, medalhas/insígnias/troféus vetoriais e próxima conquista, Missão Mundial com objetivos (A) × avanço (B) separados e Troféu da União, mapa da matriz de competências, comparativo Equipe A × B (teórico × efetivo, por faixa), **Central de treinamentos** (necessidade → resultado), passaporte com trajetória e trilhas, comparativo de liderança por pessoa, painel coletivo em tela cheia com atualização a cada 5 min, selo e lema no certificado | ✅ (ver `ESPECIFICACAO_MESTRE.md` §BETA 0.4) |
+| 17 | BETA 0.5 — **integração com a escala** (importação controlada do backup JSON da 2.36, vínculo seguro por id com sugestão por nome, duplicidades, divergências e não vinculados, data/origem da última atualização, dados desatualizados/incompletos sinalizados; nunca cria funcionários), **horários de almoço** (loja, Equipe A/B, dia da semana, funcionário, vigência, calendário especial; a escala tem prioridade), **Agenda Inteligente Mundial** (diária/semanal/mensal, por loja/funcionário/responsável/tipo, cores das lojas com texto, criar/editar/reagendar/cancelar/registrar mentoria, avaliação, reavaliação, feedback e integração), **disponibilidade efetiva** (confirmada/prevista/insuficiente/conflito/revisão; nada é confirmado sem dados), **impacto na cobertura** com aprovação gerencial justificada, **formatos e durações** (micro a especialização, exceção justificada), **reavaliação adaptativa** 15/30/60/180 dias, **cobertura/concentração** com 5 estados, coletivos por proporção e criticidade, combinação de necessidades, **lembretes simulados** configuráveis sem duplicidade, **identidade do certificado** (logo, 3 signatários, imagens de assinatura, modelo e impressão — só na base local) | ✅ parâmetros **provisórios** (ver `PENDENCIAS.md` 24–33) |
 | 11 | Homologação | ⏳ Depende do Fabiano: testar a BETA, aprovar conteúdo, informar pendências (ver `PENDENCIAS.md`) |
 
 ## Commits locais (não enviados)
@@ -40,6 +41,7 @@ Atualizado em **05/12/2026**. Branch local: **`v2.36-plataforma`**. Nada foi env
 - `c59939b` Seletor global de estabelecimento e Mundial Evolution — BETA 0.2.0
 - `40df415` Histórico funcional e evolução temporal do IEM — BETA 0.3.0
 - `414c9fe` Aprimoramento visual, funcional, gerencial e motivacional — BETA 0.4.0
+- (ver `git log`) Integração operacional e Agenda Inteligente — BETA 0.5.0
 
 ## Como executar
 
@@ -50,8 +52,8 @@ Atualizado em **05/12/2026**. Branch local: **`v2.36-plataforma`**. Nada foi env
 
 ## Não implementado nesta etapa (sem dados ou decisão)
 
-Escalas e Controle de ponto não têm telas por loja na plataforma (a escala segue no app próprio; ponto só por importação de arquivo). Na demonstração, os 12 meses anteriores ao primeiro fechamento real são simulados e identificados como tais (somente para ilustrar gráficos e comparação de períodos equivalentes); fora da demonstração nada é simulado.
+A escala segue no app próprio: a plataforma só **lê** o backup JSON importado pelo administrador (sem sincronização automática, sem escrita na escala). Controle de ponto só por importação de arquivo. Na demonstração, os 12 meses anteriores ao primeiro fechamento real são simulados e identificados como tais (somente para ilustrar gráficos e comparação de períodos equivalentes); fora da demonstração nada é simulado.
 
 ## Próximo passo
 
-Fabiano homologar a BETA 0.4 (Painel, menu, Central de treinamentos, Equipes de almoço, Matriz de competências, Missão Mundial, passaporte, painel coletivo em tela cheia, certificado) e a BETA 0.3 (histórico funcional na ficha do funcionário, Histórico do IEM e Evolução desde o Marco Zero na tela Evolution, Fechamentos mensais em Configurar Evolution, Marco Zero no passaporte) além dos itens da BETA 0.2, validar os parâmetros provisórios do Evolution, testar as duas BETAs e responder às pendências de `PENDENCIAS.md` (principalmente: regra de semana parcial com o contador, aprovação do conteúdo, logo/assinaturas e onde hospedar).
+Fabiano homologar a BETA 0.5 (Agenda, Integrações › Escala, horários de almoço, Configurar › Certificados › Identidade, programação com formato/duração/disponibilidade/impacto), a BETA 0.4 (Painel, menu, Central de treinamentos, Equipes de almoço, Matriz de competências, Missão Mundial, passaporte, painel coletivo em tela cheia, certificado) e a BETA 0.3 (histórico funcional na ficha do funcionário, Histórico do IEM e Evolução desde o Marco Zero na tela Evolution, Fechamentos mensais em Configurar Evolution, Marco Zero no passaporte) além dos itens da BETA 0.2, validar os parâmetros provisórios do Evolution, testar as duas BETAs e responder às pendências de `PENDENCIAS.md` (principalmente: regra de semana parcial com o contador, aprovação do conteúdo, logo/assinaturas e onde hospedar).

@@ -71,10 +71,45 @@ function popular(db, { hoje = D.hoje() } = {}) {
   avaliacao.criarProva(db, { funcionarioId: ids.Carla, modulo: 'atendimento', tipo: 'diagnostica' });
   certificados.emitir(db, { funcionarioId: ids.Diego, titulo: 'Excelência no Atendimento — Módulo 1 (demonstração)', categoria: 'atendimento', natureza: 'conclusao', cargaHoraria: 4, concluidoEm: hoje, usuarioId: adminId, aprovadoPor: adminId });
   db.prepare("INSERT INTO ausencias (id, funcionario_id, tipo, inicio, fim, observacao, criado_em) VALUES (?,?,?,?,?,?,?)").run(novoId(), ids.Fábio, 'treinamento', D.somarDias(hoje, 10), D.somarDias(hoje, 10), 'Treinamento externo fictício', agora());
+  popularAgenda(db, { hoje, est1, est2: db.prepare('SELECT id FROM estabelecimentos WHERE id <> ? ORDER BY nome LIMIT 1').get(est1).id, adminId });
   popularTreinamentos(db, { hoje, est1, adminId });
   alertas.gerar(db, hoje);
   popularEvolution(db, { hoje, ids, b, adminId, provaDiego: p1.id });
   return { ids, senhas: SENHAS_DEMO };
+}
+
+// BETA 0.5 (fictício): backup da Escala 5×2 GERADO a partir da equipe fictícia da Loja 1 (sem dados reais), horários de almoço
+// provisórios na Loja 2 (inclui um calendário especial) e atividades da Agenda Inteligente.
+function popularAgenda(db, { hoje, est1, est2, adminId }) {
+  const ESC = require('../src/modulos/escala_integracao'), H = require('../src/modulos/horarios'), AG = require('../src/modulos/agenda');
+  const loja1 = db.prepare('SELECT f.*, fu.nome AS funcao FROM funcionarios f LEFT JOIN funcoes fu ON fu.id = f.funcao_id WHERE f.estabelecimento_id = ? AND f.ativo = 1 ORDER BY f.nome').all(est1);
+  const seg0 = D.somarDias(hoje, -((D.diaSemana(hoje) + 6) % 7) - 7);
+  const pessoas = loja1.slice(0, -1); // a última pessoa fica fora da escala (exemplo de cadastro sem correspondência)
+  const employees = pessoas.map((f, k) => ({ id: `demo-esc-${k + 1}`, name: f.nome, role: f.funcao || 'Vendedor', team: f.time_almoco || '', in: '09:00', out: '18:00', break: 60, store: 'Local',
+    vacations: k === 2 ? [{ start: D.somarDias(hoje, 40), end: D.somarDias(hoje, 49) }] : [], absences: [] }));
+  employees.push({ id: 'demo-esc-99', name: 'Pessoa Temporária Demo', role: 'Vendedor', team: '1', in: '09:00', out: '18:00', break: 60, store: 'Local', vacations: [], absences: [] });
+  const weeks = {};
+  for (let w = 0; w < 5; w++) {
+    const seg = D.somarDias(seg0, 7 * w), rows = {};
+    employees.forEach((e, k) => { rows[e.id] = Array.from({ length: 7 }, (_, i) => i === 6 || i === (k + w) % 6 ? 'F' : 'T'); });
+    weeks[`Local|${seg}`] = { week: seg, rows, status: w === 4 ? 'revisar' : 'planejada', savedAt: `${seg}T12:00:00.000Z` };
+  }
+  const backup = JSON.stringify({ employees, roles: [], configs: { Local: { teams: { enabled: true, lunch: { '1': '11:00-12:00', '2': '12:00-13:00' } } } }, weeks, specialDays: { [D.somarDias(hoje, 12)]: 'Feriado local fictício' } });
+  const prev = ESC.analisar(db, backup, { estabelecimentoId: est1 });
+  ESC.aplicar(db, backup, { estabelecimentoId: est1, usuarioId: adminId, vinculos: Object.fromEntries(prev.pessoas.filter(p => p.situacao === 'sugerido').map(p => [p.idEscala, p.funcionario_id])) });
+  const mes = hoje.slice(0, 8) + '01', u = { id: adminId };
+  H.salvar(db, { estabelecimento_id: est2, equipe: '1', inicio: '11:00', fim: '12:00', vigencia_inicio: mes, observacao: 'Fictício (demonstração) — aguarda validação' }, u);
+  H.salvar(db, { estabelecimento_id: est2, equipe: '2', inicio: '12:00', fim: '13:00', vigencia_inicio: mes, observacao: 'Fictício (demonstração) — aguarda validação' }, u);
+  H.salvar(db, { estabelecimento_id: est2, equipe: '1', data_especial: D.somarDias(hoje, 10), inicio: '11:30', fim: '12:30', vigencia_inicio: mes, observacao: 'Calendário especial fictício' }, u);
+  const l2 = db.prepare('SELECT f.id, fu.gerencia FROM funcionarios f LEFT JOIN funcoes fu ON fu.id = f.funcao_id WHERE f.estabelecimento_id = ? AND f.ativo = 1 ORDER BY f.nome').all(est2);
+  const ger = l2.find(x => x.gerencia), outros = l2.filter(x => !x.gerencia);
+  const tenta = c => { try { AG.criar(db, { id: adminId, papel: 'admin' }, c); } catch { /* sem horário na base fictícia */ } };
+  if (ger && outros.length >= 2) {
+    tenta({ tipo: 'feedback', titulo: 'Feedback individual (demonstração)', participantes: [outros[0].id], responsavel_id: ger.id, duracao_min: 20, a_partir_de: D.somarDias(hoje, 1) });
+    tenta({ tipo: 'mentoria', titulo: 'Mentoria de vendas (demonstração)', participantes: [outros[1].id], responsavel_id: ger.id, duracao_min: 30, a_partir_de: D.somarDias(hoje, 3) });
+  }
+  const sem = loja1.filter(f => !db.prepare('SELECT 1 FROM funcionario_funcoes WHERE funcionario_id = ?').get(f.id)).slice(4, 6);
+  if (sem.length === 2) tenta({ tipo: 'integracao', titulo: 'Integração de novos colaboradores (demonstração)', participantes: [sem[0].id], responsavel_id: sem[1].id, duracao_min: 45, a_partir_de: D.somarDias(hoje, 2) });
 }
 
 // Mundial Evolution: temporadas trimestrais, Marco Zero, reavaliações, avaliações práticas, planos e colaborações — tudo FICTÍCIO.
@@ -86,8 +121,8 @@ function popularTreinamentos(db, { hoje, est1, adminId }) {
   const comp = db.prepare('SELECT id, nome FROM competencias WHERE ativo = 1 ORDER BY nome LIMIT 1').get();
   if (pessoas.length < 4 || !comp) return;
   const dia = D.somarDias(hoje, -20), id = novoId(), quando = `${dia}T15:00:00.000Z`;
-  db.prepare(`INSERT INTO treinamentos (id, estabelecimento_id, competencia_id, titulo, modalidade, prioridade, duracao_min, inicio, fim, status, evidencia, reavaliar_em, criado_por, criado_em, registrado_por, registrado_em)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(id, est1, comp.id, `Treinamento em dupla: ${comp.nome} (demonstração)`, 'dupla', 'moderada', 45, `${dia}T10:00`, `${dia}T10:45`, 'realizado',
+  db.prepare(`INSERT INTO treinamentos (id, estabelecimento_id, competencia_id, titulo, modalidade, formato, confirmacao, prioridade, duracao_min, inicio, fim, status, evidencia, reavaliar_em, criado_por, criado_em, registrado_por, registrado_em)
+    VALUES (?,?,?,?,?,'dupla','confirmada',?,?,?,?,?,?,?,?,?,?,?)`).run(id, est1, comp.id, `Treinamento em dupla: ${comp.nome} (demonstração)`, 'dupla', 'moderada', 45, `${dia}T10:00`, `${dia}T10:45`, 'realizado',
     'Lista de presença fictícia e prática supervisionada.', D.somarDias(dia, 14), adminId, quando, adminId, quando);
   for (const fid of pessoas.slice(0, 2)) {
     db.prepare('INSERT INTO treinamento_participantes (treinamento_id, funcionario_id, presenca, nivel_antes) VALUES (?,?,?,?)').run(id, fid, 'presente', 2);

@@ -15,6 +15,11 @@ const comunicacao = require('./modulos/comunicacao');
 const integracoes = require('./modulos/integracoes');
 const equipes = require('./modulos/equipes');
 const treinos = require('./modulos/treinamentos');
+const agenda = require('./modulos/agenda');
+const DISP = require('./modulos/disponibilidade');
+const horarios = require('./modulos/horarios');
+const escalaInt = require('./modulos/escala_integracao');
+const PA = require('./modulos/parametros_agenda');
 const CR = require('./modulos/competencias_regras');
 const A = require('./modulos/aprendizagem_regras');
 const carreira = require('./modulos/carreira_regras');
@@ -170,12 +175,14 @@ function criarRotas() {
     log(ctx, 'periodo_critico', 'periodo_critico', id); return { id };
   });
   r.get('/api/config/:chave', GES, ctx => {
-    const padroes = { ferias: require('./modulos/ferias_regras').PADRAO, aprendizagem: A.PARAMETROS_PADRAO, comunicacao: comunicacao.CONFIG_PADRAO, times: { '1': '11:00-13:00', '2': '13:00-15:00' }, carreira: { pesos: carreira.PESOS_PADRAO, requisitos: carreira.REQUISITOS_PADRAO } };
+    const padroes = { ferias: require('./modulos/ferias_regras').PADRAO, aprendizagem: A.PARAMETROS_PADRAO, comunicacao: comunicacao.CONFIG_PADRAO, times: { '1': '11:00-13:00', '2': '13:00-15:00' }, carreira: { pesos: carreira.PESOS_PADRAO, requisitos: carreira.REQUISITOS_PADRAO },
+      duracoes: PA.DURACOES_PADRAO, reavaliacao: PA.REAVALIACAO_PADRAO, cobertura: PA.COBERTURA_PADRAO, coletivo: PA.COLETIVO_PADRAO, lembretes: PA.LEMBRETES_PADRAO, escala: PA.ESCALA_PADRAO };
     if (!padroes[ctx.params.chave]) throw erro(404, 'Configuração inexistente.');
     return { ...padroes[ctx.params.chave], ...obterConfig(ctx.db, ctx.params.chave, {}) };
   });
   r.put('/api/config/:chave', ADM, ctx => {
-    if (!['ferias', 'aprendizagem', 'comunicacao', 'times', 'carreira'].includes(ctx.params.chave)) throw erro(404, 'Configuração inexistente.');
+    if (!['ferias', 'aprendizagem', 'comunicacao', 'times', 'carreira', 'duracoes', 'reavaliacao', 'cobertura', 'coletivo', 'lembretes', 'escala'].includes(ctx.params.chave)) throw erro(404, 'Configuração inexistente.');
+    if (ctx.corpo == null || typeof ctx.corpo !== 'object' || Array.isArray(ctx.corpo)) throw erro(400, 'Configuração inválida.');
     gravarConfig(ctx.db, ctx.params.chave, ctx.corpo); log(ctx, 'config', 'config', ctx.params.chave, ctx.corpo); return { ok: true };
   });
 
@@ -233,6 +240,17 @@ function criarRotas() {
     const coletivo = CR.analisarColetivo(funcs, dados);
     const seg = new Map(ctx.db.prepare('SELECT c.id, s.nome FROM competencias c JOIN segmentos s ON s.id = c.segmento_id').all().map(x => [x.id, x.nome]));
     for (const l of coletivo.linhas) l.segmento = seg.get(l.competencia_id) || null;
+    // BETA 0.5: cobertura/concentração configurável, por loja (sem considerar só a quantidade absoluta).
+    const cfgCob = { ...PA.COBERTURA_PADRAO, ...obterConfig(ctx.db, 'cobertura', {}) }, critica = new Map(ctx.db.prepare('SELECT id, critica FROM competencias').all().map(c => [c.id, !!c.critica]));
+    const ORD = { sem_autonomo: 0, dependencia_unica: 1, insuficiente: 2, dados_insuficientes: 3, adequada: 4 };
+    const porLoja = [...new Set(funcs.map(x => x.estabelecimento_id))].map(l => ({ l, linhas: CR.analisarColetivo(funcs.filter(x => x.estabelecimento_id === l), dados).linhas }));
+    for (const lin of coletivo.linhas) {
+      const est = porLoja.map(({ l, linhas }) => { const x = linhas.find(y => y.competencia_id === lin.competencia_id); if (!x) return null;
+        return { loja: l, ...PA.classificarCobertura({ autonomos: x.autonomos.map(a => ({ id: a.id, equipe: a.time })), exigidaPor: x.exigidaPor, avaliados: x.exigidaPor - x.naoAvaliados.length, critica: critica.get(x.competencia_id), essencial: x.essencialPara > 0, competenciaId: x.competencia_id }, cfgCob) }; }).filter(Boolean);
+      const pior = est.sort((a, b) => ORD[a.estado] - ORD[b.estado])[0];
+      lin.cobertura = pior ? { estado: pior.estado, rotulo: PA.ESTADOS_COBERTURA[pior.estado], motivo: pior.motivo, porLoja: est.map(e => ({ ...e, rotulo: PA.ESTADOS_COBERTURA[e.estado] })) } : null;
+      lin.critica = !!critica.get(lin.competencia_id);
+    }
     return { coletivo, individual: funcs.map(x => ({ id: x.id, nome: x.nome, ...CR.analisarIndividual(x, dados) })) };
   });
 
@@ -303,6 +321,62 @@ function criarRotas() {
   r.get('/api/treinamentos/:id', GES, ctx => escopoTreino(ctx));
   r.post('/api/treinamentos/:id/registrar', GES, ctx => { escopoTreino(ctx); const t = treinos.registrar(ctx.db, ctx.usuario, ctx.params.id, ctx.corpo); log(ctx, 'treinamento_registrado', 'treinamento', t.id, { presentes: t.participantes.filter(p => p.presenca === 'presente').length }); return t; });
   r.post('/api/treinamentos/:id/cancelar', GES, ctx => { escopoTreino(ctx); const t = treinos.cancelar(ctx.db, ctx.params.id, ctx.corpo.motivo); log(ctx, 'treinamento_cancelado', 'treinamento', t.id, { motivo: ctx.corpo.motivo }); return t; });
+  // ---------- BETA 0.5: Agenda Inteligente, disponibilidade, horários e integração com a escala ----------
+  const escopoGes = ctx => ctx.usuario.papel === 'admin' ? null : (ctx.usuario.estabelecimento_id || lojaSel(ctx));
+  const RE_INI = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
+  r.post('/api/treinamentos/:id/reagendar', GES, ctx => { escopoTreino(ctx); const t = agenda.reagendar(ctx.db, ctx.usuario, 'treinamento', ctx.params.id, ctx.corpo); log(ctx, 'treinamento_reagendado', 'treinamento', t.id, { inicio: t.inicio, motivo: ctx.corpo.motivo }); return t; });
+  r.post('/api/treinamentos/:id/confirmar', GES, ctx => { escopoTreino(ctx); const t = agenda.confirmar(ctx.db, ctx.usuario, 'treinamento', ctx.params.id, ctx.corpo); log(ctx, 'treinamento_confirmado', 'treinamento', t.id, { impactoAprovado: !!ctx.corpo.aprovar_impacto }); return t; });
+  r.get('/api/agenda', GES, ctx => {
+    if (ctx.query.funcionario_id) escopoFunc(ctx, ctx.query.funcionario_id);
+    return agenda.listar(ctx.db, { inicio: ctx.query.inicio, fim: ctx.query.fim, lojas: lojasEscopo(ctx), funcionarioId: ctx.query.funcionario_id || null, responsavelId: ctx.query.responsavel_id || null, tipo: ctx.query.tipo || null });
+  });
+  r.get('/api/agenda/pendencias', GES, ctx => agenda.pendencias(ctx.db, { lojas: lojasEscopo(ctx) }));
+  r.get('/api/agenda/parametros', GES, ctx => ({
+    formatos: PA.FORMATOS, tipos: agenda.TIPOS, atividades: agenda.ATIVIDADES, estadosDisponibilidade: PA.ESTADOS_DISP, estadosCobertura: PA.ESTADOS_COBERTURA,
+    duracoes: { ...PA.DURACOES_PADRAO, ...obterConfig(ctx.db, 'duracoes', {}) }, reavaliacao: { ...PA.REAVALIACAO_PADRAO, ...obterConfig(ctx.db, 'reavaliacao', {}) },
+    cobertura: { ...PA.COBERTURA_PADRAO, ...obterConfig(ctx.db, 'cobertura', {}) }, coletivo: { ...PA.COLETIVO_PADRAO, ...obterConfig(ctx.db, 'coletivo', {}) },
+    lembretes: { ...PA.LEMBRETES_PADRAO, ...obterConfig(ctx.db, 'lembretes', {}) }, escala: { ...PA.ESCALA_PADRAO, ...obterConfig(ctx.db, 'escala', {}) }, provisorios: true,
+  }));
+  r.get('/api/agenda/sugerir-duracao', GES, ctx => {
+    const conteudo = ctx.query.conteudo_id ? ctx.db.prepare('SELECT minutos FROM conteudos WHERE id = ?').get(ctx.query.conteudo_id) : null;
+    try { return PA.sugerirDuracao(String(ctx.query.formato || 'individual'), { complexidade: ctx.query.complexidade, prioridade: ctx.query.prioridade, minutosConteudo: conteudo?.minutos || null, pessoas: Number(ctx.query.pessoas) || 1 }, { ...PA.DURACOES_PADRAO, ...obterConfig(ctx.db, 'duracoes', {}) }); }
+    catch (e) { throw erro(400, e.message); }
+  });
+  r.get('/api/disponibilidade', GES, ctx => {
+    const ids = String(ctx.query.funcionarios || '').split(',').filter(Boolean);
+    if (!ids.length || !RE_INI.test(ctx.query.inicio || '') || !RE_INI.test(ctx.query.fim || '')) throw erro(400, 'Informe funcionários, início e fim (AAAA-MM-DDTHH:MM).');
+    for (const id of ids) escopoFunc(ctx, id);
+    const d = DISP.consultarVarios(ctx.db, ids, ctx.query.inicio, ctx.query.fim);
+    const lojas = [...new Set(ids.map(id => ctx.db.prepare('SELECT estabelecimento_id FROM funcionarios WHERE id = ?').get(id)?.estabelecimento_id).filter(Boolean))];
+    return { ...d, rotulo: PA.ESTADOS_DISP[d.estado], cobertura: lojas.map(l => ({ loja: l, ...DISP.impactoCobertura(ctx.db, l, ctx.query.inicio, ctx.query.fim, ids) })) };
+  });
+  r.get('/api/agenda/sugerir-horario', GES, ctx => {
+    const ids = String(ctx.query.funcionarios || '').split(',').filter(Boolean); for (const id of ids) escopoFunc(ctx, id);
+    const dur = Number(ctx.query.duracao_min); if (!ids.length || !(dur >= 5 && dur <= 480)) throw erro(400, 'Informe participantes e duração.');
+    return DISP.sugerir(ctx.db, ids, { aPartirDe: D.valida(ctx.query.a_partir_de || '') ? ctx.query.a_partir_de : D.somarDias(D.hoje(), 1), duracaoMin: dur }) || { inicio: null };
+  });
+  const escopoAtiv = ctx => { const a = agenda.obterAtividade(ctx.db, ctx.params.id); if (ctx.usuario.papel !== 'admin') for (const p of [...a.participantes.map(x => x.id), ...(a.responsavel_id ? [a.responsavel_id] : [])]) escopoFunc(ctx, p); return a; };
+  r.post('/api/agenda/atividades', GES, ctx => { const a = agenda.criar(ctx.db, ctx.usuario, ctx.corpo, { escopo: escopoGes(ctx) }); log(ctx, 'atividade_agendada', 'atividade', a.id, { tipo: a.tipo, inicio: a.inicio, status: a.status }); return a; });
+  r.get('/api/agenda/atividades/:id', GES, ctx => escopoAtiv(ctx));
+  r.post('/api/agenda/atividades/:id/editar', GES, ctx => { escopoAtiv(ctx); const a = agenda.editar(ctx.db, ctx.params.id, ctx.corpo); log(ctx, 'atividade_editada', 'atividade', a.id); return a; });
+  r.post('/api/agenda/atividades/:id/reagendar', GES, ctx => { escopoAtiv(ctx); const a = agenda.reagendar(ctx.db, ctx.usuario, 'atividade', ctx.params.id, ctx.corpo); log(ctx, 'atividade_reagendada', 'atividade', a.id, { inicio: a.inicio, motivo: ctx.corpo.motivo }); return a; });
+  r.post('/api/agenda/atividades/:id/confirmar', GES, ctx => { escopoAtiv(ctx); const a = agenda.confirmar(ctx.db, ctx.usuario, 'atividade', ctx.params.id, ctx.corpo); log(ctx, 'atividade_confirmada', 'atividade', a.id, { impactoAprovado: !!ctx.corpo.aprovar_impacto }); return a; });
+  r.post('/api/agenda/atividades/:id/cancelar', GES, ctx => { escopoAtiv(ctx); const a = agenda.cancelar(ctx.db, ctx.usuario, ctx.params.id, ctx.corpo.motivo); log(ctx, 'atividade_cancelada', 'atividade', a.id, { motivo: ctx.corpo.motivo }); return a; });
+  r.post('/api/agenda/atividades/:id/registrar', GES, ctx => { escopoAtiv(ctx); const a = agenda.registrar(ctx.db, ctx.usuario, ctx.params.id, ctx.corpo); log(ctx, 'atividade_registrada', 'atividade', a.id); return a; });
+  // Histórico de envio simulado dos lembretes da agenda (sem conteúdo confidencial).
+  r.get('/api/agenda/lembretes', GES, ctx => { const f = filtro(ctx); return ctx.db.prepare(`SELECT n.id, n.chave, n.canal, n.modelo, n.texto, n.status, n.agendada_para, n.enviada_em, n.tentativas, f.nome FROM notificacoes n JOIN funcionarios f ON f.id = n.funcionario_id
+    WHERE (n.chave LIKE 'ag5:%' OR n.chave LIKE 'aviso:%' OR n.chave LIKE 'pend:%' OR n.chave LIKE 'estudo:%') AND ${f.sql} ORDER BY n.agendada_para DESC LIMIT 300`).all(...f.args); });
+  // Horários de almoço configuráveis.
+  r.get('/api/horarios-almoco', GES, ctx => horarios.listar(ctx.db, lojaSel(ctx)).map(x => ({ ...x, origem: undefined })));
+  r.post('/api/horarios-almoco', ADM, ctx => { const x = horarios.salvar(ctx.db, ctx.corpo, ctx.usuario); log(ctx, 'horario_almoco', 'horario_almoco', x.id, { inicio: x.inicio, fim: x.fim, vigencia: x.vigencia_inicio }); return x; });
+  r.post('/api/horarios-almoco/:id/encerrar', ADM, ctx => { const x = horarios.encerrar(ctx.db, ctx.params.id, ctx.corpo.fim); log(ctx, 'horario_almoco_encerrado', 'horario_almoco', x.id, { fim: x.vigencia_fim }); return x; });
+  r.get('/api/horarios-almoco/resolver', GES, ctx => { escopoFunc(ctx, ctx.query.funcionario_id); const f = ctx.db.prepare('SELECT * FROM funcionarios WHERE id = ?').get(ctx.query.funcionario_id); if (!f || !D.valida(ctx.query.data || '')) throw erro(400, 'Funcionário e data obrigatórios.'); const a = horarios.resolver(ctx.db, f, ctx.query.data); return a ? { ...a, origemRotulo: horarios.ORIGENS[a.origem] } : null; });
+  // Integração de leitura com a Escala 5×2.
+  r.get('/api/escala/situacao', GES, ctx => (lojasEscopo(ctx) || ctx.db.prepare('SELECT id FROM estabelecimentos WHERE ativo = 1 ORDER BY nome').all().map(e => e.id)).map(id => ({ estabelecimento_id: id, ...escalaInt.situacao(ctx.db, id) })));
+  r.post('/api/escala/analisar', ADM, ctx => { const a = escalaInt.analisar(ctx.db, String(ctx.corpo.conteudo || ''), { estabelecimentoId: ctx.corpo.estabelecimento_id }); return a; });
+  r.post('/api/escala/aplicar', ADM, ctx => { const res = escalaInt.aplicar(ctx.db, String(ctx.corpo.conteudo || ''), { estabelecimentoId: ctx.corpo.estabelecimento_id, usuarioId: ctx.usuario.id, vinculos: ctx.corpo.vinculos || {} }); log(ctx, 'escala_sincronizada', 'escala', res.id, { dias: res.dias, vinculos: res.vinculosConfirmados, periodo: res.periodo }); return res; });
+  r.get('/api/escala/importacoes', GES, ctx => { const f = filtro(ctx, 'i.estabelecimento_id'); return ctx.db.prepare(`SELECT i.id, i.estabelecimento_id, i.origem, i.versao_escala, i.periodo_inicio, i.periodo_fim, i.resumo, i.importado_em, u.nome AS usuario FROM escala_importacoes i LEFT JOIN usuarios u ON u.id = i.importado_por WHERE ${f.sql} ORDER BY i.importado_em DESC LIMIT 50`).all(...f.args).map(i => ({ ...i, resumo: json(i.resumo, {}) })); });
+  r.get('/api/escala/dias', GES, ctx => { escopoFunc(ctx, ctx.query.funcionario_id); return ctx.db.prepare('SELECT * FROM escala_dias WHERE funcionario_id = ? AND data BETWEEN ? AND ? ORDER BY data').all(ctx.query.funcionario_id, ctx.query.inicio || '0000', ctx.query.fim || '9999'); });
   r.get('/api/agendamentos', GES, ctx => { const f = filtro(ctx); return ctx.db.prepare(`SELECT a.*, f.nome FROM agendamentos a JOIN funcionarios f ON f.id = a.funcionario_id WHERE ${f.sql} ORDER BY a.inicio DESC LIMIT 300`).all(...f.args); });
   r.get('/api/funcionarios/:id/carreira', GES, ctx => {
     escopoFunc(ctx, ctx.params.id);
@@ -367,16 +441,27 @@ function criarRotas() {
   r.get('/api/meu/certificados/:numero/pdf', FUNC, ctx => {
     const c = certificados.obter(ctx.db, ctx.params.numero);
     if (c.funcionario_id !== ctx.usuario.funcionario_id) throw erro(403, 'Sem acesso a este certificado.');
-    arquivo(ctx, `${c.numero}.pdf`, 'application/pdf', certificados.gerarPdf(c, { urlValidacao: urlValidacao(ctx, c.token), assinaturas: assinaturas(ctx.db) }));
+    arquivo(ctx, `${c.numero}.pdf`, 'application/pdf', certificados.gerarPdf(c, { urlValidacao: urlValidacao(ctx, c.token), identidade: certificados.obterIdentidade(ctx.db) }));
   });
 
   // ---------- Certificados ----------
   const urlValidacao = (ctx, token) => `${obterConfig(ctx.db, 'comunicacao', {}).linkBase || comunicacao.CONFIG_PADRAO.linkBase}/validar/${token}`;
-  const assinaturas = db => obterConfig(db, 'assinaturas', [{ nome: '', cargo: '' }, { nome: '', cargo: '' }, { nome: '', cargo: '' }] /* signatários configurados só na base local (Configurações › Certificados) */);
+  // Identidade institucional dos certificados: configuração PRIVADA da administração (base local; imagens nunca vão para o log).
+  r.get('/api/certificados/identidade', ADM, ctx => certificados.identidadePublica(certificados.obterIdentidade(ctx.db)));
+  r.put('/api/certificados/identidade', ADM, ctx => {
+    const id = certificados.salvarIdentidade(ctx.db, ctx.corpo || {});
+    log(ctx, 'certificado_identidade', 'config', 'certificado_identidade', { logo: !!id.logo, signatarios: id.signatarios.map(s => ({ nome: !!s.nome, cargo: !!s.cargo, assinatura: !!s.assinatura })), modelo: id.modelo });
+    return certificados.identidadePublica(id);
+  });
+  r.get('/api/certificados/modelo.pdf', ADM, ctx => {
+    const c = { numero: 'AM-0000-000000', nome_funcionario: 'Nome do Colaborador (exemplo)', titulo: 'Certificação de exemplo', categoria: ['institucional', 'atendimento', 'tecnico', 'lideranca'].includes(ctx.query.categoria) ? ctx.query.categoria : 'institucional',
+      natureza: 'conclusao', carga_horaria: 4, concluido_em: D.hoje(), emitido_em: agora(), status: 'emitido' };
+    arquivo(ctx, 'modelo_certificado.pdf', 'application/pdf', certificados.gerarPdf(c, { urlValidacao: urlValidacao(ctx, 'modelo-sem-valor'), identidade: certificados.obterIdentidade(ctx.db), modelo: true }));
+  });
   r.get('/api/certificados', GES, ctx => { const f = filtro(ctx); return ctx.db.prepare(`SELECT c.numero, c.sequencia, c.funcionario_id, c.nome_funcionario, c.titulo, c.categoria, c.natureza, c.carga_horaria, c.concluido_em, c.emitido_em, c.status, c.anterior_numero, f.estabelecimento_id FROM certificados c JOIN funcionarios f ON f.id = c.funcionario_id WHERE ${f.sql} ORDER BY c.sequencia DESC`).all(...f.args).filter(c => auth.podeVerFuncionario(ctx.db, ctx.usuario, c.funcionario_id)); });
   r.post('/api/certificados', ADM, ctx => {
     const c = ctx.corpo; const res = certificados.emitir(ctx.db, { funcionarioId: c.funcionario_id, titulo: c.titulo, categoria: c.categoria, natureza: c.natureza, cargaHoraria: c.carga_horaria, concluidoEm: c.concluido_em, anteriorNumero: c.anterior_numero || null, usuarioId: ctx.usuario.id, aprovadoPor: ctx.usuario.id });
-    comunicacao.enfileirar(ctx.db, { funcionarioId: c.funcionario_id, modelo: 'certificado', chave: `cert:${res.numero}` });
+    if (({ ...PA.LEMBRETES_PADRAO, ...obterConfig(ctx.db, 'lembretes', {}) }).certificacao?.ativo !== false) comunicacao.enfileirar(ctx.db, { funcionarioId: c.funcionario_id, modelo: 'certificado', chave: `cert:${res.numero}` });
     log(ctx, 'certificado_emitido', 'certificado', res.numero); return { numero: res.numero };
   });
   r.get('/api/certificados/livro', GES, ctx => { const f = filtro(ctx); return ctx.db.prepare(`SELECT e.*, c.nome_funcionario, c.titulo FROM certificado_eventos e JOIN certificados c ON c.numero = e.numero JOIN funcionarios f ON f.id = c.funcionario_id WHERE ${f.sql} ORDER BY e.id DESC LIMIT 500`).all(...f.args); });
@@ -385,7 +470,7 @@ function criarRotas() {
     const c = certificados.obter(ctx.db, ctx.params.numero); escopoFunc(ctx, c.funcionario_id);
     const segunda = ctx.query.segunda_via === '1';
     if (segunda) certificados.registrarEvento(ctx.db, c.numero, 'reimpressao', ctx.usuario.id, 'Segunda via');
-    arquivo(ctx, `${c.numero}.pdf`, 'application/pdf', certificados.gerarPdf(c, { urlValidacao: urlValidacao(ctx, c.token), assinaturas: assinaturas(ctx.db), segundaVia: segunda }));
+    arquivo(ctx, `${c.numero}.pdf`, 'application/pdf', certificados.gerarPdf(c, { urlValidacao: urlValidacao(ctx, c.token), identidade: certificados.obterIdentidade(ctx.db), segundaVia: segunda }));
   });
   r.get('/api/validar/:token', ctx => certificados.validar(ctx.db, ctx.params.token));
 

@@ -32,8 +32,67 @@ function codificar(texto) {
   return Buffer.from(out).toString('latin1').replace(/([\\()])/g, '\\$1');
 }
 
+// Imagens: JPEG embutido sem recompressão (DCTDecode); PNG (8 bits, sem entrelaçamento) decodificado e recomprimido, com transparência via SMask.
+const zlib = require('node:zlib');
+function lerImagem(buf) {
+  if (!Buffer.isBuffer(buf) || buf.length < 24) throw new Error('Imagem inválida.');
+  if (buf[0] === 0xff && buf[1] === 0xd8) {
+    for (let i = 2; i < buf.length - 9;) {
+      if (buf[i] !== 0xff) { i++; continue; }
+      const m = buf[i + 1], len = buf.readUInt16BE(i + 2);
+      if (m >= 0xc0 && m <= 0xc2) {
+        const comp = buf[i + 9];
+        return { largura: buf.readUInt16BE(i + 7), altura: buf.readUInt16BE(i + 5), cor: comp === 1 ? 'DeviceGray' : comp === 4 ? 'DeviceCMYK' : 'DeviceRGB', filtro: 'DCTDecode', dados: buf, mime: 'image/jpeg' };
+      }
+      i += 2 + len;
+    }
+    throw new Error('JPEG sem cabeçalho de dimensões.');
+  }
+  if (buf.readUInt32BE(0) === 0x89504e47) {
+    let i = 8, ihdr = null, plte = null, trns = null; const idat = [];
+    while (i < buf.length) {
+      const len = buf.readUInt32BE(i), tipo = buf.toString('latin1', i + 4, i + 8), d = buf.subarray(i + 8, i + 8 + len);
+      if (tipo === 'IHDR') ihdr = { w: d.readUInt32BE(0), h: d.readUInt32BE(4), bits: d[8], tipo: d[9], entrelacado: d[12] };
+      else if (tipo === 'PLTE') plte = d; else if (tipo === 'tRNS') trns = d; else if (tipo === 'IDAT') idat.push(d); else if (tipo === 'IEND') break;
+      i += 12 + len;
+    }
+    if (!ihdr || ihdr.bits !== 8 || ihdr.entrelacado || ![0, 2, 3, 4, 6].includes(ihdr.tipo)) throw new Error('PNG não suportado (use 8 bits, sem entrelaçamento) ou envie JPEG.');
+    const { w, h } = ihdr, bpp = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 }[ihdr.tipo], stride = w * bpp;
+    if (w > 4000 || h > 4000) throw new Error('Imagem grande demais (máximo 4000 px).');
+    const raw = zlib.inflateSync(Buffer.concat(idat)), px = Buffer.alloc(stride * h);
+    for (let y = 0; y < h; y++) {
+      const f = raw[y * (stride + 1)], lin = raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1));
+      for (let x = 0; x < stride; x++) {
+        const a = x >= bpp ? px[y * stride + x - bpp] : 0, b = y ? px[(y - 1) * stride + x] : 0, c = x >= bpp && y ? px[(y - 1) * stride + x - bpp] : 0;
+        let v = lin[x];
+        if (f === 1) v += a; else if (f === 2) v += b; else if (f === 3) v += (a + b) >> 1;
+        else if (f === 4) { const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c); v += pa <= pb && pa <= pc ? a : pb <= pc ? b : c; }
+        px[y * stride + x] = v & 255;
+      }
+    }
+    const n = w * h, cinza = ihdr.tipo === 0 || ihdr.tipo === 4, cor = Buffer.alloc(n * (cinza ? 1 : 3)), alfa = Buffer.alloc(n, 255); let temAlfa = false;
+    for (let k = 0; k < n; k++) {
+      if (ihdr.tipo === 0) cor[k] = px[k];
+      else if (ihdr.tipo === 4) { cor[k] = px[2 * k]; alfa[k] = px[2 * k + 1]; }
+      else if (ihdr.tipo === 2) px.copy(cor, 3 * k, 3 * k, 3 * k + 3);
+      else if (ihdr.tipo === 6) { px.copy(cor, 3 * k, 4 * k, 4 * k + 3); alfa[k] = px[4 * k + 3]; }
+      else { const idx = px[k]; if (!plte || 3 * idx + 2 >= plte.length) throw new Error('PNG com paleta inválida.'); plte.copy(cor, 3 * k, 3 * idx, 3 * idx + 3); if (trns && idx < trns.length) alfa[k] = trns[idx]; }
+      if (alfa[k] !== 255) temAlfa = true;
+    }
+    return { largura: w, altura: h, cor: cinza ? 'DeviceGray' : 'DeviceRGB', filtro: 'FlateDecode', dados: zlib.deflateSync(cor), mascara: temAlfa ? zlib.deflateSync(alfa) : null, mime: 'image/png' };
+  }
+  throw new Error('Formato de imagem não suportado (use PNG ou JPEG).');
+}
+
 class Pagina {
-  constructor(largura = 842, altura = 595) { this.l = largura; this.a = altura; this.ops = []; }
+  constructor(largura = 842, altura = 595) { this.l = largura; this.a = altura; this.ops = []; this.imagens = {}; }
+  // Desenha a imagem dentro da caixa (x, y, larg, alt), mantendo a proporção e centralizando.
+  imagem(chave, img, x, y, larg, alt) {
+    const esc = Math.min(larg / img.largura, alt / img.altura), w = img.largura * esc, hh = img.altura * esc;
+    this.imagens[chave] = img;
+    this.ops.push(`q ${w.toFixed(2)} 0 0 ${hh.toFixed(2)} ${(x + (larg - w) / 2).toFixed(2)} ${(y + (alt - hh) / 2).toFixed(2)} cm /${chave} Do Q`);
+    return this;
+  }
   cor(r, g, b, preenchimento = true) { this.ops.push(`${r} ${g} ${b} ${preenchimento ? 'rg' : 'RG'}`); return this; }
   retangulo(x, y, w, h, { preencher = false, contorno = false, espessura = 1 } = {}) { this.ops.push(`${espessura} w ${x} ${y} ${w} ${h} re ${preencher && contorno ? 'B' : preencher ? 'f' : 'S'}`); return this; }
   linha(x1, y1, x2, y2, espessura = 1) { this.ops.push(`${espessura} w ${x1} ${y1} m ${x2} ${y2} l S`); return this; }
@@ -68,8 +127,15 @@ function montarPdf(paginas, { titulo = 'Documento', autor = '' } = {}) {
   const add = s => { objs.push(s); return objs.length; };
   const catalogo = add(null), raizPaginas = add(null);
   const fontes = Object.fromEntries(Object.entries(FONTES).map(([k, [nome]]) => [k, add(`<< /Type /Font /Subtype /Type1 /BaseFont /${nome} /Encoding /WinAnsiEncoding >>`)]));
-  const recursos = `<< /Font << ${Object.entries(fontes).map(([k, n]) => `/${k} ${n} 0 R`).join(' ')} >> >>`;
+  const fontesRes = `/Font << ${Object.entries(fontes).map(([k, n]) => `/${k} ${n} 0 R`).join(' ')} >>`;
+  const bin = b => b.toString('latin1');
   const filhos = paginas.map(p => {
+    const xo = Object.entries(p.imagens || {}).map(([k, img]) => {
+      const sm = img.mascara ? add(`<< /Type /XObject /Subtype /Image /Width ${img.largura} /Height ${img.altura} /ColorSpace /DeviceGray /BitsPerComponent 8 /Filter /FlateDecode /Length ${img.mascara.length} >>\nstream\n${bin(img.mascara)}\nendstream`) : null;
+      const n = add(`<< /Type /XObject /Subtype /Image /Width ${img.largura} /Height ${img.altura} /ColorSpace /${img.cor} /BitsPerComponent 8 /Filter /${img.filtro}${sm ? ` /SMask ${sm} 0 R` : ''}${img.cor === 'DeviceCMYK' ? ' /Decode [1 0 1 0 1 0 1 0]' : ''} /Length ${img.dados.length} >>\nstream\n${bin(img.dados)}\nendstream`);
+      return `/${k} ${n} 0 R`;
+    });
+    const recursos = `<< ${fontesRes}${xo.length ? ` /XObject << ${xo.join(' ')} >>` : ''} >>`;
     const fluxo = Buffer.from(p.ops.join('\n'), 'latin1');
     const c = add(`<< /Length ${fluxo.length} >>\nstream\n${fluxo.toString('latin1')}\nendstream`);
     return add(`<< /Type /Page /Parent ${raizPaginas} 0 R /MediaBox [0 0 ${p.l} ${p.a}] /Resources ${recursos} /Contents ${c} 0 R >>`);
@@ -85,4 +151,4 @@ function montarPdf(paginas, { titulo = 'Documento', autor = '' } = {}) {
   return Buffer.from(saida, 'latin1');
 }
 
-module.exports = { Pagina, montarPdf, largura, codificar };
+module.exports = { Pagina, montarPdf, largura, codificar, lerImagem };
