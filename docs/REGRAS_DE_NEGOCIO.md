@@ -35,7 +35,18 @@ Tipos: licença, afastamento, dispensa, banco de horas, treinamento, atestado, o
 - Níveis 1–5; nível ≥ 3 com autonomia = profissional autônomo.
 - Classificação por função: essencial, operacional, desejável, não aplicável (ajuste individual possível).
 - **Não avaliado não é zero.** Média geral **nunca** esconde deficiência em competência essencial.
-- Coletivo: dependência de especialista (≤ 1 autônomo em competência essencial) e cobertura no almoço (cada time precisa de autônomo enquanto o outro almoça).
+- Coletivo: dependência de especialista (≤ 1 autônomo em competência essencial) e cobertura no almoço (cada equipe precisa de autônomo enquanto a outra almoça).
+- **Nomenclatura (BETA 0.4):** "Equipe A/B" (equipes de almoço) e "Equipe Loja 1/2" (Evolution). Identificadores internos preservados (`time_almoco` = '1'/'2').
+- **Mapa da matriz:** concentração = até 1 autônomo; necessidade coletiva de treinamento = metade ou mais das pessoas que precisam da competência abaixo da meta (mín. 2). Sinais calculados só das avaliações registradas (nada inventado).
+- **Comparativo das equipes de almoço:** teórica = composição; efetiva = composição menos férias e ausências registradas na data. A composição nunca garante presença da gerência em todos os momentos. Aplicar uma composição exige aprovação da gerência (registrada na auditoria).
+
+## Central de treinamentos (BETA 0.4)
+
+- Fluxo: necessidade (planos ativos) → sugestão (individual, dupla, coletivo ≥ mínimo, entre lojas) → programação → execução → registro → reavaliação → resultado.
+- Horário: primeiro horário comum **dentro da jornada de todos** (participantes e mentor), fora de todas as faixas de almoço envolvidas, folgas da escala importada, férias, ausências e feriados; evita a primeira e a última hora da jornada.
+- Modalidade: individual = 1; dupla = 2; coletivo ≥ 3 da mesma loja; entre lojas ≥ 2 de duas lojas ou mais (somente administração).
+- **Nunca concluído automaticamente:** o registro só a partir da data, com presença de cada participante e evidência (≥ 10 caracteres); sem presentes → cancelar com motivo. Registro e cancelamento são definitivos (gatilhos no banco).
+- Reavaliação agendada só para presentes (padrão 30 dias, 7–120). Evolução = nível da **nova** avaliação registrada após o treinamento − nível antes; sem nova avaliação, nada é presumido.
 
 ## Academia e avaliações
 

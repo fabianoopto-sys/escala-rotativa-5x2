@@ -99,6 +99,15 @@ function gerarPdf(c, { urlValidacao, assinaturas = [], segundaVia = false }) {
     p.cor(0.18, 0.15, 0.12).texto(sx[i], 154, a.nome || `Signatário ${i + 1} (a configurar)`, 'F2', 11, { alinhar: 'centro' });
     if (a.cargo) p.cor(0.35, 0.32, 0.27).texto(sx[i], 141, a.cargo, 'F1', 9.5, { alinhar: 'centro' });
   });
+  // §20 Selo de medalha (desenho vetorial próprio, integrado à identidade das medalhas do Evolution) e lema discreto — sem assinaturas.
+  for (const [cx, cy] of [[120, 470], [722, 470]]) {
+    const pts = Array.from({ length: 8 }, (_, k) => [cx + 22 * Math.cos(k * Math.PI / 4 + Math.PI / 8), cy + 22 * Math.sin(k * Math.PI / 4 + Math.PI / 8)]);
+    pts.forEach((a, k) => { const b = pts[(k + 1) % 8]; p.cor(...dourado, false).linha(a[0], a[1], b[0], b[1], 1.1); });
+    const est = Array.from({ length: 10 }, (_, k) => { const r = k % 2 ? 5 : 12, ang = Math.PI / 2 + k * Math.PI / 5; return [cx + r * Math.cos(ang), cy + r * Math.sin(ang)]; });
+    est.forEach((a, k) => { const b = est[(k + 1) % 10]; p.cor(...dourado, false).linha(a[0], a[1], b[0], b[1], 0.8); });
+    p.cor(...dourado, false).linha(cx - 9, cy - 21, cx - 14, cy - 40, 0.8).linha(cx + 9, cy - 21, cx + 14, cy - 40, 0.8);
+  }
+  p.cor(...dourado).texto(421, 120, 'MISSÃO MUNDIAL — “Juntos Somos Mais Fortes, Unidos Somos Invencíveis”', 'F3', 8.5, { alinhar: 'centro' });
   const qr = gerarQr(urlValidacao);
   p.qr(704, 52, 74, qr.modulos);
   p.cor(0.3, 0.27, 0.22).texto(58, 92, `Nº ${c.numero}`, 'F5', 10).texto(58, 78, `Emitido em ${D.br(c.emitido_em.slice(0, 10))}${segundaVia ? ' • Segunda via' : ''}`, 'F4', 8.5)

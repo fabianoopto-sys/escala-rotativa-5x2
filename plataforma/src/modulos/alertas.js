@@ -53,7 +53,7 @@ function gerar(db, hoje = D.hoje()) {
     for (const c of col.criticas) add({ chave: `dependencia:${e.id}:${c}`, categoria: 'Competências', cor: 'laranja', titulo: `${e.nome}: dependência de especialista em "${c}"`, descricao: `"${c}" é essencial e tem 1 ou nenhum profissional autônomo.`, estabelecimento_id: e.id, sugestao: 'Planeje treinamento para formar ao menos mais uma pessoa autônoma.' });
     const porTime = {};
     for (const s of col.semCoberturaNoAlmoco) (porTime[s.timeAlmocando] = porTime[s.timeAlmocando] || []).push(s.competencia);
-    for (const [tm, lista] of Object.entries(porTime)) add({ chave: `almoco:${e.id}:${tm}:${lista.slice().sort().join('|')}`, categoria: 'Equipes', cor: 'laranja', titulo: `${e.nome}: sem cobertura no almoço do Time ${tm}`, descricao: `Durante o almoço do Time ${tm}, não há profissional autônomo em: ${lista.join(', ')}.`, estabelecimento_id: e.id, sugestao: 'Revise a composição dos times ou forme mais profissionais.' });
+    for (const [tm, lista] of Object.entries(porTime)) add({ chave: `almoco:${e.id}:${tm}:${lista.slice().sort().join('|')}`, categoria: 'Equipes', cor: 'laranja', titulo: `${e.nome}: sem cobertura no almoço da Equipe ${tm === '1' ? 'A' : tm === '2' ? 'B' : tm}`, descricao: `Durante o almoço da Equipe ${tm === '1' ? 'A' : tm === '2' ? 'B' : tm}, não há profissional autônomo em: ${lista.join(', ')}.`, estabelecimento_id: e.id, sugestao: 'Revise a composição das equipes ou forme mais profissionais.' });
   }
   // 3) Avaliações: revisão humana pendente e provas disponíveis não realizadas.
   for (const p of db.prepare("SELECT p.id, p.funcionario_id, f.nome, f.estabelecimento_id FROM provas p JOIN funcionarios f ON f.id = p.funcionario_id WHERE p.pendente_revisao = 1").all())

@@ -184,6 +184,14 @@ function linhaDoTempo(db, fid) {
   for (const e of db.prepare("SELECT * FROM ev_elegibilidade WHERE alvo_tipo = 'funcionario' AND alvo_id = ?").all(fid))
     itens.push({ id: e.id, origem: 'elegibilidade', tipo: 'elegibilidade', rotulo: e.participa ? 'Incluído na competição entre lojas' : 'Excluído da competição entre lojas', data: e.inicio, fim: e.fim,
       justificativa: e.justificativa, responsavel: nomeU(e.responsavel_id), registradoEm: e.registrado_em });
+  // Certificações emitidas e treinamentos relevantes realizados (somente leitura: a origem continua sendo o registro de cada módulo).
+  const NAT = { participacao: 'participação', conclusao: 'conclusão', competencia_tecnica: 'competência técnica', excelencia_profissional: 'excelência profissional' };
+  for (const c of db.prepare("SELECT numero, titulo, natureza, carga_horaria, concluido_em, emitido_em FROM certificados WHERE funcionario_id = ? AND status = 'emitido'").all(fid))
+    itens.push({ id: 'cert:' + c.numero, origem: 'certificado', tipo: 'certificacao', rotulo: `Certificação — ${c.titulo}`, data: c.concluido_em.slice(0, 10),
+      justificativa: `Certificado ${c.numero} • ${NAT[c.natureza] || c.natureza} • ${c.carga_horaria} h`, responsavel: '—', registradoEm: c.emitido_em });
+  const TREINO = { pratica: 'Prática supervisionada', treinamento_dupla: 'Treinamento em dupla', treinamento_coletivo: 'Treinamento coletivo' };
+  for (const a of db.prepare("SELECT id, tipo, titulo, inicio, criado_em FROM agendamentos WHERE funcionario_id = ? AND status = 'realizado' AND tipo IN ('pratica','treinamento_dupla','treinamento_coletivo')").all(fid))
+    itens.push({ id: 'trein:' + a.id, origem: 'treinamento', tipo: 'treinamento', rotulo: `${TREINO[a.tipo]} — ${a.titulo}`, data: a.inicio.slice(0, 10), justificativa: null, responsavel: '—', registradoEm: a.criado_em });
   itens.sort((a, b) => b.data.localeCompare(a.data) || b.registradoEm.localeCompare(a.registradoEm));
   const f = db.prepare('SELECT * FROM funcionarios WHERE id = ?').get(fid);
   const segs = segmentos(ev, f).map(s => ({ ...s, estabelecimento: nomeE(s.estabelecimento_id), funcao: nomeF(s.funcao_id), fim: s.fim === FIM_ABERTO ? null : s.fim }));

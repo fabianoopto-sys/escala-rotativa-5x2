@@ -271,4 +271,4 @@ function comparativo(db, funcionarioId, avaliadorId) {
 }
 
 module.exports = { ciclo, blueprintDiagnostico, criarProva, iniciarProva, salvarResposta, finalizarProva, gerarPlanoParaProva, planoPublico, resultadoPublico, agendar, reagendarPorAusencia,
-  disponibilizarProvas, revisaoHumana, criarSessaoAvaliacao, autenticarQuiosque, estadoQuiosque, salvarAutoavaliacao, comparativo, dadosCompetencias, usadasRecentemente, provaDoFuncionario };
+  disponibilizarProvas, indisponibilidade, almocoDe, revisaoHumana, criarSessaoAvaliacao, autenticarQuiosque, estadoQuiosque, salvarAutoavaliacao, comparativo, dadosCompetencias, usadasRecentemente, provaDoFuncionario };

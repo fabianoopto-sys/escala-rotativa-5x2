@@ -14,6 +14,7 @@ const alertas = require('./modulos/alertas');
 const comunicacao = require('./modulos/comunicacao');
 const integracoes = require('./modulos/integracoes');
 const equipes = require('./modulos/equipes');
+const treinos = require('./modulos/treinamentos');
 const CR = require('./modulos/competencias_regras');
 const A = require('./modulos/aprendizagem_regras');
 const carreira = require('./modulos/carreira_regras');
@@ -229,7 +230,10 @@ function criarRotas() {
     if (ctx.query.funcao_id) { cond.push('f.funcao_id = ?'); args.push(ctx.query.funcao_id); }
     const funcs = ctx.db.prepare(`SELECT f.* FROM funcionarios f WHERE f.ativo = 1 AND ${cond.join(' AND ')}`).all(...args);
     const dados = avaliacao.dadosCompetencias(ctx.db);
-    return { coletivo: CR.analisarColetivo(funcs, dados), individual: funcs.map(x => ({ id: x.id, nome: x.nome, ...CR.analisarIndividual(x, dados) })) };
+    const coletivo = CR.analisarColetivo(funcs, dados);
+    const seg = new Map(ctx.db.prepare('SELECT c.id, s.nome FROM competencias c JOIN segmentos s ON s.id = c.segmento_id').all().map(x => [x.id, x.nome]));
+    for (const l of coletivo.linhas) l.segmento = seg.get(l.competencia_id) || null;
+    return { coletivo, individual: funcs.map(x => ({ id: x.id, nome: x.nome, ...CR.analisarIndividual(x, dados) })) };
   });
 
   // ---------- Academia ----------
@@ -288,6 +292,17 @@ function criarRotas() {
     const planos = ctx.db.prepare(`SELECT p.*, fn.nome AS funcionario_nome FROM planos p JOIN funcionarios fn ON fn.id = p.funcionario_id WHERE p.status = 'ativo' AND ${f.sql}`).all(...f.args).map(p => ({ ...p, itens: json(p.itens, []) }));
     return A.sugerirTreinamentos(planos, { minimoColetivo: ({ ...A.PARAMETROS_PADRAO, ...obterConfig(ctx.db, 'aprendizagem', {}) }).minimoColetivo });
   });
+  // Central de treinamentos (§16).
+  r.get('/api/treinamentos/necessidades', GES, ctx => treinos.necessidades(ctx.db, filtro(ctx, 'fn.estabelecimento_id')));
+  r.get('/api/treinamentos', GES, ctx => treinos.listar(ctx.db, filtro(ctx), ctx.query));
+  r.post('/api/treinamentos', GES, ctx => {
+    const t = treinos.programar(ctx.db, ctx.usuario, ctx.corpo, { escopo: ctx.usuario.papel === 'admin' ? null : (ctx.usuario.estabelecimento_id || lojaSel(ctx)) });
+    log(ctx, 'treinamento_programado', 'treinamento', t.id, { modalidade: t.modalidade, participantes: t.participantes.length, inicio: t.inicio }); return t;
+  });
+  const escopoTreino = ctx => { const t = treinos.detalhe(ctx.db, ctx.params.id); if (!t) throw erro(404, 'Treinamento não encontrado.'); for (const p of t.participantes) if (ctx.usuario.papel !== 'admin') escopoFunc(ctx, p.funcionario_id); return t; };
+  r.get('/api/treinamentos/:id', GES, ctx => escopoTreino(ctx));
+  r.post('/api/treinamentos/:id/registrar', GES, ctx => { escopoTreino(ctx); const t = treinos.registrar(ctx.db, ctx.usuario, ctx.params.id, ctx.corpo); log(ctx, 'treinamento_registrado', 'treinamento', t.id, { presentes: t.participantes.filter(p => p.presenca === 'presente').length }); return t; });
+  r.post('/api/treinamentos/:id/cancelar', GES, ctx => { escopoTreino(ctx); const t = treinos.cancelar(ctx.db, ctx.params.id, ctx.corpo.motivo); log(ctx, 'treinamento_cancelado', 'treinamento', t.id, { motivo: ctx.corpo.motivo }); return t; });
   r.get('/api/agendamentos', GES, ctx => { const f = filtro(ctx); return ctx.db.prepare(`SELECT a.*, f.nome FROM agendamentos a JOIN funcionarios f ON f.id = a.funcionario_id WHERE ${f.sql} ORDER BY a.inicio DESC LIMIT 300`).all(...f.args); });
   r.get('/api/funcionarios/:id/carreira', GES, ctx => {
     escopoFunc(ctx, ctx.params.id);
@@ -401,7 +416,7 @@ function criarRotas() {
   r.post('/api/integracoes/escala5x2/importar', ADM, ctx => { const res = cadastro.importarEscala5x2(ctx.db, ctx.bruto.toString('utf8'), { estabelecimentoId: ctx.query.estabelecimento_id, aplicar: ctx.query.aplicar === '1' }); if (!res.previa) log(ctx, 'escala5x2_importada', 'funcionario', null, { linhas: res.linhas }); return res; });
 
   // ---------- Equipes ----------
-  r.get('/api/equipes/sugestao', GES, ctx => equipes.sugerirTimes(ctx.db, lojaSel(ctx) || ctx.query.estabelecimento_id));
+  r.get('/api/equipes/sugestao', GES, ctx => equipes.sugerirTimes(ctx.db, lojaSel(ctx) || ctx.query.estabelecimento_id, /^\d{4}-\d{2}-\d{2}$/.test(ctx.query.data || '') ? { data: ctx.query.data } : {}));
   r.post('/api/equipes/aplicar', GES, ctx => {
     const div = ctx.corpo.divisao || {};
     transacao(ctx.db, () => { for (const [id, t] of Object.entries(div)) { escopoFunc(ctx, id); if (!['1', '2', ''].includes(t)) throw erro(400, 'Time inválido.'); ctx.db.prepare('UPDATE funcionarios SET time_almoco = ?, atualizado_em = ? WHERE id = ?').run(t, agora(), id); } });
@@ -419,6 +434,9 @@ function criarRotas() {
       questoes: Object.fromEntries(ctx.db.prepare('SELECT status, COUNT(*) n FROM questoes GROUP BY status').all().map(x => [x.status, x.n])),
       certificados: q(`SELECT COUNT(*) n FROM certificados c JOIN funcionarios f ON f.id = c.funcionario_id WHERE c.status = 'emitido' AND ${f.sql}`),
       feriasProximas: q(`SELECT COUNT(*) n FROM ferias fe JOIN funcionarios f ON f.id = fe.funcionario_id WHERE fe.status IN ('programada','aprovada') AND fe.inicio BETWEEN date('now') AND date('now','+60 days') AND ${f.sql}`),
+      // Atividades de desenvolvimento programadas (próximos 30 dias) e agenda resumida.
+      treinamentos: q(`SELECT COUNT(*) n FROM agendamentos a JOIN funcionarios f ON f.id = a.funcionario_id WHERE a.status = 'agendado' AND substr(a.inicio, 1, 10) BETWEEN date('now') AND date('now','+30 days') AND ${f.sql}`),
+      agenda: ctx.db.prepare(`SELECT a.id, a.tipo, a.titulo, a.inicio, a.funcionario_id, f.nome, f.estabelecimento_id FROM agendamentos a JOIN funcionarios f ON f.id = a.funcionario_id WHERE a.status = 'agendado' AND substr(a.inicio, 1, 10) >= date('now') AND ${f.sql} ORDER BY a.inicio LIMIT 6`).all(...f.args),
     };
   });
   // Relatório de equipe SEM notas individuais (apto a ser compartilhado).
@@ -458,18 +476,21 @@ function criarRotas() {
       out.comparativo = res.P.gerenteVeComparativo ? evolution.calcular(ctx.db, { temporadaId: ctx.query.temporada_id || null }).lojas.filter(l => !escopo.includes(l.id)).map(l => ER.protegerColetivo(l, res.P)) : [];
     }
     out.temporadas = evolution.temporadas(ctx.db);
+    out.missaoMundialHistorico = missaoMundialHistorico(ctx.db);
     // Galeria: contagem agregada por loja (sem nomes) das medalhas da temporada.
     const cont = ctx.db.prepare("SELECT codigo, estabelecimento_id, COUNT(*) n FROM ev_conquistas WHERE tipo = 'medalha' AND temporada_id IS ? GROUP BY codigo, estabelecimento_id").all(res.temporada?.id || null).filter(x => !escopo || escopo.includes(x.estabelecimento_id));
     out.medalhas = ER.MEDALHAS.map(([codigo, nome]) => { const porLoja = cont.filter(x => x.codigo === codigo); return { codigo, nome, porLoja, total: porLoja.reduce((a, x) => a + x.n, 0) }; });
     return out;
   });
+  const missaoMundialHistorico = db => db.prepare("SELECT c.codigo, c.desbloqueada_em, t.nome AS temporada FROM ev_conquistas c LEFT JOIN ev_temporadas t ON t.id = c.temporada_id WHERE c.tipo = 'missao_mundial' ORDER BY c.desbloqueada_em DESC").all()
+    .map(x => ({ ...x, nome: ER.MISSOES_MUNDIAIS.find(m => m.codigo === x.codigo)?.nome || x.codigo }));
   // Painel coletivo motivacional (tablets/monitores): somente dados coletivos protegidos; acessível a todos os perfis logados.
   r.get('/api/evolution/coletivo', TODOS, ctx => {
     const escopo = ctx.usuario.papel === 'funcionario' ? null : lojasEscopo(ctx);
     const res = evolution.calcular(ctx.db, {});
     const lojas = res.lojas.filter(l => !escopo || escopo.includes(l.id)).map(l => ER.protegerColetivo(l, res.P));
     return { lema: ER.LEMA, temporada: res.temporada && { nome: res.temporada.nome, inicio: res.temporada.inicio, fim: res.temporada.fim }, lojas,
-      missaoMundial: res.missaoMundial, reconhecimentos: res.reconhecimentos.map(x => ({ codigo: x.codigo, nome: x.nome, situacao: x.situacao, vencedores: x.vencedores })) };
+      missaoMundial: res.missaoMundial, missaoMundialHistorico: missaoMundialHistorico(ctx.db), reconhecimentos: res.reconhecimentos.map(x => ({ codigo: x.codigo, nome: x.nome, situacao: x.situacao, vencedores: x.vencedores })) };
   });
   r.get('/api/evolution/meu', FUNC, ctx => evolution.individual(ctx.db, ctx.usuario.funcionario_id));
   r.get('/api/evolution/funcionario/:id', GES, ctx => { escopoFunc(ctx, ctx.params.id); return evolution.individual(ctx.db, ctx.params.id); });

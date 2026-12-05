@@ -228,23 +228,37 @@ function missoesLoja(participantes, idx, Pin) {
 }
 // Missão Mundial: cooperativa — só é desbloqueada quando TODAS as lojas com participantes cumprem o critério.
 const LEMA = 'Juntos Somos Mais Fortes, Unidos Somos Invencíveis';
+// Desafios cooperativos: cada loja tem sua medida (valor atual × meta); a conquista só desbloqueia quando TODAS cumprem.
+const mis = c => lj => { const m = lj.missoes.find(x => x.codigo === c); return m ? { valor: m.valor, meta: m.meta, unidade: m.unidade === '%' ? '%' : '' } : { valor: null, meta: null, unidade: '' }; };
 const MISSOES_MUNDIAIS = [
-  { codigo: 'mm_iem', nome: 'Excelência Mundial conjunta', criterio: lj => lj.idx.classificavel && lj.idx.iem >= lj.P.missoes.iem_mundial, descricao: P => `Todas as lojas com IEM classificável ≥ ${P.missoes.iem_mundial}` },
-  { codigo: 'mm_cultura', nome: 'Cultura de todos', criterio: lj => lj.missao('nossa_historia'), descricao: () => 'Todas as lojas concluírem a missão Nossa História, Nosso Orgulho' },
-  { codigo: 'mm_atendimento', nome: 'Atendimento de excelência', criterio: lj => lj.missao('atendimento_90'), descricao: () => 'Todas as lojas atingirem a meta de atendimento' },
-  { codigo: 'mm_planos', nome: 'Academia em dia em todas as lojas', criterio: lj => lj.missao('academia_em_dia'), descricao: () => 'Todas as lojas cumprirem seus planos de estudo' },
-  { codigo: 'mm_cobertura', nome: 'Cobertura ampliada', criterio: lj => lj.missao('equipe_preparada'), descricao: () => 'Todas as lojas atingirem a cobertura de competências' },
-  { codigo: 'mm_mentoria', nome: 'Mentoria entre lojas', criterio: lj => lj.mentoriasEntreLojas > 0, descricao: () => 'Ao menos uma mentoria validada entre lojas, recebida por cada loja' },
+  { codigo: 'mm_iem', nome: 'Excelência Mundial conjunta', tema: 'Desenvolvimento institucional', criterio: lj => lj.idx.classificavel && lj.idx.iem >= lj.P.missoes.iem_mundial,
+    medida: lj => ({ valor: lj.idx.iem, meta: lj.P.missoes.iem_mundial, unidade: '', nota: lj.idx.classificavel ? null : 'IEM ainda não classificável' }), descricao: P => `Todas as lojas com IEM classificável ≥ ${P.missoes.iem_mundial}` },
+  { codigo: 'mm_cultura', nome: 'Cultura de todos', tema: 'Cultura empresarial', criterio: lj => lj.missao('nossa_historia'), medida: mis('nossa_historia'), descricao: () => 'Todas as lojas concluírem a missão Nossa História, Nosso Orgulho' },
+  { codigo: 'mm_atendimento', nome: 'Atendimento de excelência', tema: 'Atendimento', criterio: lj => lj.missao('atendimento_90'), medida: mis('atendimento_90'), descricao: () => 'Todas as lojas atingirem a meta de atendimento' },
+  { codigo: 'mm_planos', nome: 'Academia em dia em todas as lojas', tema: 'Aprendizagem', criterio: lj => lj.missao('academia_em_dia'), medida: mis('academia_em_dia'), descricao: () => 'Todas as lojas cumprirem seus planos de estudo' },
+  { codigo: 'mm_cobertura', nome: 'Cobertura ampliada', tema: 'Cobertura de competências', criterio: lj => lj.missao('equipe_preparada'), medida: mis('equipe_preparada'), descricao: () => 'Todas as lojas atingirem a cobertura de competências' },
+  { codigo: 'mm_mentoria', nome: 'Mentoria entre lojas', tema: 'Mentoria', criterio: lj => lj.mentoriasEntreLojas > 0, medida: lj => ({ valor: lj.mentoriasEntreLojas || 0, meta: 1, unidade: '' }), descricao: () => 'Ao menos uma mentoria validada entre lojas, recebida por cada loja' },
+  { codigo: 'mm_conhecimento', nome: 'Conhecimento compartilhado', tema: 'Conhecimento compartilhado', criterio: lj => lj.missao('conhecimento_compartilhado'), medida: mis('conhecimento_compartilhado'), descricao: () => 'Todas as lojas concluírem a missão Conhecimento Compartilhado' },
 ];
+// A = objetivos cumpridos (desafios desbloqueados ÷ total) • B = avanço médio em direção às metas (cada loja limitada a 100%).
+// São medidas diferentes e exibidas separadamente: dois objetivos com as lojas perto da meta podem ter 0% em A e 95% em B.
 function missaoMundial(lojas, Pin) {
   const P = mesclar(Pin);
   const ativas = lojas.filter(l => l.idx.elegiveis > 0).map(l => ({ ...l, P, missao: c => !!l.missoes.find(m => m.codigo === c)?.concluida }));
   const desafios = MISSOES_MUNDIAIS.map(d => {
-    const porLoja = ativas.map(l => ({ estabelecimento_id: l.id, cumpriu: !!d.criterio(l) }));
-    return { codigo: d.codigo, nome: d.nome, descricao: d.descricao(P), porLoja, cumpridas: porLoja.filter(x => x.cumpriu).length, total: porLoja.length,
-      desbloqueada: porLoja.length >= 2 && porLoja.every(x => x.cumpriu) };
+    const porLoja = ativas.map(l => { const m = d.medida(l), cumpriu = !!d.criterio(l);
+      const avanco = cumpriu ? 100 : m.valor == null || !m.meta ? null : r1(clamp(100 * m.valor / m.meta, 0, 100));
+      return { estabelecimento_id: l.id, cumpriu, valor: m.valor, meta: m.meta, unidade: m.unidade, falta: m.valor == null || m.meta == null || cumpriu ? (cumpriu ? 0 : null) : r1(Math.max(0, m.meta - m.valor)), avanco, nota: m.nota || null }; });
+    const avs = porLoja.map(x => x.avanco).filter(v => v != null);
+    return { codigo: d.codigo, nome: d.nome, tema: d.tema, descricao: d.descricao(P), porLoja, cumpridas: porLoja.filter(x => x.cumpriu).length, total: porLoja.length,
+      avanco: avs.length === porLoja.length && avs.length ? r1(media(avs)) : null, desbloqueada: porLoja.length >= 2 && porLoja.every(x => x.cumpriu) };
   });
-  return { nome: 'MISSÃO MUNDIAL', lema: LEMA, desafios, progresso: desafios.length ? r1(100 * desafios.reduce((a, d) => a + (d.total ? d.cumpridas / d.total : 0), 0) / desafios.length) : 0,
+  const comAvanco = desafios.filter(d => d.avanco != null);
+  const objetivosCumpridos = desafios.length ? r1(100 * desafios.filter(d => d.desbloqueada).length / desafios.length) : 0;
+  return { nome: 'MISSÃO MUNDIAL', lema: LEMA, desafios,
+    objetivosCumpridos, avancoMeta: comAvanco.length ? r1(media(comAvanco.map(d => d.avanco))) : null, avancoSemDado: desafios.length - comAvanco.length,
+    progresso: objetivosCumpridos,   // compatibilidade: "progresso" = objetivos cumpridos (A)
+    trofeuUniao: { conquistado: desafios.length > 0 && desafios.every(d => d.desbloqueada), criterio: 'Todos os desafios cooperativos desbloqueados na temporada' },
     observacao: ativas.length < 2 ? 'A Missão Mundial exige ao menos duas lojas com participantes elegíveis.' : null };
 }
 

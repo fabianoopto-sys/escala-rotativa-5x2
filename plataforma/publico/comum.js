@@ -68,6 +68,10 @@ const PM = (() => {
       const el = it.target, w = Math.round(it.contentRect.width);
       if (el._largura === w) continue; // só reavalia quando a LARGURA muda (evita laço do observador)
       el._largura = w;
+      // Modo escolhido pelo usuário: 'cartoes' fixa cartões; 'tabela' mantém a tabela (com rolagem) exceto em telas muito estreitas (< 520 px).
+      const modo = el.dataset.modo || 'auto';
+      if (modo === 'cartoes') { el.classList.add('modo-cartao'); continue; }
+      if (modo === 'tabela') { el.classList.toggle('modo-cartao', w < 520); el.classList.toggle('rolagem-forcada', w >= 520); continue; }
       el.classList.toggle('modo-cartao', w < LIMITE_CARTAO[el.dataset.porte]);
       // Salvaguarda: se ainda assim a tabela não couber (conteúdo largo), usa cartões em vez de rolagem lateral.
       if (!el.classList.contains('modo-cartao') && el.scrollWidth - el.clientWidth > 1) el.classList.add('modo-cartao');
@@ -77,7 +81,7 @@ const PM = (() => {
     const tipos = colunas.map(tipoColuna);
     const porte = opcoes.cartoes || (colunas.length >= 6 ? 'largo' : colunas.length >= 4 ? 'medio' : 'curto');
     const cls = (i) => [`col-${tipos[i]}`, colunas[i].classe].filter(Boolean).join(' ');
-    const caixa = h('div', { class: 'tabela-rolagem', dataset: { porte } }, h('table', { class: ['tabela', opcoes.classe].filter(Boolean).join(' ') },
+    const caixa = h('div', { class: 'tabela-rolagem', dataset: { porte, modo: opcoes.modo || 'auto' } }, h('table', { class: ['tabela', opcoes.classe].filter(Boolean).join(' ') },
       h('thead', {}, h('tr', {}, colunas.map((c, i) => h('th', { class: cls(i), scope: 'col' }, c.titulo)))),
       h('tbody', {}, linhas.length ? linhas.map(l => h('tr', { class: aoClicar ? 'clicavel' : null, tabIndex: aoClicar ? 0 : null, onclick: aoClicar ? () => aoClicar(l) : null, onkeydown: aoClicar ? ev => { if (ev.key === 'Enter') aoClicar(l); } : null },
         colunas.map((c, i) => h('td', { class: cls(i), 'data-rotulo': c.titulo || null }, c.valor(l))))) : h('tr', { class: 'vazio' }, h('td', { colSpan: colunas.length, class: 'muted' }, 'Nenhum registro.')))));
@@ -88,5 +92,34 @@ const PM = (() => {
   function opcoes(lista, valor, vazio) { return [vazio != null ? h('option', { value: '' }, vazio) : null, ...lista.map(([v, t]) => h('option', { value: v, selected: String(v) === String(valor ?? '') }, t))]; }
   // replaceChildren converteria null em texto "null": filtra antes.
   const trocar = (el, ...filhos) => el.replaceChildren(...filhos.flat(Infinity).filter(x => x != null && x !== false));
-  return { trocar, api, h, br, brHora, toast, erroTexto, dialogo, etiqueta, detalhe, botaoAcao, tabela, campo, opcoes, definirCsrf, definirLoja, lojaAtual, comLoja };
+  // Ícones vetoriais próprios (traço 2 px, 24×24), decorativos: o texto do rótulo sempre acompanha.
+  const ICONES = {
+    painel: 'M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z', alertas: 'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0',
+    funcionarios: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75',
+    ferias: 'M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2',
+    equipes: 'M12 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6M5 14a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5M19 14a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5M8 22v-4a4 4 0 0 1 8 0v4M1 22v-2a3 3 0 0 1 5-2.2M23 22v-2a3 3 0 0 0-5-2.2',
+    academia: 'M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5v14M6.5 17A2.5 2.5 0 0 0 4 19.5 2.5 2.5 0 0 0 6.5 22H20v-5',
+    avaliacoes: 'M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M9 3h6v4H9zM9 14l2 2 4-4',
+    treinamentos: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20M12 18a6 6 0 1 0 0-12 6 6 0 0 0 0 12M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4',
+    certificados: 'M12 15a7 7 0 1 0 0-14 7 7 0 0 0 0 14M8.2 13.9 7 23l5-3 5 3-1.2-9.1', competencias: 'M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z',
+    lideranca: 'M4 22V4M4 4h13l-2 4 2 4H4', relatorios: 'M3 3v18h18M7 16v-5M12 16V8M17 16v-8',
+    evolution: 'M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3', coletivo: 'M3 4h18v12H3zM8 20h8M12 16v4',
+    evolution_config: 'M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6', comunicacao: 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z',
+    integracoes: 'M12 22v-5M9 8V2M15 8V2M18 8v4a6 6 0 0 1-12 0V8z', sistema: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6M4 12h2M18 12h2M12 4v2M12 18v2M6.3 6.3l1.4 1.4M16.3 16.3l1.4 1.4M6.3 17.7l1.4-1.4M16.3 7.7l1.4-1.4',
+    meu: 'M3 5h18v14H3zM8 11a2 2 0 1 0 0-4 2 2 0 0 0 0 4M5 16a3 3 0 0 1 6 0M14 9h4M14 13h4', seta: 'M6 9l6 6 6-6', recolher: 'M15 18l-6-6 6-6M20 18l-6-6 6-6',
+    escudo: 'M12 2l8 3v6c0 5-3.5 9.3-8 11-4.5-1.7-8-6-8-11V5z', medalha: 'M12 22a6 6 0 1 0 0-12 6 6 0 0 0 0 12M8 10 5 2h5l2 4 2-4h5l-3 8', estrela: 'M12 2l3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z',
+  };
+  function icone(nome, classe = 'icone') {
+    const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', classe); s.setAttribute('aria-hidden', 'true'); s.setAttribute('focusable', 'false');
+    const p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', ICONES[nome] || ICONES.painel); s.append(p); return s;
+  }
+  // Elemento SVG (componentes vetoriais leves: escudos, medalhas, troféus, gráficos).
+  function svg(tag, attrs = {}, ...filhos) {
+    const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const [k, v] of Object.entries(attrs)) if (v != null && v !== false) el.setAttribute(k, v);
+    for (const f of filhos.flat()) if (f != null) el.append(f instanceof Node ? f : document.createTextNode(String(f)));
+    return el;
+  }
+  return { svg, icone, trocar, api, h, br, brHora, toast, erroTexto, dialogo, etiqueta, detalhe, botaoAcao, tabela, campo, opcoes, definirCsrf, definirLoja, lojaAtual, comLoja };
 })();

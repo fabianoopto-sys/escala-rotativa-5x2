@@ -59,6 +59,15 @@ Cartões automáticos (`.modo-cartao`) quando a **largura do contêiner** fica a
 
 `publico/historico.js`: SVG desenhado na largura real do contêiner (texto legível do celular ao monitor). Uma escala (IEM 0–100); linhas 2 px; marcadores ≥ 8 px; Loja 1 azul, Loja 2 verde-petróleo, consolidado cinza com marcador quadrado; **meta institucional em linha tracejada dourada (#b8860b) com rótulo de texto**; mudança de metodologia em linha pontilhada rotulada; mês simulado (só demonstração) com marcador vazado; lacunas nunca interpoladas. Legenda sempre presente + rótulos diretos no fim das linhas (≥ 520 px); cursor com dica (mouse, toque e setas do teclado); tabela equivalente em `details`. Faixa de evolução do Marco Zero (`.faixa-evolucao`): inicial vazado, atual cheio, meta em traço dourado. Linha do tempo funcional: `.linha-tempo` com marcador pela categoria do evento e selo "Anulado".
 
+## 8c. Componentes da BETA 0.4
+
+- **Atalho de indicador** (`.kpi-atalho`): número + rótulo + detalhe, leva à tela filtrada (`irPara(tela, filtros)`); estático (`.estatico`) quando não navega.
+- **Menu**: ícone SVG próprio + rótulo; categorias `.grupo` com `aria-expanded`; barra compacta `body.menu-compacto`; preferências `pm_menu_grupos`, `pm_menu_compacto`.
+- **Alternância de exibição** (`.alternar-modo`): Automático / Tabela / Cartões; telas < 520 px sempre em cartões.
+- **Barra segmentada** (`.mapa-barra`): verde autônomos, verde-claro na meta sem autonomia, laranja abaixo da meta, cinza não avaliado; sempre com números ao lado e legenda.
+- **Insígnias, medalhas e troféus**: vetoriais, sóbrios (ouro `--ouro`), sem estética infantil; animação `.celebra` só com `prefers-reduced-motion: no-preference`.
+- **Botões compostos** (cartões clicáveis, cabeçalhos de categoria) usam `data-multilinha` e ficam fora da regra "botão em uma linha" da auditoria.
+
 ## 9. Acessibilidade e toque
 
 Contraste WCAG AA (verificado automaticamente); `:focus-visible` com contorno azul de 3 px; linhas clicáveis acessíveis por teclado (Enter); alvos ≥ 44 px em telas de toque; nada depende só da cor.

@@ -21,6 +21,10 @@ Nada aqui foi inventado no sistema: cada item aparece como campo vazio, alerta o
 20. **Transferências e desligamentos**: histórico funcional implementado (BETA 0.3). Validar: loja majoritária no período como regra de atribuição (empate → lotação mais recente), readmitido volta em integração, data de desligamento = último dia de vínculo.
 22. **Fechamento mensal do IEM**: validar a regra provisória (mês sem nenhuma avaliação registrada = "sem dados"; IEM mensal = situação ao fim do mês) e quem faz a conferência administrativa.
 23. **Comparação por função**: validar o índice padronizado por função (`comparacaoPorFuncao`) como critério do reconhecimento Excelência Mundial e o que fazer com funções exclusivas de uma loja (hoje ficam fora da comparação, sinalizadas).
+24. **Signatários do certificado (BETA 0.4)**: os nomes dos três signatários indicados **não** foram gravados no repositório público; são configurados apenas na base local (Configurar › Certificados). Confirmar cargos e enviar arquivos de assinatura autorizados — nenhuma assinatura foi criada.
+25. **Central de treinamentos**: validar os limites provisórios (duração 15–240 min, reavaliação padrão em 30 dias, "necessidade coletiva" = metade ou mais das pessoas que precisam da competência abaixo da meta, mínimo 2; "concentração" = até 1 autônomo).
+26. **Cobertura efetiva das equipes de almoço**: hoje desconta férias e ausências registradas; as folgas da escala oficial só entram se a escala for importada. Confirmar se deseja integrar a escala oficial à plataforma.
+27. **Faixas de almoço**: o comparativo usa a lógica "durante o almoço de uma equipe, a outra fica na loja"; os horários das faixas vêm da configuração `times` (padrão provisório 11–13 / 13–15). Confirmar os horários reais.
 21. **Declaração formal de missão** da empresa (o lema da Missão Mundial não a substitui).
 
 ## Integrações

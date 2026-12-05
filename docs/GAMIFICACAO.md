@@ -145,3 +145,12 @@ Pergunta: o IEM remove vantagens indevidas? A média simples por pessoa **não b
 | Atividades repetidas | chave única por conquista; última avaliação por indicador | ✅ |
 
 Limitações registradas: competências e provas ainda não têm critérios distintos por função além dos requisitos cadastrados; com poucas pessoas por função o índice padronizado tem baixa confiabilidade (exibir junto da cobertura). Todos os parâmetros continuam **provisórios** (versão 0).
+
+
+## 16. Missão Mundial — duas medidas (BETA 0.4)
+
+- **A — Objetivos cumpridos** = desafios desbloqueados ÷ desafios × 100 (desbloqueado = todas as lojas ativas cumpriram).
+- **B — Avanço em direção às metas** = média, por desafio e loja, de min(100, valor ÷ meta × 100); desafios sem dado não entram (informados).
+- Nunca uma barra única ambígua: as duas aparecem lado a lado e rotuladas. **Troféu da União** = todos os desafios desbloqueados na temporada.
+- Por loja: valor, meta, quanto falta e critério de desbloqueio. Novo desafio cooperativo: **Conhecimento compartilhado**.
+- Painel de liderança: comparativo só **por pessoa** (mesma escala por indicador), fora do IEM, sem ranking de pessoas.

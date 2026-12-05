@@ -13,7 +13,8 @@
 - Competências técnicas por segmento (ótica, joias, relógios, casa/decoração) para ativar as medalhas de especialista.
 - Após a homologação do Marco Zero: aposentar os meses simulados da demonstração e acompanhar só fechamentos reais.
 - Linha do tempo também para afastamentos com data de retorno prevista e para mudanças de jornada.
-- Painel coletivo em modo quiosque dedicado (usuário de exibição) para monitores das lojas.
+- Painel coletivo em modo quiosque dedicado (usuário de exibição) para monitores das lojas (a BETA 0.4 já tem tela cheia e atualização a cada 5 min).
+- Central de treinamentos: lembretes pelo simulador de comunicação, agenda semanal visual e indicadores de efetividade por competência após reavaliações reais.
 
 ## Próximos incrementos
 

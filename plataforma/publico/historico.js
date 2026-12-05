@@ -3,13 +3,7 @@
 // Gráficos: uma escala (IEM 0–100), linhas de 2 px, marcadores ≥ 8 px, lacunas nunca preenchidas, legenda + rótulos diretos,
 // meta institucional em linha tracejada dourada com rótulo de texto, cursor com dica (valores via textContent) e tabela equivalente.
 const COR_CONSOLIDADO = '#5f5849';
-const NS = 'http://www.w3.org/2000/svg';
-function svg(tag, attrs = {}, ...filhos) {
-  const el = document.createElementNS(NS, tag);
-  for (const [k, v] of Object.entries(attrs)) if (v != null && v !== false) el.setAttribute(k, v);
-  for (const f of filhos.flat()) if (f != null) el.append(f instanceof Node ? f : document.createTextNode(String(f)));
-  return el;
-}
+const svg = PM.svg;
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 // Rótulo legível do período: 2026-03 → mar/2026 • 2026-T1 → 1º tri/2026 • 2026-S2 → 2º sem/2026.
 function rotuloPeriodo(p) {
@@ -197,7 +191,7 @@ function secaoMarcoZero() {
 }
 
 // ---------- Linha do tempo funcional (ficha do funcionário) ----------
-const COR_EVENTO = { admissao: 'verde', readmissao: 'verde', transferencia: 'azul', funcao: 'azul', carreira: 'azul', desligamento: 'vermelho', afastamento: 'laranja', retorno: 'verde', elegibilidade: 'neutro', correcao: 'neutro' };
+const COR_EVENTO = { admissao: 'verde', readmissao: 'verde', transferencia: 'azul', funcao: 'azul', carreira: 'azul', desligamento: 'vermelho', afastamento: 'laranja', retorno: 'verde', elegibilidade: 'neutro', correcao: 'neutro', certificacao: 'ouro', treinamento: 'azul' };
 function linhaDoTempoCartao(f) {
   const sec = h('section', { class: 'cartao' }, h('h2', {}, 'Histórico funcional'), h('p', { class: 'detalhe' }, 'Carregando…'));
   const admin = EU.usuario.papel === 'admin';

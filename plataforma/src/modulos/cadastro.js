@@ -15,7 +15,7 @@ function validar(d) {
   if (!d.estabelecimento_id) e.push('Estabelecimento obrigatório.');
   if (d.admissao && !D.valida(d.admissao)) e.push('Data de admissão inválida.');
   if (d.nivel_carreira && !['junior', 'pleno', 'senior'].includes(d.nivel_carreira)) e.push('Nível de carreira inválido.');
-  if (d.time_almoco && !['1', '2'].includes(String(d.time_almoco))) e.push('Time do almoço deve ser 1 ou 2.');
+  if (d.time_almoco && !['1', '2'].includes(String(d.time_almoco))) e.push('Equipe de almoço deve ser A ou B.');
   if (d.telefone && !/^\+?\d{10,14}$/.test(String(d.telefone).replace(/\D/g, ''))) e.push('Telefone inválido.');
   for (const h of ['jornada_entrada', 'jornada_saida']) if (d[h] && !/^\d{2}:\d{2}$/.test(d[h])) e.push('Horário de jornada inválido.');
   return e;
@@ -99,9 +99,19 @@ function passaporte(db, funcionarioId) {
   const provas = db.prepare("SELECT id, tipo, modulo, status, nota, disponivel_em, finalizada_em, pendente_revisao FROM provas WHERE funcionario_id = ? AND status <> 'cancelada' ORDER BY criada_em").all(f.id);
   const finalizadas = provas.filter(p => p.status === 'finalizada');
   const plano = db.prepare("SELECT * FROM planos WHERE funcionario_id = ? AND status = 'ativo' ORDER BY criado_em DESC LIMIT 1").get(f.id);
+  const comps = CR.analisarIndividual(f, dados);
+  // §17 Trilhas de aprendizagem = segmentos das competências exigidas; progresso = competências na meta ÷ exigidas (não avaliada não conta como zero, é mostrada à parte).
+  const segDe = new Map(db.prepare('SELECT c.id, s.nome FROM competencias c JOIN segmentos s ON s.id = c.segmento_id').all().map(x => [x.id, x.nome]));
+  const trilhas = new Map();
+  for (const i of comps.itens) {
+    const k = segDe.get(i.competencia_id) || 'Geral';
+    if (!trilhas.has(k)) trilhas.set(k, { trilha: k, total: 0, naMeta: 0, autonomas: 0, naoAvaliadas: 0 });
+    const t = trilhas.get(k); t.total++; if (i.situacao === 'atinge') t.naMeta++; if (i.autonomo) t.autonomas++; if (i.situacao === 'nao_avaliado') t.naoAvaliadas++;
+  }
+  const treinos = db.prepare("SELECT COUNT(*) n FROM treinamento_participantes WHERE funcionario_id = ? AND presenca = 'presente'").get(f.id).n;
   return {
     funcionario: { nome: f.nome, funcao: f.funcao, estabelecimento: f.estabelecimento, admissao: f.admissao, nivelCarreira: f.nivel_carreira },
-    competencias: CR.analisarIndividual(f, dados),
+    competencias: comps, trilhas: [...trilhas.values()].map(t => ({ ...t, progresso: t.total ? Math.round(1000 * t.naMeta / t.total) / 10 : null })), treinamentosRealizados: treinos,
     resultadoInicial: finalizadas[0] ? { nota: finalizadas[0].nota, data: finalizadas[0].finalizada_em } : null,
     resultadoAtual: finalizadas.length ? { nota: finalizadas.at(-1).nota, data: finalizadas.at(-1).finalizada_em } : null,
     historico: finalizadas.map(p => ({ data: p.finalizada_em, modulo: p.modulo, tipo: p.tipo, nota: p.nota })),

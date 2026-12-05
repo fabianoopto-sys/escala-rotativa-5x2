@@ -17,9 +17,34 @@ function anel(valor, { cor, rotulo, tamanho = 'm', sufixo = '' } = {}) {
 }
 const barraProgresso = (pct, cor) => h('div', { class: 'barra-progresso', role: 'progressbar', 'aria-valuenow': Math.round(pct || 0), 'aria-valuemin': 0, 'aria-valuemax': 100 },
   h('span', { style: `width:${Math.max(0, Math.min(100, pct || 0))}%;${cor ? `background:${cor}` : ''}` }));
+// ---------- Componentes vetoriais (escudos, medalhas, níveis, troféus) ----------
+const S = PM.svg;
+// Ícone próprio de cada medalha (identidade) — o nome escrito sempre acompanha.
+const ICONE_MEDALHA = { guardiao_historia: 'academia', mestre_atendimento: 'estrela', especialista_optico: 'competencias', especialista_joias: 'competencias', mestre_tempo: 'ferias',
+  especialista_home: 'competencias', aprendiz_continuo: 'treinamentos', multiplicador: 'equipes', superacao: 'relatorios', missao_cumprida: 'lideranca', excelencia_coletiva: 'evolution', embaixador_mundial: 'escudo' };
+const caminhoIcone = nome => { const i = PM.icone(nome); return i.firstChild.getAttribute('d'); };
+function discoMedalha(codigo, conquistada) {
+  return S('svg', { viewBox: '0 0 64 70', class: `medalha-svg${conquistada ? '' : ' bloqueada'}`, 'aria-hidden': 'true', focusable: 'false' },
+    S('path', { d: 'M18 2h11l7 22H25z', class: 'fita fita-a' }), S('path', { d: 'M46 2H35l-7 22h11z', class: 'fita fita-b' }),
+    S('circle', { cx: 32, cy: 44, r: 22, class: 'disco-borda' }), S('circle', { cx: 32, cy: 44, r: 18, class: 'disco' }), S('circle', { cx: 32, cy: 44, r: 15, class: 'disco-anel' }),
+    S('g', { transform: 'translate(22 34) scale(.84)' }, S('path', { d: caminhoIcone(ICONE_MEDALHA[codigo] || 'estrela'), class: 'disco-icone' })));
+}
+// Insígnia do nível individual (hexágono; uma marca por degrau). Níveis de evolução ≠ Júnior/Pleno/Sênior.
+const DEGRAU = { bronze: 1, prata: 2, ouro: 3, platina: 4, diamante: 5, excelencia: 6 };
+function insigniaNivel(codigo, tamanho = 64) {
+  const n = DEGRAU[codigo] || 1;
+  return S('svg', { viewBox: '0 0 64 64', width: tamanho, height: tamanho, class: `insignia insignia-${codigo}`, 'aria-hidden': 'true', focusable: 'false' },
+    S('path', { d: 'M32 2 58 17v30L32 62 6 47V17z', class: 'ins-campo' }), S('path', { d: 'M32 8 53 20v24L32 56 11 44V20z', class: 'ins-borda' }),
+    codigo === 'excelencia' ? S('path', { d: 'M32 18l4.2 8.6 9.4 1.4-6.8 6.6 1.6 9.4L32 39.6 23.6 44l1.6-9.4-6.8-6.6 9.4-1.4z', class: 'ins-marca' })
+      : Array.from({ length: n }, (_, i) => S('circle', { cx: 32 + (i - (n - 1) / 2) * 7, cy: 32, r: 2.6, class: 'ins-marca' })));
+}
+const trofeuSvg = (ativo, classe = '') => S('svg', { viewBox: '0 0 48 52', class: `trofeu-svg ${classe}${ativo ? ' ativo' : ''}`, 'aria-hidden': 'true', focusable: 'false' },
+  S('path', { d: 'M13 4h22v12a11 11 0 0 1-22 0z', class: 'taca' }), S('path', { d: 'M13 8H6v4a7 7 0 0 0 7 7M35 8h7v4a7 7 0 0 1-7 7', class: 'alca' }),
+  S('path', { d: 'M21 27h6v9h-6z', class: 'haste' }), S('path', { d: 'M14 44h20v6H14zM17 36h14v8H17z', class: 'base' }), S('path', { d: 'M24 9l1.6 3.3 3.6.5-2.6 2.5.6 3.6L24 17.2l-3.2 1.7.6-3.6-2.6-2.5 3.6-.5z', class: 'brilho-estrela' }));
+const nomeEquipe = l => `Equipe ${l.nome}`;
 function medalha(m) {
   return h('div', { class: `medalha ${m.conquistada ? 'conquistada' : 'bloqueada'}` },
-    h('div', { class: 'medalha-disco', 'aria-hidden': 'true' }, iniciais(m.nome)), h('div', { class: 'medalha-nome' }, m.nome), h('div', { class: 'detalhe' }, m.criterio),
+    discoMedalha(m.codigo, m.conquistada), h('div', { class: 'medalha-nome' }, m.nome), h('div', { class: 'detalhe' }, m.criterio),
     m.conquistada ? etiqueta('Conquistada', 'verde') : h('div', { class: 'medalha-progresso' }, barraProgresso(m.progresso), h('span', { class: 'detalhe' }, `Bloqueada • ${fmt(m.progresso)}%`)));
 }
 function heroEvolution(titulo, sub) {
@@ -33,13 +58,13 @@ const cartaoLojaMini = l => h('div', { class: 'evo-loja-mini', style: `--cor-loj
 function evolutionResumo(evo) {
   return h('section', { class: 'cartao evo-resumo' }, h('div', { class: 'evo-cabeca' }, h('h2', {}, 'Mundial Evolution'), evo.temporada ? etiqueta(evo.temporada.nome) : null, evo.parametros.provisorio ? etiqueta('Parâmetros provisórios', 'azul') : null),
     h('div', { class: 'evo-lojas' }, evo.lojas.map(cartaoLojaMini), (evo.comparativo || []).map(l => h('div', { class: 'evo-loja-mini', style: `--cor-loja:${l.cor}` }, anel(l.iem, { cor: l.cor, rotulo: 'IEM', tamanho: 'p' }), h('div', {}, h('div', { class: 'nome-loja' }, escudo(l, 'escudo-p'), l.nome), h('div', { class: 'detalhe' }, l.aviso || 'Índice coletivo (comparativo autorizado)'))))),
-    h('div', { class: 'mm-faixa' }, h('strong', {}, 'MISSÃO MUNDIAL'), barraProgresso(evo.missaoMundial.progresso, COR_MUNDIAL), h('span', { class: 'nowrap' }, `${fmt(evo.missaoMundial.progresso)}%`)),
+    h('div', { class: 'mm-faixa' }, h('strong', {}, 'MISSÃO MUNDIAL'), h('span', { class: 'nowrap' }, `Objetivos cumpridos: ${fmt(evo.missaoMundial.objetivosCumpridos)}%`), h('span', { class: 'nowrap' }, `Avanço até as metas: ${evo.missaoMundial.avancoMeta == null ? '—' : fmt(evo.missaoMundial.avancoMeta) + '%'}`)),
     h('a', { href: '#evolution' }, 'Abrir Mundial Evolution →'));
 }
 function cartaoLojaEvo(l) {
   const i = l.idx;
   return h('article', { class: 'cartao evo-loja', style: `--cor-loja:${l.cor}` },
-    h('div', { class: 'evo-loja-cabeca' }, escudo(l, 'escudo-g'), h('div', {}, h('h3', {}, l.nome), h('div', { class: 'resumo' }, etiqueta(...STATUS_IEM[i.status]), i.faixa ? etiqueta(`Faixa ${i.faixa.nome}`) : null))),
+    h('div', { class: 'evo-loja-cabeca' }, escudo(l, 'escudo-g'), h('div', {}, h('h3', {}, nomeEquipe(l)), h('div', { class: 'resumo' }, etiqueta(...STATUS_IEM[i.status]), i.faixa ? etiqueta(`Faixa ${i.faixa.nome}`) : null))),
     h('div', { class: 'evo-loja-corpo' }, anel(i.iem, { cor: l.cor, rotulo: 'IEM', tamanho: 'g' }),
       h('dl', { class: 'evo-numeros' }, par('Participantes elegíveis', `${i.elegiveis} de ${i.participantes}`), par('Cobertura média', `${fmt(i.coberturaMedia)}%`), par('Confiabilidade', i.confiabilidade),
         par('Pesos com dados', `${i.pesosDisponiveis} de 100`), par('Pontos individuais', `${mil(l.pontos.individuais)} (${l.pontos.porParticipante == null ? '—' : mil(l.pontos.porParticipante)} por participante)`), par('Pontos coletivos', mil(l.pontos.coletivos)))),
@@ -61,32 +86,85 @@ function comparativoIndicadores(lojas) {
 }
 function reconhecimentosView(rs, lojas) {
   return h('div', { class: 'grade grade-trofeus' }, rs.map(r => h('div', { class: `cartao trofeu${r.vencedores.length ? ' com-vencedor' : ''}` },
-    h('div', { class: 'trofeu-icone', 'aria-hidden': 'true' }), h('h3', {}, r.nome), r.metrica ? h('div', { class: 'detalhe' }, r.metrica) : null,
+    trofeuSvg(!!r.vencedores.length), h('h3', {}, r.nome), r.metrica ? h('div', { class: 'detalhe' }, r.metrica) : null,
     r.situacao === 'sem_dados_comparaveis' ? etiqueta('Sem dados comparáveis') : r.situacao === 'nao_atingido' ? etiqueta('Ainda não atingido') :
-      h('div', { class: 'resumo' }, r.vencedores.map(id => { const l = lojaDe(lojas, id); return h('span', { class: 'nome-loja' }, escudo(l, 'escudo-p'), l.nome); }), r.situacao === 'empate' ? etiqueta('Empate técnico', 'azul') : null))));
+      h('div', { class: 'resumo' }, r.vencedores.map(id => { const l = lojaDe(lojas, id); return h('span', { class: 'nome-loja' }, escudo(l, 'escudo-p'), nomeEquipe(l)); }), r.situacao === 'empate' ? etiqueta('Empate técnico', 'azul') : null))));
 }
 function missoesLista(missoes, cor) {
-  return h('ul', { class: 'missoes' }, missoes.map(m => h('li', { class: `missao${m.concluida ? ' concluida' : ''}` },
-    h('div', { class: 'missao-topo' }, h('strong', {}, m.nome), m.periodicidade ? h('span', { class: 'detalhe' }, m.periodicidade) : null, m.concluida ? etiqueta('Concluída', 'verde') : null),
+  const feitas = missoes.filter(m => m.concluida).length;
+  return h('div', {}, h('div', { class: 'missoes-resumo' }, h('strong', {}, `${feitas} de ${missoes.length} missões concluídas`), h('span', { class: 'detalhe' }, ` • ${missoes.length - feitas} em andamento`)),
+    h('ul', { class: 'missoes' }, missoes.map(m => h('li', { class: `missao${m.concluida ? ' concluida celebra' : ''}` },
+    h('div', { class: 'missao-topo' }, m.concluida ? discoMedalha('missao_cumprida', true) : null, h('strong', {}, m.nome), m.periodicidade ? h('span', { class: 'detalhe' }, m.periodicidade) : null, m.concluida ? etiqueta('Concluída', 'verde') : etiqueta('Em andamento')),
     m.valor !== undefined && m.valor !== null ? barraProgresso(m.unidade === '%' ? 100 * m.valor / Math.max(m.meta, 1) : 100 * m.valor / Math.max(m.meta, 1), cor) : null,
     h('div', { class: 'detalhe' }, m.valor == null ? (m.semParticipantes ? 'Sem participantes elegíveis' : `Meta: ${m.meta}${m.unidade === '%' ? '%' : ''}`)
-      : m.unidade === '%' ? `${m.numerador ?? ''}${m.denominador != null ? ' de ' + m.denominador : ''} = ${fmt(m.valor)}% (meta ${m.meta}%)` : `Média ${fmt(m.valor)} (meta ${m.meta})${m.denominador != null ? ` • ${m.numerador} de ${m.denominador} com dado` : ''}`))));
+      : m.unidade === '%' ? `${m.numerador ?? ''}${m.denominador != null ? ' de ' + m.denominador : ''} = ${fmt(m.valor)}% (meta ${m.meta}%)` : `Média ${fmt(m.valor)} (meta ${m.meta})${m.denominador != null ? ` • ${m.numerador} de ${m.denominador} com dado` : ''}`)))));
 }
-function missaoMundialView(mm, lojas) {
-  return h('section', { class: 'missao-mundial' },
-    h('div', { class: 'mm-cabeca' }, h('div', { class: 'mm-escudo', 'aria-hidden': 'true' }, (lojas || LOJAS()).slice(0, 4).map(l => h('span', { style: `background:${l.cor || COR_MUNDIAL}` }))),
-      h('div', { class: 'mm-textos' }, h('div', { class: 'mm-titulo' }, 'MISSÃO MUNDIAL'), h('div', { class: 'mm-lema' }, `“${mm.lema}”`), h('div', { class: 'detalhe' }, 'Desafios cooperativos: a conquista só é desbloqueada quando todas as lojas cumprem o critério.')),
-      anel(mm.progresso, { cor: COR_MUNDIAL, rotulo: 'conjunto', sufixo: '%' })),
+// Missão Mundial: A (objetivos cumpridos) e B (avanço em direção às metas) sempre separados e rotulados — nunca uma barra ambígua.
+const indicadorDuplo = mm => h('div', { class: 'mm-duplo' },
+  h('div', { class: 'mm-medida' }, anel(mm.objetivosCumpridos, { cor: COR_MUNDIAL, rotulo: 'objetivos', sufixo: '%' }), h('div', {}, h('strong', {}, 'Objetivos cumpridos'),
+    detalhe(`${mm.desafios.filter(d => d.desbloqueada).length} de ${mm.desafios.length} desafios desbloqueados (todas as lojas cumpriram)`))),
+  h('div', { class: 'mm-medida' }, anel(mm.avancoMeta, { cor: '#b8860b', rotulo: 'avanço', sufixo: '%' }), h('div', {}, h('strong', {}, 'Avanço em direção às metas'),
+    detalhe(mm.avancoMeta == null ? 'Sem dados suficientes para medir o avanço.' : `Média do quanto cada loja já percorreu até a meta de cada desafio (limitado a 100%)${mm.avancoSemDado ? ` • ${mm.avancoSemDado} desafio(s) sem dado` : ''}`))));
+function missaoMundialCompacta(mm, lojas, link = true) {
+  return h('section', { class: 'missao-mundial compacta' },
+    h('div', { class: 'mm-cabeca' }, h('div', { class: 'mm-escudos' }, (lojas || LOJAS()).slice(0, 4).map(l => escudo(l, 'escudo-g'))),
+      h('div', { class: 'mm-textos' }, h('div', { class: 'mm-titulo' }, 'MISSÃO MUNDIAL'), h('div', { class: 'mm-lema' }, `“${mm.lema}”`)), indicadorDuplo(mm)),
+    link ? h('a', { href: '#evolution', class: 'mm-link' }, 'Ver desafios cooperativos →') : null);
+}
+const valorMedida = x => x.valor == null ? 'sem dado' : `${fmt(x.valor)}${x.unidade}`;
+function missaoMundialView(mm, lojas, historico) {
+  return h('section', { class: `missao-mundial${mm.trofeuUniao?.conquistado ? ' celebra' : ''}` },
+    h('div', { class: 'mm-cabeca' }, h('div', { class: 'mm-escudos' }, (lojas || LOJAS()).slice(0, 4).map(l => escudo(l, 'escudo-g'))),
+      h('div', { class: 'mm-textos' }, h('div', { class: 'mm-titulo' }, 'MISSÃO MUNDIAL'), h('div', { class: 'mm-lema' }, `“${mm.lema}”`), h('div', { class: 'detalhe' }, 'Desafios cooperativos: cada conquista só é desbloqueada quando todas as lojas cumprem o critério.')),
+      h('div', { class: 'mm-trofeu' }, trofeuSvg(!!mm.trofeuUniao?.conquistado, 'grande'), h('strong', {}, 'Troféu da União'), detalhe(mm.trofeuUniao?.conquistado ? 'Conquistado!' : mm.trofeuUniao?.criterio))),
+    indicadorDuplo(mm),
     mm.observacao ? h('div', { class: 'aviso' }, mm.observacao) : null,
-    h('ul', { class: 'mm-desafios' }, mm.desafios.map(d => h('li', { class: d.desbloqueada ? 'desbloqueada' : '' },
-      h('div', { class: 'mm-desafio-texto' }, h('strong', {}, d.nome), h('div', { class: 'detalhe' }, d.descricao)),
-      h('div', { class: 'mm-lojas' }, d.porLoja.map(x => { const l = lojaDe(lojas, x.estabelecimento_id); return h('span', { class: `mm-loja${x.cumpriu ? ' ok' : ''}`, style: `--cor-loja:${l.cor}` }, `${l.nome}: ${x.cumpriu ? 'cumpriu' : 'em andamento'}`); })),
-      d.desbloqueada ? etiqueta('Conquista desbloqueada', 'verde') : etiqueta(`${d.cumpridas} de ${d.total} lojas`)))));
+    h('ul', { class: 'mm-desafios' }, mm.desafios.map(d => h('li', { class: d.desbloqueada ? 'desbloqueada celebra' : '' },
+      h('div', { class: 'mm-desafio-texto' }, h('strong', {}, d.nome), d.tema ? h('span', { class: 'detalhe' }, ` • ${d.tema}`) : null, h('div', { class: 'detalhe' }, `Critério de desbloqueio: ${d.descricao}`)),
+      d.desbloqueada ? etiqueta('Conquista desbloqueada', 'verde') : etiqueta(`${d.cumpridas} de ${d.total} lojas cumpriram`),
+      h('div', { class: 'mm-lojas' }, d.porLoja.map(x => { const l = lojaDe(lojas, x.estabelecimento_id);
+        return h('div', { class: `mm-loja${x.cumpriu ? ' ok' : ''}`, style: `--cor-loja:${l.cor}` }, h('div', { class: 'mm-loja-topo' }, h('span', { class: 'nome-loja' }, escudo(l, 'escudo-p'), nomeEquipe(l)),
+          h('span', { class: 'nowrap' }, x.cumpriu ? 'Cumpriu' : `${valorMedida(x)} de ${x.meta == null ? '—' : fmt(x.meta) + x.unidade}`)),
+          x.avanco != null ? barraProgresso(x.avanco, l.cor) : null,
+          h('div', { class: 'detalhe' }, x.cumpriu ? 'Meta atingida' : x.falta != null ? `Faltam ${fmt(x.falta)}${x.unidade}${x.nota ? ' • ' + x.nota : ''}` : x.nota || 'Sem dado suficiente')); }))))),
+    historico?.length ? h('details', { class: 'evo-detalhes' }, h('summary', {}, 'Histórico da Missão Mundial'), h('ul', { class: 'lista-simples' }, historico.map(x => h('li', {}, h('strong', {}, x.nome || x.codigo), ` — ${x.temporada || 'sem temporada'} • `, h('span', { class: 'data' }, br(x.desbloqueada_em)))))) : null);
+}
+// §19 Painel coletivo: tela cheia (TV da loja) e atualização discreta a cada 5 minutos, só enquanto a tela estiver aberta e visível.
+function telaCheiaColetivo() {
+  document.body.classList.add('apresentacao');
+  const el = document.documentElement;
+  if (document.fullscreenElement) document.exitFullscreen?.(); else el.requestFullscreen?.().catch(() => {});
+}
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) document.body.classList.remove('apresentacao'); });
+function agendarAtualizacaoColetivo() {
+  clearInterval(window._timerColetivo);
+  window._timerColetivo = setInterval(() => {
+    if (!location.hash.startsWith('#coletivo')) { clearInterval(window._timerColetivo); return; }
+    if (!document.hidden && !document.querySelector('dialog[open]')) recarregar();
+  }, 5 * 60 * 1000);
+}
+// §18 Comparativo visual da liderança: somente indicadores POR PESSOA (a quantidade de pessoas/líderes não favorece nenhuma loja). Escala comum por indicador.
+function comparativoLideranca(ls) {
+  const ind = [['avaliacoes', 'Avaliações por pessoa'], ['feedbacks', 'Feedbacks por pessoa'], ['mentorias', 'Mentorias por pessoa']];
+  return h('section', { class: 'cartao' }, h('h2', {}, 'Comparativo por pessoa'),
+    h('p', { class: 'detalhe' }, 'Cada barra usa a mesma escala para todas as lojas do indicador. Não compõe o IEM e não é ranking de pessoas.'),
+    h('div', { class: 'comp-lideranca' }, ind.map(([k, rot]) => { const max = Math.max(...ls.map(l => l.porPessoa[k] || 0)) || 1;
+      return h('div', { class: 'comp-ind' }, h('h3', {}, rot), ls.map(l => h('div', { class: 'comp-barra' }, h('span', { class: 'nome-loja' }, escudo(l, 'escudo-p'), l.nome),
+        h('span', { class: 'trilho' }, h('span', { style: `width:${l.porPessoa[k] == null ? 0 : Math.max(2, 100 * l.porPessoa[k] / max)}%;background:${l.cor}` })),
+        h('span', { class: 'valor' }, l.porPessoa[k] == null ? '—' : fmt(l.porPessoa[k])))));
+    })));
 }
 function galeriaCatalogo(medalhas, lojas) {
   return h('div', { class: 'galeria' }, medalhas.map(m => h('div', { class: `medalha ${m.total ? 'conquistada' : 'bloqueada'}` },
-    h('div', { class: 'medalha-disco', 'aria-hidden': 'true' }, iniciais(m.nome)), h('div', { class: 'medalha-nome' }, m.nome),
+    discoMedalha(m.codigo, !!m.total), h('div', { class: 'medalha-nome' }, m.nome),
     h('div', { class: 'detalhe' }, m.total ? m.porLoja.map(x => `${lojaDe(lojas, x.estabelecimento_id).nome}: ${x.n}`).join(' • ') : 'Ainda não conquistada nesta temporada'))));
+}
+// Destaque da próxima conquista: a medalha aplicável ainda bloqueada com maior progresso.
+function proximaConquista(ev) {
+  const m = (ev.medalhas || []).filter(x => !x.conquistada && x.progresso != null).sort((a, b) => b.progresso - a.progresso)[0];
+  if (!m) return null;
+  return h('div', { class: 'proxima-conquista' }, discoMedalha(m.codigo, false), h('div', {}, h('div', { class: 'kpi-rotulo' }, 'Próxima conquista'), h('strong', {}, m.nome), detalhe(m.criterio),
+    barraProgresso(m.progresso, COR_MUNDIAL), h('span', { class: 'detalhe' }, `${fmt(m.progresso)}% do critério`)));
 }
 // Passaporte: bloco individual (nível, pontos, medalhas aplicáveis, missões da loja, Missão Mundial, extrato).
 function evolutionIndividual(ev) {
@@ -94,15 +172,17 @@ function evolutionIndividual(ev) {
   return h('section', { class: 'cartao evo-individual' },
     h('div', { class: 'evo-cabeca' }, h('h2', {}, 'Mundial Evolution'), ev.temporada ? etiqueta(ev.temporada.nome) : null),
     h('div', { class: 'evo-nivel-linha' },
-      h('div', { class: `nivel nivel-${n.codigo}` }, h('span', { class: 'nivel-disco', 'aria-hidden': 'true' }, iniciais(n.nome)), h('div', {}, h('div', { class: 'kpi-rotulo' }, 'Nível de evolução'), h('strong', {}, n.nome))),
+      h('div', { class: `nivel nivel-${n.codigo}` }, insigniaNivel(n.codigo), h('div', {}, h('div', { class: 'kpi-rotulo' }, 'Nível de evolução'), h('strong', {}, n.nome), detalhe(`Degrau ${DEGRAU[n.codigo] || 1} de 6`))),
       h('div', {}, h('div', { class: 'kpi' }, mil(n.pontos)), h('div', { class: 'kpi-rotulo' }, 'pontos acumulados'), h('div', { class: 'detalhe' }, `${mil(ev.pontosTemporada)} nesta temporada`)),
       h('div', { class: 'evo-proximo' }, n.proximo ? [h('div', { class: 'kpi-rotulo' }, `Próximo nível: ${n.proximo.nome}`), barraProgresso(n.progresso, COR_MUNDIAL), h('div', { class: 'detalhe' }, `Faltam ${mil(n.proximo.faltam)} pontos`)] : h('strong', {}, 'Nível máximo alcançado'))),
+    proximaConquista(ev),
     h('div', { class: 'resumo' }, ev.participaCompeticao.conta ? etiqueta('Participa do índice entre lojas', 'verde') : etiqueta('Desenvolvimento individual')),
     ev.participaCompeticao.conta ? null : detalhe(ev.participaCompeticao.motivo),
     h('p', { class: 'detalhe' }, 'Níveis de evolução reconhecem aprendizado e conquistas. Não se confundem com a classificação Júnior/Pleno/Sênior e nunca são critério automático de remuneração, promoção ou medidas disciplinares.'),
     h('h3', {}, 'Medalhas'), h('div', { class: 'galeria' }, ev.medalhas.map(medalha)),
     ev.loja ? [h('h3', {}, `Missões da ${ev.loja.nome}`), ev.loja.aviso ? h('p', { class: 'detalhe' }, ev.loja.aviso) : null, missoesLista(ev.loja.missoes, ev.loja.cor)] : null,
-    missaoMundialView(ev.missaoMundial),
+    missaoMundialCompacta(ev.missaoMundial, null, false),
+    h('details', { class: 'evo-detalhes' }, h('summary', {}, 'Ver os desafios cooperativos da Missão Mundial'), missaoMundialView(ev.missaoMundial)),
     h('h3', {}, 'Extrato de pontos'),
     tabela([{ titulo: 'Data', tipo: 'data', valor: x => br(x.data) }, { titulo: 'Atividade', valor: x => x.atividade }, { titulo: 'Pontos', tipo: 'num', valor: x => (x.pontos > 0 ? '+' : '') + mil(x.pontos) }, { titulo: 'Evidência', valor: x => evidencia(x.evidencia) }], ev.extrato));
 }
@@ -122,8 +202,8 @@ Object.assign(TELAS, {
         evo.comparativo?.length ? [h('h2', {}, 'Outras lojas (índice coletivo)'), h('div', { class: 'evo-lojas' }, evo.comparativo.map(l => h('div', { class: 'evo-loja-mini', style: `--cor-loja:${l.cor}` }, anel(l.iem, { cor: l.cor, rotulo: 'IEM', tamanho: 'p' }), h('div', {}, h('div', { class: 'nome-loja' }, escudo(l, 'escudo-p'), l.nome), h('div', { class: 'detalhe' }, l.aviso || 'Sem dados de pessoas'))))) ] : null,
         comparativoIndicadores(evo.lojas),
         h('h2', {}, 'Reconhecimentos entre lojas'), reconhecimentosView(evo.reconhecimentos, evo.lojas),
-        h('h2', {}, 'Missões coletivas (metas proporcionais)'), h('div', { class: 'grade-lojas' }, evo.lojas.map(l => h('div', { class: 'cartao evo-loja', style: `--cor-loja:${l.cor}` }, h('h3', { class: 'nome-loja' }, escudo(l, 'escudo-p'), l.nome), missoesLista(l.missoes, l.cor)))),
-        missaoMundialView(evo.missaoMundial, evo.lojas),
+        h('h2', {}, 'Missões coletivas (metas proporcionais)'), h('div', { class: 'grade-lojas' }, evo.lojas.map(l => h('div', { class: 'cartao evo-loja', style: `--cor-loja:${l.cor}` }, h('h3', { class: 'nome-loja' }, escudo(l, 'escudo-p'), nomeEquipe(l)), missoesLista(l.missoes, l.cor)))),
+        missaoMundialView(evo.missaoMundial, evo.lojas, evo.missaoMundialHistorico),
         h('h2', {}, 'Galeria de medalhas'), galeriaCatalogo(evo.medalhas || [], evo.lojas));
     };
     sel.onchange = carregar; await carregar();
@@ -135,16 +215,19 @@ Object.assign(TELAS, {
 
   async coletivo() {
     const c = await api('GET', '/api/evolution/coletivo');
+    agendarAtualizacaoColetivo();
     const cartao = l => h('article', { class: 'cartao evo-loja coletivo-loja', style: `--cor-loja:${l.cor}` },
-      h('div', { class: 'evo-loja-cabeca' }, escudo(l, 'escudo-g'), h('div', {}, h('h3', {}, l.nome), l.status ? etiqueta(...STATUS_IEM[l.status]) : null)),
+      h('div', { class: 'evo-loja-cabeca' }, escudo(l, 'escudo-g'), h('div', {}, h('h3', {}, nomeEquipe(l)), l.status ? etiqueta(...STATUS_IEM[l.status]) : null)),
       l.suprimido ? h('p', { class: 'detalhe' }, l.aviso) : h('div', { class: 'evo-loja-corpo' }, anel(l.iem, { cor: l.cor, rotulo: 'IEM', tamanho: 'g' }), l.faixa ? h('div', { class: 'faixa-loja' }, `Faixa ${l.faixa.nome}`) : null),
       h('h4', {}, 'Missões'), missoesLista(l.missoes, l.cor),
       h('div', { class: 'detalhe' }, `${l.conquistas.length} conquista(s) coletiva(s) nesta temporada`));
     return [heroEvolution('Painel coletivo', c.temporada ? `${c.temporada.nome} • ${br(c.temporada.inicio)} a ${br(c.temporada.fim)}` : 'Progresso coletivo das lojas'),
       h('div', { class: 'linha-acoes' }, h('button', { type: 'button', onclick: () => { document.body.classList.toggle('apresentacao'); } }, 'Modo apresentação'),
+        h('button', { type: 'button', onclick: telaCheiaColetivo }, 'Tela cheia'),
+        h('span', { class: 'detalhe', 'aria-live': 'polite' }, `Atualizado às ${new Date().toTimeString().slice(0, 5)} • atualiza a cada 5 min`),
         h('span', { class: 'detalhe' }, 'Somente conquistas e progresso coletivos: sem notas individuais, avaliações comportamentais, dados trabalhistas ou rankings de pessoas.')),
       h('div', { class: 'grade-lojas' }, c.lojas.map(cartao)),
-      missaoMundialView(c.missaoMundial, c.lojas), h('h2', {}, 'Reconhecimentos da temporada'), reconhecimentosView(c.reconhecimentos, c.lojas)];
+      missaoMundialView(c.missaoMundial, c.lojas, c.missaoMundialHistorico), h('h2', {}, 'Reconhecimentos da temporada'), reconhecimentosView(c.reconhecimentos, c.lojas)];
   },
 
   async lideranca() {
@@ -158,7 +241,8 @@ Object.assign(TELAS, {
           ['Avaliações realizadas', l.indicadores.avaliacoes, l.porPessoa.avaliacoes], ['Feedbacks registrados', l.indicadores.feedbacks, l.porPessoa.feedbacks],
           ['Treinamentos organizados', l.indicadores.treinamentos, null], ['Planos individuais acompanhados', l.indicadores.planosAcompanhados, null],
           ['Integração (marcos realizados / devidos)', `${l.indicadores.integracaoRealizada} / ${l.indicadores.integracaoDevida}`, null],
-          ['Mentorias realizadas', l.indicadores.mentorias, l.porPessoa.mentorias], ['Cooperação entre lojas', l.indicadores.cooperacaoEntreLojas, null]], null, { cartoes: 'curto' }))))];
+          ['Mentorias realizadas', l.indicadores.mentorias, l.porPessoa.mentorias], ['Cooperação entre lojas', l.indicadores.cooperacaoEntreLojas, null]], null, { cartoes: 'curto' })))),
+      ls.length > 1 ? comparativoLideranca(ls) : null];
   },
 
   async evolution_config() {

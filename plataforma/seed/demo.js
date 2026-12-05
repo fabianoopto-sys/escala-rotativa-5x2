@@ -71,6 +71,7 @@ function popular(db, { hoje = D.hoje() } = {}) {
   avaliacao.criarProva(db, { funcionarioId: ids.Carla, modulo: 'atendimento', tipo: 'diagnostica' });
   certificados.emitir(db, { funcionarioId: ids.Diego, titulo: 'Excelência no Atendimento — Módulo 1 (demonstração)', categoria: 'atendimento', natureza: 'conclusao', cargaHoraria: 4, concluidoEm: hoje, usuarioId: adminId, aprovadoPor: adminId });
   db.prepare("INSERT INTO ausencias (id, funcionario_id, tipo, inicio, fim, observacao, criado_em) VALUES (?,?,?,?,?,?,?)").run(novoId(), ids.Fábio, 'treinamento', D.somarDias(hoje, 10), D.somarDias(hoje, 10), 'Treinamento externo fictício', agora());
+  popularTreinamentos(db, { hoje, est1, adminId });
   alertas.gerar(db, hoje);
   popularEvolution(db, { hoje, ids, b, adminId, provaDiego: p1.id });
   return { ids, senhas: SENHAS_DEMO };
@@ -78,6 +79,24 @@ function popular(db, { hoje = D.hoje() } = {}) {
 
 // Mundial Evolution: temporadas trimestrais, Marco Zero, reavaliações, avaliações práticas, planos e colaborações — tudo FICTÍCIO.
 // Lojas de tamanhos e composições diferentes (Loja 1: 10 elegíveis + integração + funções fora da competição; Loja 2: 5 elegíveis + ourives).
+// Central de treinamentos (fictício): um realizado com resultado medido e um programado dentro da jornada.
+function popularTreinamentos(db, { hoje, est1, adminId }) {
+  const T = require('../src/modulos/treinamentos');
+  const pessoas = db.prepare("SELECT f.id FROM funcionarios f JOIN funcoes fu ON fu.id = f.funcao_id WHERE f.estabelecimento_id = ? AND f.ativo = 1 AND fu.gerencia = 0 ORDER BY f.nome").all(est1).map(x => x.id);
+  const comp = db.prepare('SELECT id, nome FROM competencias WHERE ativo = 1 ORDER BY nome LIMIT 1').get();
+  if (pessoas.length < 4 || !comp) return;
+  const dia = D.somarDias(hoje, -20), id = novoId(), quando = `${dia}T15:00:00.000Z`;
+  db.prepare(`INSERT INTO treinamentos (id, estabelecimento_id, competencia_id, titulo, modalidade, prioridade, duracao_min, inicio, fim, status, evidencia, reavaliar_em, criado_por, criado_em, registrado_por, registrado_em)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(id, est1, comp.id, `Treinamento em dupla: ${comp.nome} (demonstração)`, 'dupla', 'moderada', 45, `${dia}T10:00`, `${dia}T10:45`, 'realizado',
+    'Lista de presença fictícia e prática supervisionada.', D.somarDias(dia, 14), adminId, quando, adminId, quando);
+  for (const fid of pessoas.slice(0, 2)) {
+    db.prepare('INSERT INTO treinamento_participantes (treinamento_id, funcionario_id, presenca, nivel_antes) VALUES (?,?,?,?)').run(id, fid, 'presente', 2);
+    db.prepare("INSERT INTO niveis_demonstrados (id, funcionario_id, competencia_id, estado, nivel, autonomo, fonte, avaliador_id, evidencia, registrado_em) VALUES (?,?,?,'avaliado',?,?,'gerencia',?,?,?)")
+      .run(novoId(), fid, comp.id, fid === pessoas[0] ? 3 : 2, fid === pessoas[0] ? 1 : 0, adminId, 'Reavaliação fictícia após treinamento.', `${D.somarDias(dia, 15)}T12:00:00.000Z`);
+  }
+  try { T.programar(db, { id: adminId }, { titulo: 'Treinamento em dupla: abordagem ao cliente (demonstração)', modalidade: 'dupla', prioridade: 'critica', participantes: pessoas.slice(2, 4), duracao_min: 30, a_partir_de: D.somarDias(hoje, 2) }); } catch { /* sem horário comum na base fictícia */ }
+}
+
 function popularEvolution(db, { hoje, ids, b, adminId, provaDiego }) {
   const tri = Math.floor((Number(hoje.slice(5, 7)) - 1) / 3), iniT = `${hoje.slice(0, 4)}-${String(tri * 3 + 1).padStart(2, '0')}-01`;
   const fimT = D.somarDias(D.somarMeses(iniT, 3), -1), iniAnt = D.somarMeses(iniT, -3), fimAnt = D.somarDias(iniT, -1);

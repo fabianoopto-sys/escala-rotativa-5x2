@@ -81,12 +81,13 @@ function sugerirHorario({ aPartirDe, duracaoMin = 30, jornada = { entrada: '08:0
   const min = h => { const [a, b] = String(h).split(':').map(Number); return a * 60 + b; };
   const hh = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
   const ini = min(jornada.entrada) + 60, fimJ = min(jornada.saida) - 60; // evita abertura e fechamento da loja
-  const [a0, a1] = almoco ? almoco.split('-').map(min) : [null, null];
+  // almoco pode ser uma faixa ('11:00-13:00') ou várias (treino em grupo com pessoas de equipes diferentes).
+  const janelas = (Array.isArray(almoco) ? almoco : [almoco]).filter(Boolean).map(x => x.split('-').map(min));
   for (let i = 0, dia = aPartirDe; i < limiteDias; i++, dia = D.somarDias(dia, 1)) {
     if (diasFechados.includes(D.diaSemana(dia)) || indisponivel(dia)) continue;
     for (let m = ini; m + duracaoMin <= fimJ; m += 30) {
       const fim = m + duracaoMin;
-      if (a0 != null && m < a1 && fim > a0) continue;
+      if (janelas.some(([a0, a1]) => m < a1 && fim > a0)) continue;
       const choca = ocupados.some(o => o.inicio.slice(0, 10) === dia && min(o.inicio.slice(11, 16)) < fim && min(o.fim.slice(11, 16)) > m);
       if (!choca) return { inicio: `${dia}T${hh(m)}`, fim: `${dia}T${hh(fim)}` };
     }

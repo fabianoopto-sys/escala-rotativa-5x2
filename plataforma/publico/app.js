@@ -1,9 +1,11 @@
 'use strict';
 // Plataforma Mundial — interface administrativa (SPA por hash, sem bibliotecas).
-const { trocar, api, h, br, brHora, toast, erroTexto, dialogo, etiqueta, detalhe, botaoAcao, tabela, campo, opcoes } = PM;
-const VERSAO = '0.3.0-beta';
+const { trocar, api, h, br, brHora, toast, erroTexto, dialogo, etiqueta, detalhe, botaoAcao, tabela, campo, opcoes, icone } = PM;
+const VERSAO = '0.4.0-beta';
 let EU = null, ESTRUTURA = null;
 const raiz = () => document.getElementById('raiz');
+// Equipes de almoço: rótulo visível A/B (valor interno '1'/'2' preservado por compatibilidade com a Escala 5×2).
+const equipeRotulo = t => `Equipe ${({ 1: 'A', 2: 'B' })[t] || t}`;
 const COR_ROTULO = { vermelho: 'Urgente', laranja: 'Atenção', azul: 'Informativo', verde: 'Em dia' };
 const SIT = { atinge: ['Atinge a meta', 'verde'], abaixo_da_meta: ['Abaixo da meta', 'laranja'], nao_avaliado: ['Não avaliado', null], nao_se_aplica: ['Não se aplica', null] };
 const CLASS = { essencial: 'Essencial', operacional: 'Operacional', desejavel: 'Desejável', nao_aplicavel: 'Não aplicável' };
@@ -34,11 +36,11 @@ const MENU = [
   { id: 'alertas', titulo: 'Central de alertas', papeis: ['admin', 'gerente'] },
   { id: 'funcionarios', titulo: 'Funcionários', papeis: ['admin', 'gerente', 'avaliador'] },
   { id: 'ferias', titulo: 'Férias e ausências', papeis: ['admin', 'gerente'] },
-  { id: 'equipes', titulo: 'Times do almoço', papeis: ['admin', 'gerente'] },
+  { id: 'equipes', titulo: 'Equipes de almoço', papeis: ['admin', 'gerente'] },
   { grupo: 'Mundial Academia', dica: 'Conhecimento e desenvolvimento' },
   { id: 'academia', titulo: 'Biblioteca e questões', papeis: ['admin', 'gerente'] },
   { id: 'avaliacoes', titulo: 'Avaliações', papeis: ['admin', 'gerente', 'avaliador'] },
-  { id: 'treinamentos', titulo: 'Treinamentos sugeridos', papeis: ['admin', 'gerente'] },
+  { id: 'treinamentos', titulo: 'Central de treinamentos', papeis: ['admin', 'gerente'] },
   { id: 'certificados', titulo: 'Certificados', papeis: ['admin', 'gerente'] },
   { grupo: 'Mundial Intelligence', dica: 'Análise e inteligência gerencial' },
   { id: 'competencias', titulo: 'Matriz de competências', papeis: ['admin', 'gerente'] },
@@ -73,10 +75,9 @@ function telaLogin(msg) {
 }
 async function montar() {
   ESTRUTURA = await api('GET', '/api/estrutura');
-  const itens = MENU.filter(m => m.grupo || m.papeis.includes(EU.usuario.papel));
-  const nav = h('nav', { class: 'lateral', id: 'nav' }, itens.filter((m, i) => !m.grupo || (itens[i + 1] && !itens[i + 1].grupo)).map(m => m.grupo ? h('div', { class: 'grupo', title: m.dica || null }, m.grupo) : h('a', { href: '#' + m.id, dataset: { id: m.id } }, m.titulo)));
-  const topo = h('header', { class: 'topo' },
-    h('button', { class: 'menu-botao', 'aria-label': 'Menu', onclick: () => nav.classList.toggle('aberto') }, '☰'),
+  const nav = montarMenu();
+  const topo = h('header', { class: 'topo', id: 'topo' },
+    h('button', { class: 'menu-botao', 'aria-label': 'Abrir menu', 'aria-controls': 'nav', onclick: () => nav.classList.toggle('aberto') }, '☰'),
     h('div', { class: 'marca' }, 'Óticas Mundial', h('small', {}, 'Gestão • Academia • Intelligence • Evolution')),
     h('span', { class: 'selo-versao', title: 'Versão de avaliação' }, `BETA ${VERSAO}`),
     h('span', { class: 'espaco' }),
@@ -87,9 +88,45 @@ async function montar() {
   trocar(raiz(), ...(EU.demo ? [h('div', { class: 'demo-faixa' }, 'DEMONSTRAÇÃO — todos os dados são fictícios. Conteúdos marcados como aprovados usam aprovação simulada.')] : []),
     topo, h('div', { class: 'layout' }, nav, h('main', { id: 'conteudo', tabIndex: -1 })));
   aplicarCorLoja();
+  // Altura real do cabeçalho fixo (varia com a quebra em telas estreitas): evita conteúdo escondido atrás dele.
+  const altura = () => document.documentElement.style.setProperty('--altura-topo', `${Math.round(topo.getBoundingClientRect().height)}px`);
+  altura(); if (typeof ResizeObserver === 'function') new ResizeObserver(altura).observe(topo);
   if (EU.usuario.trocarSenha) trocarSenha(true);
   window.onhashchange = rotear; rotear();
 }
+// ---------- Menu lateral: ícones, grupos recolhíveis e menu compacto (preferências salvas no navegador) ----------
+const PREF = { get: (k, d) => { try { return JSON.parse(localStorage.getItem('pm_' + k)) ?? d; } catch { return d; } }, set: (k, v) => localStorage.setItem('pm_' + k, JSON.stringify(v)) };
+function montarMenu() {
+  const itens = MENU.filter(m => m.grupo || m.papeis.includes(EU.usuario.papel));
+  const grupos = [];
+  for (const m of itens) { if (m.grupo) grupos.push({ ...m, filhos: [] }); else grupos.at(-1).filhos.push(m); }
+  const recolhidos = PREF.get('menu_grupos', {});
+  const nav = h('nav', { class: 'lateral', id: 'nav', 'aria-label': 'Módulos' });
+  for (const g of grupos.filter(x => x.filhos.length)) {
+    const chave = g.grupo, lista = h('div', { class: 'grupo-itens', id: 'grupo-' + chave.replace(/\W+/g, '-') });
+    const botao = h('button', { type: 'button', class: 'grupo', 'data-multilinha': '', 'aria-expanded': String(!recolhidos[chave]), 'aria-controls': lista.id, title: g.dica || null,
+      onclick: () => { const ab = botao.getAttribute('aria-expanded') !== 'true'; botao.setAttribute('aria-expanded', String(ab)); secao.classList.toggle('recolhido', !ab); recolhidos[chave] = !ab; PREF.set('menu_grupos', recolhidos); } },
+      h('span', { class: 'grupo-nome' }, g.grupo), g.dica ? h('small', {}, g.dica) : null, icone('seta', 'icone seta'));
+    for (const m of g.filhos) lista.append(h('a', { href: '#' + m.id, dataset: { id: m.id }, title: m.titulo }, icone(m.id), h('span', { class: 'rotulo' }, m.titulo)));
+    const secao = h('div', { class: `grupo-menu${recolhidos[chave] ? ' recolhido' : ''}` }, botao, lista);
+    nav.append(secao);
+  }
+  const compacto = () => document.body.classList.contains('menu-compacto');
+  const alternar = h('button', { type: 'button', class: 'menu-alternar', 'aria-pressed': String(PREF.get('menu_compacto', false)), title: 'Recolher ou expandir o menu',
+    onclick: () => { document.body.classList.toggle('menu-compacto'); alternar.setAttribute('aria-pressed', String(compacto())); PREF.set('menu_compacto', compacto()); } }, icone('recolher'), h('span', { class: 'rotulo' }, 'Recolher menu'));
+  nav.append(alternar);
+  document.body.classList.toggle('menu-compacto', !!PREF.get('menu_compacto', false));
+  return nav;
+}
+// Navegação por atalho (indicadores clicáveis): seleciona a loja (se permitido) e abre a tela com filtros na URL.
+function irPara(tela, { loja, ...filtros } = {}) {
+  if (loja !== undefined && !lojaFixa()) { PM.definirLoja(loja); localStorage.setItem('pm_estabelecimento', loja); const s = document.getElementById('seletor-loja'); if (s) s.value = loja; aplicarCorLoja(); api('POST', '/api/eu/preferencias', { estabelecimento_id: loja }).catch(() => {}); }
+  const q = new URLSearchParams(filtros).toString();
+  const alvo = `#${tela}${q ? '?' + q : ''}`;
+  if (location.hash === alvo) rotear(); else location.hash = alvo;
+}
+const filtrosDaRota = () => Object.fromEntries(new URLSearchParams((location.hash.split('?')[1] || '')));
+
 // ---------- Seletor global de estabelecimento ----------
 // Persistido no servidor (preferência do usuário) e no navegador; o servidor valida o acesso a cada requisição.
 const LOJAS = () => ESTRUTURA.estabelecimentos.filter(e => e.ativo !== 0);
@@ -114,14 +151,20 @@ function seletorLoja() {
     api('POST', '/api/eu/preferencias', { estabelecimento_id: sel.value }).catch(() => {});
     rotear();
   };
-  return h('div', { class: 'seletor-loja-caixa' }, h('span', { class: 'escudo escudo-p', id: 'escudo-topo', 'aria-hidden': 'true' }), sel);
+  return h('div', { class: 'seletor-loja-caixa' }, h('span', { class: 'escudo escudo-p', id: 'escudo-topo', 'aria-hidden': 'true' }, escudoSvg('M')), sel);
 }
 function aplicarCorLoja() {
   const l = lojaPorId(PM.lojaAtual()), e = document.getElementById('escudo-topo');
   document.documentElement.style.setProperty('--cor-loja', l?.cor || COR_MUNDIAL);
-  if (e) e.textContent = l ? siglaLoja(l) : 'M';
+  if (e) trocar(e, escudoSvg(l ? siglaLoja(l) : 'M'));
 }
-const escudo = (l, classe = '') => h('span', { class: `escudo ${classe}`, style: `--cor-loja:${l?.cor || COR_MUNDIAL}`, 'aria-hidden': 'true' }, l ? siglaLoja(l) : 'M');
+// Escudo vetorial da loja: campo na cor da loja, borda interna clara, estrela institucional e a sigla (o nome sempre acompanha).
+const escudoSvg = sigla => PM.svg('svg', { viewBox: '0 0 40 46', 'aria-hidden': 'true', focusable: 'false' },
+  PM.svg('path', { d: 'M20 1 38 7v15c0 11-7.6 19.6-18 23C9.6 41.6 2 33 2 22V7z', class: 'esc-campo' }),
+  PM.svg('path', { d: 'M20 5 34 9.6V22c0 8.6-5.8 15.4-14 18.4C11.8 37.4 6 30.6 6 22V9.6z', class: 'esc-borda' }),
+  PM.svg('path', { d: 'M20 7.2l1.2 2.4 2.6.4-1.9 1.8.5 2.6-2.4-1.3-2.4 1.3.5-2.6-1.9-1.8 2.6-.4z', class: 'esc-estrela' }),
+  PM.svg('text', { x: 20, y: 31, 'text-anchor': 'middle', class: 'esc-sigla' }, sigla));
+const escudo = (l, classe = '') => h('span', { class: `escudo ${classe}`, style: `--cor-loja:${l?.cor || COR_MUNDIAL}`, 'aria-hidden': 'true' }, escudoSvg(l ? siglaLoja(l) : 'M'));
 // Bloco recolhível por loja (visão consolidada): faixa na cor da loja + escudo + nome (identificação textual sempre presente).
 const blocoLoja = (l, resumo, ...conteudo) => h('details', { class: 'bloco-loja', open: true, style: `--cor-loja:${l.cor || COR_MUNDIAL}` },
   h('summary', {}, escudo(l), h('span', { class: 'bloco-titulo' }, l.nome), resumo ? h('span', { class: 'bloco-resumo' }, resumo) : null), h('div', { class: 'bloco-corpo' }, ...conteudo));
@@ -132,16 +175,25 @@ function trocarSenha(obrigatorio) {
   const d = dialogo(obrigatorio === true ? 'Defina uma nova senha' : 'Alterar senha', h('div', {}, campo('Senha atual', atual), campo('Nova senha (mín. 10 caracteres, com letras e números)', nova)),
     [h('button', { class: 'primario', onclick: async () => { try { await api('POST', '/api/senha', { atual: atual.value, nova: nova.value }); toast('Senha alterada.'); d.close(); } catch (e) { toast(erroTexto(e)); } } }, 'Salvar')]);
 }
+let rotaAnterior = null;
+let rotaVez = 0;
 async function rotear() {
-  const [id, arg] = (location.hash.slice(1) || '').split('/');
+  const [id, arg] = (location.hash.slice(1).split('?')[0] || '').split('/');
   const permitidos = MENU.filter(m => m.id && m.papeis.includes(EU.usuario.papel));
   const alvo = permitidos.find(m => m.id === id) || permitidos.find(m => m.id === (EU.usuario.papel === 'funcionario' ? 'meu' : 'painel')) || permitidos[0];
-  document.querySelectorAll('nav.lateral a').forEach(a => a.classList.toggle('ativo', a.dataset.id === alvo.id));
+  document.querySelectorAll('nav.lateral a').forEach(a => { const at = a.dataset.id === alvo.id; a.classList.toggle('ativo', at); if (at) { a.setAttribute('aria-current', 'page'); const g = a.closest('.grupo-menu'); if (g?.classList.contains('recolhido')) g.querySelector('.grupo').click(); } else a.removeAttribute('aria-current'); });
+  document.querySelectorAll('.grupo-menu').forEach(g => g.classList.toggle('contem-ativo', !!g.querySelector('a.ativo')));
   document.getElementById('nav').classList.remove('aberto');
+  // Mudou de tela: volta ao início da área de conteúdo (recarregar a mesma tela preserva a posição).
+  const rota = location.hash.split('?')[0];
+  if (rotaAnterior !== null && rota !== rotaAnterior) window.scrollTo({ top: 0, behavior: 'instant' });
+  rotaAnterior = rota;
   const main = document.getElementById('conteudo');
   trocar(main, h('p', { class: 'muted' }, 'Carregando…'));
-  try { const v = await TELAS[alvo.id](arg); trocar(main, ...[].concat(v)); }
-  catch (e) { if (e.status === 401) return telaLogin('Sessão expirada. Entre novamente.'); trocar(main, h('div', { class: 'aviso erro' }, erroTexto(e))); }
+  // Corrida: se outra navegação começou enquanto esta carregava, o resultado antigo é descartado (não sobrescreve a tela nova).
+  const vez = ++rotaVez;
+  try { const v = await TELAS[alvo.id](arg); if (vez !== rotaVez) return; trocar(main, ...[].concat(v)); }
+  catch (e) { if (vez !== rotaVez) return; if (e.status === 401) return telaLogin('Sessão expirada. Entre novamente.'); trocar(main, h('div', { class: 'aviso erro' }, erroTexto(e))); }
   main.focus({ preventScroll: true });
 }
 const recarregar = () => rotear();
@@ -155,39 +207,66 @@ const alertaCartao = (a, acoes) => h('article', { class: `cartao alerta cor-${a.
 
 // ---------- Telas ----------
 const TELAS = {
+  // Dashboard: cabeçalho institucional → Missão Mundial → indicadores prioritários (atalhos) → lojas lado a lado → Evolution → alertas → agenda.
   async painel() {
-    const kpi = (n, rot, cor) => h('div', { class: `cartao${cor ? ' cor-' + cor : ''}` }, h('div', { class: 'kpi' }, n), h('div', { class: 'kpi-rotulo' }, rot));
-    const kpis = p => h('div', { class: 'grade' },
-      kpi(p.funcionarios, 'Funcionários ativos'), kpi(p.alertas.vermelho, 'Alertas urgentes', 'vermelho'), kpi(p.alertas.laranja, 'Alertas de atenção', 'laranja'),
-      kpi(p.provasPendentes, 'Provas disponíveis / em andamento'), kpi(p.revisoesPendentes, 'Correções humanas pendentes'), kpi(p.feriasProximas, 'Férias nos próximos 60 dias'),
-      kpi(p.certificados, 'Certificados emitidos'), kpi(`${p.questoes.aprovado || 0} / ${Object.values(p.questoes).reduce((a, b) => a + b, 0)}`, 'Questões aprovadas / total'));
     const gestor = EU.usuario.papel !== 'avaliador';
-    const [geral, evo] = await Promise.all([api('GET', '/api/relatorios/painel'), gestor ? api('GET', '/api/evolution/painel').catch(() => null) : null]);
-    const blocos = [tituloVisao('Painel'), h('p', { class: 'lema-linha' }, h('strong', {}, 'MISSÃO MUNDIAL'), ' — “Juntos Somos Mais Fortes, Unidos Somos Invencíveis”')];
-    blocos.push(h('h2', {}, consolidado() ? 'Indicadores gerais da empresa' : 'Indicadores administrativos'), kpis(geral));
-    if (consolidado()) {
-      // Bloco individual de cada loja + comparativo (absoluto e proporcional).
-      const porLoja = await Promise.all(LOJAS().map(async l => ({ l, p: await api('GET', '/api/relatorios/painel', undefined, { loja: l.id }) })));
-      for (const { l, p } of porLoja) blocos.push(blocoLoja(l, `${p.funcionarios} funcionários • ${p.alertas.vermelho} urgente(s)`, kpis(p)));
-      const iem = id => evo?.lojas.find(x => x.id === id)?.idx;
-      blocos.push(h('div', { class: 'cartao' }, h('h2', {}, 'Comparativo entre lojas'),
-        tabela([{ titulo: 'Loja', valor: x => h('span', { class: 'nome-loja' }, escudo(x.l, 'escudo-p'), x.l.nome) },
-          { titulo: 'Funcionários', tipo: 'num', valor: x => x.p.funcionarios }, { titulo: 'Alertas urgentes', tipo: 'num', valor: x => x.p.alertas.vermelho },
-          { titulo: 'Urgentes por pessoa', tipo: 'num', valor: x => x.p.funcionarios ? (x.p.alertas.vermelho / x.p.funcionarios).toFixed(2).replace('.', ',') : '—' },
-          { titulo: 'Férias em 60 dias', tipo: 'num', valor: x => x.p.feriasProximas }, { titulo: 'Provas pendentes', tipo: 'num', valor: x => x.p.provasPendentes },
-          { titulo: 'IEM (Evolution)', tipo: 'num', valor: x => { const i = iem(x.l.id); return i?.iem == null ? '—' : h('span', {}, `${fmt(i.iem)}`, h('div', { class: 'detalhe' }, STATUS_IEM[i.status]?.[0] || '')); } }], porLoja)));
-    }
+    const [geral, evo, fech, alertasLista] = await Promise.all([api('GET', '/api/relatorios/painel'), gestor ? api('GET', '/api/evolution/painel').catch(() => null) : null,
+      gestor ? api('GET', '/api/evolution/fechamentos').catch(() => []) : [], gestor ? api('GET', '/api/alertas').catch(() => []) : []]);
+    const lojas = lojasDaVisao();
+    const porLoja = lojas.length > 1 ? await Promise.all(lojas.map(async l => ({ l, p: await api('GET', '/api/relatorios/painel', undefined, { loja: l.id }) }))) : lojas.map(l => ({ l, p: geral }));
+    // Indicador clicável: abre a tela correspondente, filtrada pela loja quando informada.
+    const atalho = (valor, rotulo, tela, { cor, loja, filtros, dica } = {}) => h('a', { class: `kpi-atalho${cor ? ' cor-' + cor : ''}`, href: `#${tela}`, title: dica || `Abrir ${rotulo.toLowerCase()}`,
+      onclick: ev => { ev.preventDefault(); irPara(tela, { ...(loja !== undefined ? { loja } : {}), ...(filtros || {}) }); } }, h('span', { class: 'kpi' }, valor), h('span', { class: 'kpi-rotulo' }, rotulo));
+    const pend = p => p.provasPendentes + p.revisoesPendentes;
+    const deltaMes = id => { const ms = (fech || []).filter(m => m.estabelecimento_id === id && m.iem != null).sort((a, b) => b.mes.localeCompare(a.mes));
+      return ms.length >= 2 && ms[0].metodologia === ms[1].metodologia && ms[0].parametros_versao === ms[1].parametros_versao ? Math.round(10 * (ms[0].iem - ms[1].iem)) / 10 : null; };
+    const idx = id => evo?.lojas.find(x => x.id === id)?.idx;
+    const cartaoLoja = ({ l, p }) => {
+      const i = idx(l.id), d = deltaMes(l.id), lj = lojaFixa() ? undefined : l.id;
+      return h('article', { class: 'cartao loja-resumo', style: `--cor-loja:${l.cor || COR_MUNDIAL}` },
+        h('header', { class: 'loja-resumo-cabeca' }, escudo(l, 'escudo-g'), h('div', {}, h('h3', {}, l.nome), i ? etiqueta(...(STATUS_IEM[i.status] || ['—'])) : null),
+          i ? anel(i.iem, { cor: l.cor, rotulo: 'IEM', tamanho: 'p' }) : null),
+        h('div', { class: 'grade-atalhos' },
+          atalho(p.funcionarios, 'Funcionários ativos', 'funcionarios', { loja: lj }), atalho(i ? i.elegiveis : '—', 'Elegíveis no IEM', 'evolution', { loja: lj }),
+          atalho(p.alertas.vermelho, 'Alertas urgentes', 'alertas', { cor: 'vermelho', loja: lj, filtros: { cor: 'vermelho' } }), atalho(p.alertas.laranja, 'Alertas de atenção', 'alertas', { cor: 'laranja', loja: lj, filtros: { cor: 'laranja' } }),
+          atalho(pend(p), 'Avaliações pendentes', 'avaliacoes', { loja: lj }), atalho(p.treinamentos, 'Treinamentos (30 dias)', 'treinamentos', { loja: lj }),
+          atalho(i ? `${fmt(i.coberturaMedia)}%` : '—', 'Cobertura das avaliações', 'evolution', { loja: lj }), atalho(d == null ? '—' : `${d > 0 ? '+' : ''}${fmt(d)}`, 'IEM vs. mês anterior', 'evolution', { loja: lj, dica: 'Diferença entre os dois últimos meses fechados (mesma metodologia)' })),
+        h('details', { class: 'evo-detalhes' }, h('summary', {}, 'Mais indicadores'), h('dl', { class: 'evo-numeros' },
+          h('dt', {}, 'Férias nos próximos 60 dias'), h('dd', {}, p.feriasProximas), h('dt', {}, 'Provas disponíveis / em andamento'), h('dd', {}, p.provasPendentes),
+          h('dt', {}, 'Correções humanas pendentes'), h('dd', {}, p.revisoesPendentes), h('dt', {}, 'Certificados emitidos'), h('dd', {}, p.certificados))));
+    };
+    const blocos = [h('header', { class: 'hero-painel' }, h('div', {}, h('div', { class: 'hero-marca' }, 'Plataforma Mundial'), tituloVisao('Painel'),
+      h('ul', { class: 'pilares' }, [['Gestão', 'Organização e eficiência'], ['Academia', 'Conhecimento e desenvolvimento'], ['Intelligence', 'Análise gerencial'], ['Evolution', 'Conquistas e evolução coletiva']].map(([n, d]) => h('li', {}, h('strong', {}, `Mundial ${n}`), h('span', {}, d))))))];
+    if (evo) blocos.push(missaoMundialCompacta(evo.missaoMundial, evo.lojas));
+    else blocos.push(h('p', { class: 'lema-linha' }, h('strong', {}, 'MISSÃO MUNDIAL'), ' — “Juntos Somos Mais Fortes, Unidos Somos Invencíveis”'));
+    const tot = geral;
+    blocos.push(h('h2', {}, consolidado() ? 'Indicadores prioritários — todas as lojas' : 'Indicadores prioritários'),
+      h('div', { class: 'grade-atalhos destaque' }, atalho(tot.funcionarios, 'Funcionários ativos', 'funcionarios'), atalho(tot.alertas.vermelho, 'Alertas urgentes', 'alertas', { cor: 'vermelho', filtros: { cor: 'vermelho' } }),
+        atalho(tot.alertas.laranja, 'Alertas de atenção', 'alertas', { cor: 'laranja', filtros: { cor: 'laranja' } }), gestor ? atalho(pend(tot), 'Avaliações pendentes', 'avaliacoes') : null,
+        gestor ? atalho(tot.treinamentos, 'Treinamentos (30 dias)', 'treinamentos') : null, gestor ? atalho(tot.feriasProximas, 'Férias (60 dias)', 'ferias') : null));
+    if (gestor) blocos.push(h('h2', {}, lojas.length > 1 ? 'Lojas lado a lado' : 'Resumo da loja'), h('div', { class: 'grade-lojas grade-lojas-painel' }, porLoja.map(cartaoLoja)),
+      h('p', { class: 'detalhe' }, 'Indicadores proporcionais: o IEM compara médias por participante elegível (tamanho da equipe não dá vantagem). Clique em um número para abrir a tela correspondente já filtrada.'));
     if (evo) blocos.push(evolutionResumo(evo));
     if (gestor) {
-      // Alertas críticos de todas as lojas da visão (vermelhos primeiro), sempre com a loja identificada.
-      const al = (await api('GET', '/api/alertas')).filter(a => a.cor === 'vermelho' || a.cor === 'laranja').slice(0, 8);
-      blocos.push(h('h2', {}, 'Alertas críticos'), al.length ? al.map(a => alertaCartao(a)) : h('p', { class: 'muted' }, 'Nenhum alerta crítico.'), h('a', { href: '#alertas' }, 'Ver todos os alertas →'));
+      const al = (alertasLista || []).filter(a => a.cor === 'vermelho' || a.cor === 'laranja').slice(0, 5);
+      const agenda = tot.agenda || [];
+      blocos.push(h('div', { class: 'duas-colunas painel-final' },
+        h('section', { class: 'cartao' }, h('h2', {}, 'Alertas críticos e ações prioritárias'), al.length ? h('ul', { class: 'lista-alertas-compacta' }, al.map(a => h('li', { class: `cor-${a.cor}` }, etiqueta(COR_ROTULO[a.cor], a.cor), ' ',
+          a.estabelecimento_id && lojaPorId(a.estabelecimento_id) ? h('span', { class: 'nome-loja' }, escudo(lojaPorId(a.estabelecimento_id), 'escudo-p'), lojaPorId(a.estabelecimento_id).nome) : null, h('div', {}, h('strong', {}, a.titulo)), a.sugestao ? detalhe(a.sugestao) : null))) : h('p', { class: 'muted' }, 'Nenhum alerta crítico.'),
+          h('a', { href: '#alertas' }, 'Abrir a central de alertas →')),
+        h('section', { class: 'cartao' }, h('h2', {}, 'Agenda de desenvolvimento'), agenda.length ? h('ul', { class: 'agenda-lista' }, agenda.map(a => h('li', {}, h('span', { class: 'data nowrap' }, `${br(a.inicio)} ${String(a.inicio).slice(11, 16)}`), h('div', {}, h('strong', {}, a.titulo), detalhe(`${a.nome} • ${nomeEst(a.estabelecimento_id)}`)))))
+          : h('p', { class: 'muted' }, 'Nenhuma atividade programada.'), h('a', { href: '#treinamentos' }, 'Abrir a central de treinamentos →'))));
+      // Indicadores institucionais compartilhados (não pertencem a uma loja).
+      const q = tot.questoes || {};
+      blocos.push(h('details', { class: 'cartao institucional' }, h('summary', {}, 'Indicadores institucionais compartilhados'),
+        h('p', { class: 'detalhe' }, 'Banco de questões único para todas as lojas: não é resultado de um estabelecimento.'),
+        h('div', { class: 'grade-atalhos' }, atalho(`${q.aprovado || 0} / ${Object.values(q).reduce((a, b) => a + b, 0)}`, 'Questões aprovadas / total', 'academia'))));
     }
     return blocos;
   },
 
   async alertas() {
-    const filtro = h('select', { 'aria-label': 'Prioridade' }, opcoes(ORDEM_COR.map(c => [c, COR_ROTULO[c]]), '', 'Todas as prioridades'));
+    const filtro = h('select', { 'aria-label': 'Prioridade' }, opcoes(ORDEM_COR.map(c => [c, COR_ROTULO[c]]), filtrosDaRota().cor || '', 'Todas as prioridades'));
     const categoria = h('select', { 'aria-label': 'Categoria' }, opcoes([], '', 'Todas as categorias'));
     const lista = h('div');
     let todos = [];
@@ -225,7 +304,7 @@ const TELAS = {
     const ordemFuncao = f => (ESTRUTURA.funcoes.find(x => x.id === f.funcao_id)?.gerencia ? 0 : 1);
     const tab = lista => tabela([
       { titulo: 'Nome', valor: f => f.nome }, { titulo: 'Função', valor: f => f.funcao || '—' },
-      { titulo: 'Time', valor: f => f.time_almoco ? `Time ${f.time_almoco}` : '—' },
+      { titulo: 'Equipe', valor: f => f.time_almoco ? equipeRotulo(f.time_almoco) : '—' },
       { titulo: 'Situação', valor: f => [f.necessita_acompanhamento ? etiqueta('Em integração', 'azul') : null, f.habilitado_mentoria ? etiqueta('Mentor') : null, f.ativo === 0 ? etiqueta('Inativo') : null] },
     ], lista.sort((a, b) => ordemFuncao(a) - ordemFuncao(b) || a.nome.localeCompare(b.nome)), f => { location.hash = `funcionarios/${f.id}`; });
     const desenhar = () => {
@@ -253,6 +332,11 @@ const TELAS = {
       return h('div', {}, h('div', { class: 'resumo resumo-numeros' }, h('span', {}, h('strong', {}, lista.length), ' funcionário(s)'), h('span', {}, h('strong', {}, linhas.length), ' período(s) aquisitivo(s) em aberto'), h('span', {}, h('strong', {}, pend), ' funcionário(s) com pendência')),
         h('div', { class: 'resumo' }, ...SIT_FERIAS_ORDEM.filter(k => conta(k)).map(k => etiqueta(`${conta(k)} ${SIT_FERIAS[k].rotulo.toLowerCase()}`, SIT_FERIAS[k].cor))));
     };
+    // §6: alternância Automático / Tabela / Cartões, com preferência salva no navegador (telas estreitas sempre em cartões).
+    const modo = PREF.get('ferias_modo', 'auto');
+    const alternarModo = h('div', { class: 'alternar-modo', role: 'group', 'aria-label': 'Forma de exibição' }, h('span', { class: 'kpi-rotulo' }, 'Exibir como'),
+      [['auto', 'Automático'], ['tabela', 'Tabela'], ['cartoes', 'Cartões']].map(([v, t]) => h('button', { type: 'button', class: v === modo ? 'ativo' : '', 'aria-pressed': String(v === modo),
+        onclick: () => { PREF.set('ferias_modo', v); recarregar(); } }, t)));
     const tab = linhas => tabela([
       { titulo: 'Funcionário', valor: x => h('a', { href: `#funcionarios/${x.f.id}` }, x.f.nome) },
       { titulo: 'Período aquisitivo', valor: x => h('span', { class: 'periodo' }, data(x.p.inicio), h('span', { class: 'muted' }, ' a '), data(x.p.fim)) },
@@ -262,7 +346,7 @@ const TELAS = {
       { titulo: 'Comunicar até', valor: x => x.p.ultimaDataSegura ? h('span', { class: x.sit.chave === 'prazo' || x.sit.chave === 'vencido' ? 'data data-vencida' : 'data' }, br(x.p.ultimaDataSegura.comunicarAte)) : '—' },
       { titulo: 'Situação', valor: x => h('div', {}, etiqueta(SIT_FERIAS[x.sit.chave].rotulo, SIT_FERIAS[x.sit.chave].cor), detalhe(x.sit.detalhe)) },
       { titulo: 'Ação', valor: x => x.p.completo && x.p.saldo > 0 ? botaoAcao('Programar', () => programarFerias(x.f, x.p)) : '' },
-    ], linhas);
+    ], linhas, null, { modo });
     const todas = linhasDe(painel), lojas = lojasDaVisao();
     const corpo = lojas.length > 1
       ? [h('h2', {}, 'Consolidado'), resumo(painel, todas), ...lojas.map(l => { const lista = painel.filter(f => f.estabelecimento_id === l.id), ls = linhasDe(lista); return blocoLoja(l, `${lista.length} funcionário(s) • ${ls.length} período(s)`, resumo(lista, ls), tab(ls)); })]
@@ -271,7 +355,7 @@ const TELAS = {
       h('div', { class: 'aviso' }, 'Regras da CLT (arts. 130 a 145) aplicadas aos dados cadastrados. Situações ambíguas exigem revisão administrativa; confirme com o escritório contábil.'),
       h('div', { class: 'linha-acoes' }, h('a', { href: '/api/ferias/modelo.xlsx' }, 'Modelo de importação (Excel)'), h('a', { href: PM.comLoja('/api/relatorios/exportar/ferias?formato=xlsx') }, 'Exportar situação (Excel)'),
         EU.usuario.papel === 'admin' ? importador('/api/ferias/importar', 'Importar férias (prévia)') : null),
-      ...corpo];
+      alternarModo, ...corpo];
   },
 
   async competencias() {
@@ -281,12 +365,12 @@ const TELAS = {
     const carregar = async () => {
       const m = await api('GET', '/api/competencias/matriz' + (est.value ? `?estabelecimento_id=${est.value}` : ''));
       const comps = m.coletivo.linhas;
-      trocar(cont, 
-        h('div', { class: 'cartao' }, h('h2', {}, 'Leitura coletiva'),
+      trocar(cont, mapaCompetencias(comps),
+        h('details', { class: 'cartao evo-detalhes' }, h('summary', {}, 'Leitura coletiva em tabela'),
           tabela([{ titulo: 'Competência', valor: l => l.competencia }, { titulo: 'Exigida por', valor: l => l.exigidaPor }, { titulo: 'Autônomos', valor: l => l.qtdAutonomos },
             { titulo: 'Abaixo da meta', valor: l => l.abaixo.length }, { titulo: 'Não avaliados', valor: l => l.naoAvaliados.length },
             { titulo: 'Risco', valor: l => l.dependenciaEspecialista ? etiqueta('Dependência de especialista', 'laranja') : '' }], comps),
-          m.coletivo.semCoberturaNoAlmoco.length ? h('div', { class: 'aviso' }, 'Sem cobertura no almoço: ', m.coletivo.semCoberturaNoAlmoco.map(s => `Time ${s.timeAlmocando} — ${s.competencia}`).join('; ')) : null),
+          m.coletivo.semCoberturaNoAlmoco.length ? h('div', { class: 'aviso' }, 'Sem cobertura no almoço: ', m.coletivo.semCoberturaNoAlmoco.map(s => `${equipeRotulo(s.timeAlmocando)} — ${s.competencia}`).join('; ')) : null),
         h('div', { class: 'cartao' }, h('h2', {}, 'Quadro individual (uso gerencial, não divulgar)'),
           h('p', { class: 'muted' }, 'Competência não avaliada não conta como zero. Média geral nunca esconde deficiência em competência essencial.'),
           tabela([{ titulo: 'Funcionário', valor: i => h('a', { href: `#funcionarios/${i.id}` }, i.nome) },
@@ -301,18 +385,22 @@ const TELAS = {
   async equipes() {
     const est = h('select', { 'aria-label': 'Estabelecimento' }, opcoes(ESTRUTURA.estabelecimentos.map(e => [e.id, e.nome]), PM.lojaAtual() || EU.usuario.estabelecimento_id || ESTRUTURA.estabelecimentos[0]?.id));
     if (EU.usuario.estabelecimento_id || PM.lojaAtual()) est.disabled = true;
+    const data = h('input', { type: 'date', value: new Date().toISOString().slice(0, 10), 'aria-label': 'Data da cobertura efetiva' });
+    const qual = h('select', { 'aria-label': 'Composição comparada' }, opcoes([['sugerida', 'Composição sugerida'], ['atual', 'Composição atual']], 'sugerida'));
     const cont = h('div');
     const carregar = async () => {
-      const s = await api('GET', `/api/equipes/sugestao?estabelecimento_id=${est.value}`);
+      const s = await api('GET', `/api/equipes/sugestao?estabelecimento_id=${est.value}&data=${data.value}`);
+      const comp = qual.value === 'atual' && s.comparativoAtual ? s.comparativoAtual : s.comparativo;
       trocar(cont, h('div', { class: 'aviso' }, s.observacao || ''),
-        h('div', { class: 'duas-colunas' }, ...(s.times || []).map(t => h('div', { class: 'cartao' }, h('h2', {}, `Time ${t.time}`),
-          h('ul', { class: 'lista-simples' }, t.pessoas.map(p => h('li', {}, p.nome, ' ', p.gerencia ? etiqueta('Gerência') : null, p.mentor ? etiqueta('Mentor') : null, p.novato ? etiqueta('Novato', 'azul') : null, p.muda ? etiqueta('muda de time', 'laranja') : null)))))),
+        comp ? comparativoEquipes(comp, s.data, qual.value === 'atual' && s.comparativoAtual ? 'atual' : 'sugerida') : null,
+        h('div', { class: 'duas-colunas' }, ...(s.times || []).map(t => h('div', { class: 'cartao' }, h('h2', {}, t.rotulo || equipeRotulo(t.time)),
+          h('ul', { class: 'lista-simples' }, t.pessoas.map(p => h('li', {}, p.nome, ' ', p.gerencia ? etiqueta('Gerência') : null, p.mentor ? etiqueta('Mentor') : null, p.novato ? etiqueta('Novato', 'azul') : null, p.muda ? etiqueta('muda de equipe', 'laranja') : null)))))),
         h('div', { class: 'cartao' }, h('h3', {}, 'Por que esta divisão'), h('ul', {}, (s.explicacao || []).map(x => h('li', {}, x))),
           s.conflitos?.length ? h('div', { class: 'aviso erro' }, 'Conflitos: ', s.conflitos.join('; ')) : h('div', { class: 'aviso ok' }, 'Sem conflitos nas regras configuradas.')),
-        Object.keys(s.sugestao || {}).length ? h('button', { class: 'primario', onclick: async () => { if (!confirm('Aplicar esta divisão de times? A decisão fica registrada na auditoria.')) return; await api('POST', '/api/equipes/aplicar', { divisao: s.sugestao }); toast('Times aplicados.'); carregar(); } }, 'Aprovar e aplicar') : null);
+        Object.keys(s.sugestao || {}).length ? h('button', { class: 'primario', onclick: async () => { if (!confirm('Aplicar esta composição de equipes? A decisão fica registrada na auditoria.')) return; await api('POST', '/api/equipes/aplicar', { divisao: s.sugestao }); toast('Equipes aplicadas.'); carregar(); } }, 'Aprovar e aplicar') : null);
     };
-    est.onchange = carregar; await carregar();
-    return [tituloVisao('Composição dos times do almoço'), h('div', { class: 'linha-acoes filtros' }, est), cont];
+    est.onchange = carregar; data.onchange = carregar; qual.onchange = carregar; await carregar();
+    return [tituloVisao('Composição das equipes de almoço'), h('div', { class: 'linha-acoes filtros' }, campo('Loja', est), campo('Comparar', qual), campo('Data (cobertura efetiva)', data)), cont];
   },
 
   async academia() {
@@ -333,7 +421,7 @@ const TELAS = {
             { titulo: 'Status', valor: q => etiqueta(STATUS_Q[q.status], q.status === 'aprovado' ? 'verde' : null) }, { titulo: '', valor: q => acoesStatus('questoes', q, carregar) }], qs, verQuestao)));
     };
     modulo.onchange = status.onchange = carregar; await carregar();
-    return [h('h1', {}, 'Academia Mundial'), h('div', { class: 'linha-acoes filtros' }, modulo, status,
+    return [h('h1', {}, 'Academia Mundial'), h('p', { class: 'lema-discreto' }, 'MISSÃO MUNDIAL — “Juntos Somos Mais Fortes, Unidos Somos Invencíveis”'), h('div', { class: 'linha-acoes filtros' }, modulo, status,
       h('button', { onclick: verMetodo }, 'Método de atendimento'), h('button', { onclick: verChecklist }, 'Checklist de observação')), cont];
   },
 
@@ -361,12 +449,47 @@ const TELAS = {
     return blocos;
   },
 
+  // §16 Central de treinamentos: necessidade → sugestão → programação → execução → registro → reavaliação → resultado.
   async treinamentos() {
-    const s = await api('GET', '/api/treinamentos/sugestoes');
-    const grupos = Array.isArray(s) ? s : (s.sugestoes || []);
-    return [tituloVisao('Treinamentos sugeridos'), h('p', { class: 'muted' }, 'Agrupamento por necessidade comum (individual, dupla ou coletivo), a partir dos planos ativos. Sugestão para a gerência decidir.'),
-      grupos.length ? tabela([{ titulo: 'Competência', valor: g => g.competencia || g.competencia_id }, { titulo: 'Formato', valor: g => g.formato || g.tipo }, { titulo: 'Pessoas', valor: g => (g.pessoas || g.funcionarios || []).map(p => p.nome || p).join(', ') }], grupos)
-        : h('p', { class: 'muted' }, 'Nenhum plano ativo com necessidade em comum.')];
+    const [nec, lista, comps, funcs] = await Promise.all([api('GET', '/api/treinamentos/necessidades'), api('GET', '/api/treinamentos'), api('GET', '/api/competencias'), api('GET', '/api/funcionarios')]);
+    const fr = filtrosDaRota();
+    const sel = (rot, lista, v, vazio) => campo(rot, h('select', { 'aria-label': rot }, opcoes(lista, v || '', vazio)));
+    const fComp = sel('Competência', comps.competencias.filter(c => c.ativo).map(c => [c.id, c.nome]), fr.competencia, 'Todas');
+    const fFunc = sel('Função', ESTRUTURA.funcoes.map(f => [f.id, f.nome]), fr.funcao, 'Todas');
+    const fPrio = sel('Prioridade', Object.entries(PRIO_TREINO), fr.prioridade, 'Todas');
+    const fMod = sel('Modalidade', Object.entries(MOD_TREINO), fr.modalidade, 'Todas');
+    const cont = h('div');
+    const desenhar = () => {
+      const [vc, vf, vp, vm] = [fComp, fFunc, fPrio, fMod].map(x => x.querySelector('select').value);
+      const funcao = id => funcs.find(f => f.id === id)?.funcao_id;
+      const necF = nec.filter(g => (!vc || g.competencia_id === vc) && (!vp || g.prioridade === vp) && (!vm || g.modalidadeSugerida === vm) && (!vf || g.pessoas.some(p => p.funcao_id === vf)));
+      const lisF = lista.filter(t => (!vc || t.competencia_id === vc) && (!vp || t.prioridade === vp) && (!vm || t.modalidade === vm) && (!vf || t.participantes.some(p => funcao(p.funcionario_id) === vf)));
+      const conta = e => lisF.filter(t => t.etapa === e).length;
+      const etapas = [['Necessidades', necF.reduce((s, g) => s + g.pendentes, 0), 'pessoas sem treino programado'], ['Sugestões', necF.length, 'grupos por competência'],
+        ['Programados', conta('programacao'), 'aguardando a data'], ['Execução', conta('execucao'), 'aguardando registro'], ['Reavaliação', conta('reavaliacao'), 'aguardando nova avaliação'], ['Resultado', conta('resultado'), 'com evolução medida']];
+      trocar(cont,
+        h('ol', { class: 'fluxo-treino', 'aria-label': 'Etapas do fluxo' }, etapas.map(([t, n, d]) => h('li', {}, h('strong', { class: 'kpi' }, n), h('span', {}, t), h('span', { class: 'detalhe' }, d)))),
+        h('section', { class: 'cartao' }, h('h2', {}, `Necessidades e sugestões (${necF.length})`),
+          h('p', { class: 'detalhe' }, 'A partir dos planos de desenvolvimento ativos (prioridades crítica e moderada). A sugestão de formato é apoio: a gerência decide e programa.'),
+          necF.length ? h('div', { class: 'grade-treinos' }, necF.map(g => h('article', { class: `treino-card prio-${g.prioridade}` },
+            h('div', { class: 'evo-cabeca' }, h('h3', {}, g.competencia || 'Competência'), etiqueta(PRIO_TREINO[g.prioridade], g.prioridade === 'critica' ? 'vermelho' : 'laranja')),
+            h('div', { class: 'resumo' }, etiqueta(`Sugestão: ${MOD_TREINO[g.modalidadeSugerida]}`, 'azul'), g.funcoes.length ? etiqueta(g.funcoes.join(', ')) : null),
+            h('p', { class: 'detalhe' }, g.justificativa),
+            h('ul', { class: 'lista-simples' }, g.pessoas.map(p => h('li', {}, p.nome, ' ', etiqueta(p.nivel === 'critica' ? 'crítica' : 'moderada', p.nivel === 'critica' ? 'vermelho' : 'laranja'), p.programado ? etiqueta('já programado', 'verde') : null))),
+            h('div', { class: 'detalhe' }, `Mentores possíveis: ${g.mentores.length ? g.mentores.slice(0, 3).map(m => m.nome).join(', ') + (g.mentores.length > 3 ? ` e mais ${g.mentores.length - 3}` : '') : 'nenhum habilitado e autônomo'} • Conteúdos aprovados: ${g.conteudos.length}`),
+            g.pendentes ? h('button', { class: 'primario', onclick: () => programarTreino(g) }, 'Programar') : etiqueta('Todos já programados', 'verde')))) : h('p', { class: 'muted' }, 'Nenhuma necessidade com os filtros atuais.'),
+          h('div', { class: 'linha-acoes' }, h('button', { onclick: () => programarTreino(null) }, 'Programar treinamento avulso'))),
+        h('section', { class: 'cartao' }, h('h2', {}, `Treinamentos (${lisF.length})`),
+          tabela([{ titulo: 'Data e hora', tipo: 'data', valor: t => h('span', { class: 'data' }, brHora(t.inicio)) }, { titulo: 'Treinamento', valor: t => h('div', {}, h('strong', {}, t.titulo), detalhe([t.competencia, t.conteudo ? `Conteúdo: ${t.conteudo}` : null].filter(Boolean).join(' • '))) },
+            { titulo: 'Modalidade', valor: t => `${MOD_TREINO[t.modalidade]} • ${t.duracao_min} min` }, { titulo: 'Participantes', valor: t => t.participantes.map(p => p.nome + (p.presenca === 'ausente' ? ' (ausente)' : '')).join(', ') },
+            { titulo: 'Mentor', valor: t => t.mentor || '—' }, { titulo: 'Etapa', valor: t => etiqueta(...ETAPA_TREINO[t.etapa]) },
+            { titulo: 'Ação', valor: t => t.etapa === 'execucao' ? botaoAcao('Registrar realização', () => registrarTreino(t)) : t.etapa === 'programacao' ? botaoAcao('Cancelar', () => cancelarTreino(t), { classe: 'perigo' }) : botaoAcao('Detalhes', () => verTreino(t)) }], lisF)));
+    };
+    for (const f of [fComp, fFunc, fPrio, fMod]) f.querySelector('select').onchange = desenhar;
+    desenhar();
+    return [tituloVisao('Central de treinamentos'),
+      h('div', { class: 'aviso' }, 'Horários sugeridos somente dentro da jornada de todos os envolvidos, fora do almoço, folgas, férias, ausências e feriados. Nenhum treinamento é concluído automaticamente.'),
+      h('div', { class: 'linha-acoes filtros' }, fComp, fFunc, fPrio, fMod), cont];
   },
 
   async certificados() {
@@ -421,7 +544,22 @@ const TELAS = {
 
   async meu() {
     const [p, ev] = await Promise.all([api('GET', '/api/meu/passaporte'), api('GET', '/api/evolution/meu').catch(() => null)]);
+    const n = ev?.nivel, prox = p.agenda[0];
+    const cert = p.certificados.filter(c => c.status === 'emitido').length;
     return [h('h1', {}, `Passaporte de desenvolvimento — ${p.funcionario.nome}`),
+      h('p', { class: 'lema-discreto' }, 'MISSÃO MUNDIAL — “Juntos Somos Mais Fortes, Unidos Somos Invencíveis”'),
+      // §17 Trajetória: visão motivacional do próprio desenvolvimento (somente dados da própria pessoa).
+      h('section', { class: 'cartao trajetoria' }, h('h2', {}, 'Minha trajetória'),
+        h('div', { class: 'grade-atalhos' },
+          n ? h('div', { class: 'kpi-atalho estatico' }, h('span', { class: 'kpi-rotulo' }, 'Nível de evolução'), h('strong', { class: 'kpi' }, n.nome), detalhe(n.proximo ? `Faltam ${n.proximo.faltam} pontos para ${n.proximo.nome}` : 'Nível máximo')) : null,
+          h('div', { class: 'kpi-atalho estatico' }, h('span', { class: 'kpi-rotulo' }, 'Treinamentos realizados'), h('strong', { class: 'kpi' }, p.treinamentosRealizados)),
+          h('div', { class: 'kpi-atalho estatico' }, h('span', { class: 'kpi-rotulo' }, 'Certificações'), h('strong', { class: 'kpi' }, cert)),
+          h('div', { class: 'kpi-atalho estatico' }, h('span', { class: 'kpi-rotulo' }, 'Medalhas'), h('strong', { class: 'kpi' }, ev ? ev.medalhas.filter(m => m.conquistada).length : '—')),
+          h('div', { class: 'kpi-atalho estatico' }, h('span', { class: 'kpi-rotulo' }, 'Próxima atividade'), h('strong', {}, prox ? prox.titulo : 'Nenhuma agendada'), prox ? detalhe(brHora(prox.inicio)) : null)),
+        p.trilhas?.length ? [h('h3', {}, 'Trilhas de aprendizagem'), h('ul', { class: 'trilhas' }, p.trilhas.map(t => h('li', {},
+          h('div', { class: 'trilha-topo' }, h('strong', {}, t.trilha), h('span', { class: 'nowrap' }, `${t.naMeta} de ${t.total} na meta`)),
+          barraProgresso(t.progresso || 0, 'var(--ouro-escuro)'),
+          detalhe(`${t.autonomas} com autonomia${t.naoAvaliadas ? ` • ${t.naoAvaliadas} ainda não avaliada(s)` : ''}`))))] : null),
       ev ? evolutionIndividual(ev) : null,
       h('div', { class: 'grade' },
         h('div', { class: 'cartao' }, h('div', { class: 'kpi-rotulo' }, 'Função'), h('div', {}, `${p.funcionario.funcao || '—'} • ${p.funcionario.estabelecimento}`)),
@@ -444,7 +582,7 @@ async function telaFuncionario(id) {
   const papel = EU.usuario.papel, gestor = papel !== 'avaliador';
   const f = gestor ? await api('GET', `/api/funcionarios/${id}`) : (await api('GET', '/api/funcionarios')).find(x => x.id === id);
   const blocos = [h('a', { href: '#funcionarios' }, '← Funcionários'), h('h1', {}, f.nome),
-    h('div', { class: 'linha-acoes' }, etiqueta(nomeEst(f.estabelecimento_id)), etiqueta(nomeFuncao(f.funcao_id)), f.time_almoco ? etiqueta(`Time ${f.time_almoco}`) : null,
+    h('div', { class: 'linha-acoes' }, etiqueta(nomeEst(f.estabelecimento_id)), etiqueta(nomeFuncao(f.funcao_id)), f.time_almoco ? etiqueta(equipeRotulo(f.time_almoco)) : null,
       f.necessita_acompanhamento ? etiqueta('Em integração', 'azul') : null, f.nivel_carreira ? etiqueta(`Nível ${f.nivel_carreira}`) : null)];
   if (gestor) blocos.push(h('div', { class: 'linha-acoes' }, h('button', { onclick: () => editarFuncionario(f) }, 'Editar cadastro'), h('button', { onclick: () => registrarAusencia(f) }, 'Registrar ausência'),
     h('button', { onclick: async () => { try { const p = await api('POST', '/api/provas', { funcionario_id: f.id, modulo: 'atendimento', tipo: 'diagnostica' }); await gerarCodigo(f.id, p.id); } catch (e) { toast(erroTexto(e)); } } }, 'Nova avaliação'),
@@ -472,6 +610,121 @@ async function telaFuncionario(id) {
     papel === 'admin' ? h('button', { onclick: () => decidirCarreira(f) }, 'Registrar decisão administrativa') : null));
   return blocos;
 }
+// §14 Mapa visual da matriz: barra segmentada por competência (verde autônomos, laranja abaixo da meta, cinza não avaliados) + números.
+// Sinais derivados só dos dados: concentração = até 1 autônomo; necessidade coletiva = metade ou mais dos que precisam abaixo da meta (mín. 2).
+const ORDEM_MAPA = {
+  risco: (a, b) => (b.essencialPara > 0 && b.dependenciaEspecialista) - (a.essencialPara > 0 && a.dependenciaEspecialista) || a.qtdAutonomos - b.qtdAutonomos,
+  deficiencia: (a, b) => b.abaixo.length - a.abaixo.length, autonomia: (a, b) => a.qtdAutonomos / (a.exigidaPor || 1) - b.qtdAutonomos / (b.exigidaPor || 1),
+  nao_avaliados: (a, b) => b.naoAvaliados.length - a.naoAvaliados.length, alfabetica: (a, b) => a.competencia.localeCompare(b.competencia, 'pt-BR'),
+  segmento: (a, b) => (a.segmento || '').localeCompare(b.segmento || '', 'pt-BR') || a.competencia.localeCompare(b.competencia, 'pt-BR'),
+};
+function sinaisCompetencia(l) {
+  const s = [];
+  if (l.exigidaPor && l.dependenciaEspecialista) s.push(['concentracao', l.qtdAutonomos ? `Concentração: só ${l.qtdAutonomos} autônomo` : 'Nenhum autônomo', 'laranja']);
+  if (l.abaixo.length >= 2 && l.abaixo.length * 2 >= l.exigidaPor) s.push(['coletiva', 'Necessidade coletiva de treinamento', 'azul']);
+  return s;
+}
+function mapaCompetencias(linhas) {
+  const ordem = h('select', { 'aria-label': 'Ordenar por' }, opcoes([['risco', 'Risco (concentração em essenciais)'], ['deficiencia', 'Deficiência (abaixo da meta)'], ['autonomia', 'Menor autonomia'],
+    ['nao_avaliados', 'Não avaliados'], ['alfabetica', 'Ordem alfabética'], ['segmento', 'Segmento']], PREF.get('mapa_ordem', 'risco')));
+  const lista = h('ul', { class: 'mapa-comp' });
+  const seg = (n, total, cls, rot) => n ? h('span', { class: `seg ${cls}`, style: `flex-grow:${n}`, title: `${rot}: ${n} de ${total}` }) : null;
+  const desenhar = () => {
+    PREF.set('mapa_ordem', ordem.value);
+    trocar(lista, [...linhas].sort(ORDEM_MAPA[ordem.value] || ORDEM_MAPA.risco).map(l => {
+      const aut = l.qtdAutonomos, ab = l.abaixo.length, na = l.naoAvaliados.length, resto = Math.max(0, l.exigidaPor - aut - ab - na);
+      const abrir = () => dialogo(l.competencia, h('div', {}, l.segmento ? h('p', { class: 'muted' }, `Segmento: ${l.segmento}`) : null,
+        h('p', {}, `Exigida para ${l.exigidaPor} pessoa(s)${l.essencialPara ? ` • essencial para ${l.essencialPara}` : ''}.`),
+        ...sinaisCompetencia(l).map(([, t, c]) => etiqueta(t, c)),
+        h('h3', {}, `Autônomos (${aut})`), h('p', {}, l.autonomos.map(a => a.nome).join(', ') || '—'),
+        h('h3', {}, `Abaixo da meta (${ab})`), h('p', {}, l.abaixo.join(', ') || '—'),
+        h('h3', {}, `Não avaliados (${na})`), h('p', {}, l.naoAvaliados.join(', ') || '—'),
+        h('p', { class: 'detalhe' }, 'Uso gerencial. Não avaliado não conta como zero.')));
+      return h('li', {}, h('button', { type: 'button', class: 'mapa-linha', 'data-multilinha': '', onclick: abrir, 'aria-label': `${l.competencia}: ${aut} autônomos, ${ab} abaixo da meta, ${na} não avaliados de ${l.exigidaPor}` },
+        h('span', { class: 'mapa-nome' }, h('strong', {}, l.competencia), l.segmento ? h('span', { class: 'detalhe' }, l.segmento) : null),
+        h('span', { class: 'mapa-barra' }, seg(aut, l.exigidaPor, 'aut', 'Autônomos'), seg(resto, l.exigidaPor, 'meta', 'Na meta, sem autonomia'), seg(ab, l.exigidaPor, 'abaixo', 'Abaixo da meta'), seg(na, l.exigidaPor, 'na', 'Não avaliados')),
+        h('span', { class: 'mapa-num' }, h('span', { class: 'n-aut' }, `${aut} aut.`), h('span', { class: 'n-ab' }, `${ab} abaixo`), h('span', { class: 'n-na' }, `${na} n/a`), h('span', { class: 'muted' }, `de ${l.exigidaPor}`)),
+        h('span', { class: 'mapa-sinais' }, sinaisCompetencia(l).map(([, t, c]) => etiqueta(t, c)))));
+    }));
+  };
+  ordem.onchange = desenhar; desenhar();
+  const conc = linhas.filter(l => sinaisCompetencia(l).some(x => x[0] === 'concentracao')).length, col = linhas.filter(l => sinaisCompetencia(l).some(x => x[0] === 'coletiva')).length;
+  return h('div', { class: 'cartao' }, h('div', { class: 'evo-cabeca' }, h('h2', {}, 'Mapa de competências'), campo('Ordenar por', ordem)),
+    h('div', { class: 'legenda-mapa' }, h('span', {}, h('i', { class: 'seg aut' }), 'Autônomos'), h('span', {}, h('i', { class: 'seg meta' }), 'Na meta, sem autonomia'), h('span', {}, h('i', { class: 'seg abaixo' }), 'Abaixo da meta'), h('span', {}, h('i', { class: 'seg na' }), 'Não avaliados')),
+    h('div', { class: 'resumo' }, etiqueta(`${conc} competência(s) com concentração`, conc ? 'laranja' : 'verde'), etiqueta(`${col} com necessidade coletiva de treinamento`, col ? 'azul' : 'verde')),
+    lista, h('p', { class: 'detalhe' }, 'Toque em uma competência para ver quem está em cada situação. Sinais calculados apenas a partir das avaliações registradas.'));
+}
+// §15 Comparativo visual Equipe A × B: por faixa de almoço (quem fica na loja), teórica (composição) × efetiva (descontadas férias/ausências da data).
+function comparativoEquipes(comp, data, qual) {
+  const linha = (rot, t, e, fmtv = v => v) => h('tr', {}, h('th', { scope: 'row' }, rot), h('td', {}, fmtv(t)), h('td', { class: t !== e ? 'difere' : '' }, fmtv(e)));
+  const pct = v => v == null ? '—' : `${String(v).replace('.', ',')}%`;
+  return h('section', { class: 'cartao' }, h('h2', {}, `Comparativo das equipes (${qual === 'atual' ? 'composição atual' : 'composição sugerida'})`),
+    h('p', { class: 'detalhe' }, `Durante o almoço de uma equipe, a loja fica com a outra. "Teórica" considera só a composição; "efetiva em ${br(data)}" desconta férias e ausências registradas. Folgas da escala oficial não estão integradas: confira a escala do dia. A composição não garante presença da gerência em todos os momentos.`),
+    h('div', { class: 'duas-colunas comparativo-equipes' }, comp.map(c => h('div', { class: 'equipe-faixa' },
+      h('div', { class: 'evo-cabeca' }, h('h3', {}, `${c.rotulo} na loja`), h('span', { class: 'detalhe' }, `durante o almoço da ${c.almocoDe}`)),
+      h('div', { class: 'faixa-cobertura' }, h('div', { class: 'kpi-rotulo' }, 'Cobertura técnica efetiva'), barraProgresso(c.efetiva.cobertura || 0, c.efetiva.cobertura === 100 ? 'var(--verde)' : '#d97a1a'),
+        h('span', { class: 'detalhe' }, `${c.efetiva.cobertas} de ${c.efetiva.total} competências essenciais com autônomo presente (teórica: ${pct(c.teorica.cobertura)})`)),
+      h('table', { class: 'tabela tabela-compacta' }, h('thead', {}, h('tr', {}, h('th', {}, ''), h('th', { scope: 'col' }, 'Teórica'), h('th', { scope: 'col' }, 'Efetiva'))),
+        h('tbody', {}, linha('Pessoas', c.teorica.pessoas, c.efetiva.pessoas), linha('Gerência', c.teorica.gerencia, c.efetiva.gerencia), linha('Mentores', c.teorica.mentores, c.efetiva.mentores),
+          linha('Autônomos (≥1 essencial)', c.teorica.autonomos, c.efetiva.autonomos), linha('Novatos', c.teorica.novatos, c.efetiva.novatos), linha('Cobertura técnica', c.teorica.cobertura, c.efetiva.cobertura, pct))),
+      c.ausentes.length ? h('p', { class: 'detalhe' }, `Ausentes na data: ${c.ausentes.join(', ')}`) : null,
+      c.efetiva.descobertas.length ? h('div', { class: 'aviso' }, h('strong', {}, 'Sem autônomo presente: '), c.efetiva.descobertas.join(', ')) : h('div', { class: 'aviso ok' }, 'Todas as competências essenciais com autônomo presente.'),
+      c.efetiva.alertas.map(a => h('div', { class: 'aviso erro' }, a))))));
+}
+const MOD_TREINO = { individual: 'Individual', dupla: 'Em dupla', coletivo: 'Coletivo', entre_lojas: 'Entre lojas' };
+const PRIO_TREINO = { critica: 'Crítica', moderada: 'Moderada', pequena: 'Pequena' };
+const ETAPA_TREINO = { programacao: ['Programado', 'azul'], execucao: ['Aguardando registro', 'laranja'], reavaliacao: ['Aguardando reavaliação', 'azul'], resultado: ['Resultado medido', 'verde'], cancelado: ['Cancelado', 'neutro'] };
+async function programarTreino(g) {
+  const funcs = await api('GET', '/api/funcionarios');
+  const titulo = h('input', { value: g ? `Treinamento: ${g.competencia}` : '' });
+  const modalidade = h('select', {}, opcoes(Object.entries(MOD_TREINO), g?.modalidadeSugerida || 'individual'));
+  const prioridade = h('select', {}, opcoes(Object.entries(PRIO_TREINO), g?.prioridade || 'moderada'));
+  const duracao = h('input', { type: 'number', min: 15, max: 240, step: 15, value: 30 });
+  const aPartir = h('input', { type: 'date', value: new Date(Date.now() + 864e5).toISOString().slice(0, 10) });
+  const mentor = h('select', {}, opcoes((g ? g.mentores : funcs.filter(f => f.habilitado_mentoria)).map(m => [m.id, m.nome]), '', 'Sem mentor'));
+  const conteudo = h('select', {}, opcoes((g?.conteudos || []).map(c => [c.id, `${c.titulo}${c.minutos ? ` (${c.minutos} min)` : ''}`]), '', g?.conteudos?.length ? 'Nenhum' : 'Nenhum conteúdo aprovado vinculado'));
+  const candidatos = g ? g.pessoas : funcs;
+  const marcados = new Set(g ? g.pessoas.filter(p => !p.programado).map(p => p.id) : []);
+  const caixas = h('div', { class: 'lista-marcar' }, candidatos.map(p => h('label', {}, h('input', { type: 'checkbox', checked: marcados.has(p.id), onchange: e => e.target.checked ? marcados.add(p.id) : marcados.delete(p.id) }), ' ', p.nome, p.programado ? ' (já programado)' : '')));
+  const saida = h('div');
+  const d = dialogo('Programar treinamento', h('div', { class: 'form-grade' }, campo('Título', titulo), campo('Modalidade', modalidade), campo('Prioridade', prioridade), campo('Duração (min)', duracao),
+    campo('A partir de', aPartir), campo('Mentor', mentor), campo('Conteúdo vinculado', conteudo), h('div', { class: 'largura-total' }, h('label', {}, 'Participantes'), caixas),
+    h('p', { class: 'detalhe largura-total' }, 'O sistema procura o primeiro horário comum dentro da jornada de todos (participantes e mentor), fora do almoço, folgas, férias, ausências e feriados.'), saida),
+    [h('button', { class: 'primario', onclick: async () => {
+      try {
+        const t = await api('POST', '/api/treinamentos', { titulo: titulo.value, modalidade: modalidade.value, prioridade: prioridade.value, duracao_min: Number(duracao.value), a_partir_de: aPartir.value,
+          mentor_id: mentor.value || null, conteudo_id: conteudo.value || null, competencia_id: g?.competencia_id || null, participantes: [...marcados] });
+        toast(`Programado para ${brHora(t.inicio)}.`); d.close(); recarregar();
+      } catch (e) { trocar(saida, h('div', { class: 'aviso erro' }, erroTexto(e))); }
+    } }, 'Programar')]);
+}
+function registrarTreino(t) {
+  const pres = {};
+  const linhas = t.participantes.map(p => h('div', { class: 'linha-presenca' }, h('span', {}, p.nome), h('select', { 'aria-label': `Presença de ${p.nome}`, onchange: e => { pres[p.funcionario_id] = e.target.value; } }, opcoes([['presente', 'Presente'], ['ausente', 'Ausente']], '', 'Selecione'))));
+  const evid = h('textarea', { rows: 3, placeholder: 'Ex.: lista de presença, atividade prática realizada, observação do mentor.' });
+  const obs = h('textarea', { rows: 2 });
+  const reav = h('input', { type: 'number', min: 7, max: 120, value: 30 });
+  const saida = h('div');
+  const d = dialogo(`Registrar realização — ${t.titulo}`, h('div', {}, h('p', { class: 'muted' }, `${brHora(t.inicio)} • ${MOD_TREINO[t.modalidade]}`), ...linhas,
+    campo('Evidência (obrigatória)', evid), campo('Observação', obs), campo('Reavaliar os presentes em (dias)', reav), saida),
+    [h('button', { class: 'primario', onclick: async () => {
+      try { await api('POST', `/api/treinamentos/${t.id}/registrar`, { presencas: pres, evidencia: evid.value, observacao: obs.value, reavaliar_dias: Number(reav.value) }); toast('Realização registrada e reavaliação agendada.'); d.close(); recarregar(); }
+      catch (e) { trocar(saida, h('div', { class: 'aviso erro' }, erroTexto(e))); }
+    } }, 'Registrar')]);
+}
+async function cancelarTreino(t) {
+  const motivo = prompt('Motivo do cancelamento:'); if (!motivo) return;
+  try { await api('POST', `/api/treinamentos/${t.id}/cancelar`, { motivo }); toast('Treinamento cancelado.'); recarregar(); } catch (e) { toast(erroTexto(e)); }
+}
+function verTreino(t) {
+  dialogo(t.titulo, h('div', {}, h('p', { class: 'muted' }, `${brHora(t.inicio)} • ${MOD_TREINO[t.modalidade]} • ${t.duracao_min} min${t.mentor ? ' • mentor: ' + t.mentor : ''}`),
+    t.evidencia ? h('p', {}, h('strong', {}, 'Evidência: '), t.evidencia) : null, t.motivo_cancelamento ? h('p', {}, h('strong', {}, 'Cancelamento: '), t.motivo_cancelamento) : null,
+    t.reavaliar_em ? h('p', {}, `Reavaliação a partir de ${br(t.reavaliar_em)}`) : null,
+    tabela([{ titulo: 'Participante', valor: p => p.nome }, { titulo: 'Presença', valor: p => p.presenca }, { titulo: 'Nível antes', valor: p => p.nivel_antes ?? '—' },
+      { titulo: 'Nível depois', valor: p => p.nivel_depois ?? (p.presenca === 'presente' ? 'aguardando reavaliação' : '—') },
+      { titulo: 'Evolução', valor: p => p.evolucao == null ? '—' : etiqueta(`${p.evolucao > 0 ? '+' : ''}${p.evolucao}`, p.evolucao > 0 ? 'verde' : p.evolucao < 0 ? 'laranja' : 'neutro') }], t.participantes),
+    h('p', { class: 'detalhe' }, 'A evolução só é calculada quando há uma nova avaliação registrada depois do treinamento.')));
+}
 function carreiraTexto(c) {
   const linhas = [`Situação: ${c.situacao || c.status || '—'}`, c.nivelSugerido ? `Nível sugerido: ${c.nivelSugerido}` : null, c.pontuacao != null ? `Pontuação ponderada: ${c.pontuacao}` : null];
   for (const m of c.motivos || c.explicacao || []) linhas.push('• ' + m);
@@ -492,7 +745,7 @@ function editarFuncionario(f) {
   const campos = {
     nome: h('input', { value: f.nome || '' }), estabelecimento_id: h('select', {}, opcoes(ESTRUTURA.estabelecimentos.map(e => [e.id, e.nome]), f.estabelecimento_id || PM.lojaAtual() || EU.usuario.estabelecimento_id)),
     funcao_id: h('select', {}, opcoes(ESTRUTURA.funcoes.map(x => [x.id, x.nome]), f.funcao_id, 'Selecione')), admissao: h('input', { type: 'date', value: f.admissao || '' }),
-    time_almoco: h('select', {}, opcoes([['1', 'Time 1'], ['2', 'Time 2']], f.time_almoco, 'Sem time')), jornada_entrada: h('input', { type: 'time', value: f.jornada_entrada || '08:00' }),
+    time_almoco: h('select', {}, opcoes([['1', 'Equipe A'], ['2', 'Equipe B']], f.time_almoco, 'Sem equipe')), jornada_entrada: h('input', { type: 'time', value: f.jornada_entrada || '08:00' }),
     jornada_saida: h('input', { type: 'time', value: f.jornada_saida || '18:00' }), nivel_carreira: h('select', {}, opcoes([['junior', 'Júnior'], ['pleno', 'Pleno'], ['senior', 'Sênior']], f.nivel_carreira, 'Não definido')),
   };
   const marcas = { habilitado_mentoria: 'Habilitado para mentoria', habilitado_responder_loja: 'Pode responder pela loja', necessita_acompanhamento: 'Necessita acompanhamento (integração)', whatsapp_optin: 'Autorizou receber avisos por WhatsApp' };
@@ -500,7 +753,7 @@ function editarFuncionario(f) {
   const tel = h('input', { value: f.telefone || '', inputMode: 'tel', placeholder: 'Somente com autorização' });
   const d = dialogo(f.id ? 'Editar funcionário' : 'Novo funcionário', h('div', {},
     h('div', { class: 'duas-colunas' }, campo('Nome', campos.nome), campo('Estabelecimento', campos.estabelecimento_id), campo('Função', campos.funcao_id), campo('Admissão', campos.admissao),
-      campo('Time do almoço', campos.time_almoco), campo('Nível de carreira (decisão humana)', campos.nivel_carreira), campo('Entrada', campos.jornada_entrada), campo('Saída', campos.jornada_saida)),
+      campo('Equipe de almoço', campos.time_almoco), campo('Nível de carreira (decisão humana)', campos.nivel_carreira), campo('Entrada', campos.jornada_entrada), campo('Saída', campos.jornada_saida)),
     ...Object.entries(marcas).map(([k, t]) => h('label', {}, cx[k], ' ', t)), campo('Telefone (WhatsApp)', tel)),
     [h('button', { class: 'primario', onclick: async () => {
       const dados = { id: f.id, ...Object.fromEntries(Object.entries(campos).map(([k, el]) => [k, el.value])), ...Object.fromEntries(Object.entries(cx).map(([k, el]) => [k, el.checked ? 1 : 0])), telefone: tel.value || null };

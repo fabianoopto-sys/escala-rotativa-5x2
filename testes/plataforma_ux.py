@@ -29,7 +29,7 @@ MEDIR = r"""(toque) => {
   raiz.querySelectorAll('.tabela-rolagem').forEach(t => { if (vis(t) && t.scrollWidth - t.clientWidth > 1) prob.push('tabela com rolagem lateral de ' + (t.scrollWidth - t.clientWidth) + 'px'); });
   raiz.querySelectorAll('button, a.botao, select, input:not([type=checkbox]):not([type=radio]):not([type=file]):not(.oculto)').forEach(b => {
     if (!vis(b)) return; const r = b.getBoundingClientRect();
-    if (b.tagName === 'BUTTON' && r.height > Math.max(52, lh(b) * 2.2)) prob.push('botão quebrado: "' + b.textContent.trim().slice(0, 30) + '"');
+    if (b.tagName === 'BUTTON' && !b.hasAttribute('data-multilinha') && r.height > Math.max(52, lh(b) * 2.2)) prob.push('botão quebrado: "' + b.textContent.trim().slice(0, 30) + '"');
     if (toque && r.height < 40) prob.push('alvo de toque pequeno (' + Math.round(r.height) + 'px): ' + b.tagName.toLowerCase() + ' "' + (b.textContent || b.value || '').trim().slice(0, 25) + '"');
   });
   const padrao = /^(\d{2}\/\d{2}\/\d{4}( \d{2}:\d{2})?|\d{2}:\d{2}|AM-\d{4}-\d{6}|\d+([.,]\d+)?\s?(%|h|dias?)|\d+ \/ \d+( dias)?)$/;

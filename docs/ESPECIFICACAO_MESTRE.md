@@ -34,6 +34,10 @@ Uma plataforma modular, privada e de baixo custo que:
 
 Identidade: **Mundial Gestão** (organização e eficiência) • **Mundial Academia** (conhecimento e desenvolvimento) • **Mundial Intelligence** (análise gerencial) • **Mundial Evolution** (motivação, conquistas e evolução coletiva) — um cadastro e uma infraestrutura.
 
+## BETA 0.4 — aprimoramento visual, funcional, gerencial e motivacional
+
+Nomenclatura Equipe; painel na ordem cabeçalho → seletor → Missão Mundial → indicadores prioritários (clicáveis, abrem a tela filtrada) → lojas lado a lado → Evolution → alertas críticos → agenda, com indicadores secundários e institucionais (banco de questões) em áreas expansíveis; menu com ícones, categorias e barra recolhíveis (preferências no navegador), volta ao topo ao trocar de módulo; férias Tabela/Cartões/Automático; linha do tempo com certificações e treinamentos; Evolution com insígnias de nível, medalhas e troféus vetoriais, próxima conquista e celebrações discretas (respeita redução de movimento); Missão Mundial com **A = objetivos cumpridos** e **B = avanço em direção às metas** sempre separados, progresso por loja, quanto falta, critério de desbloqueio e Troféu da União; mapa da matriz de competências; comparativo Equipe A × B; Central de treinamentos; passaporte com trajetória e trilhas; comparativo de liderança por pessoa; painel coletivo em tela cheia; certificado com selo e lema discreto (assinaturas continuam como espaço reservado). Lema aparece no painel, Academia, Evolution, passaporte, certificado e painel coletivo.
+
 ## Restrições permanentes
 
 - Português em tudo; termo **"segundo dia de folga"**.
