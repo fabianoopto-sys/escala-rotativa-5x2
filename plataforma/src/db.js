@@ -1,0 +1,67 @@
+'use strict';
+// Banco de dados privado (SQLite embutido no Node, sem dependências) com migrações versionadas.
+const fs = require('node:fs');
+const path = require('node:path');
+const crypto = require('node:crypto');
+const { DatabaseSync } = require('node:sqlite');
+
+const DIR_MIGRACOES = path.join(__dirname, 'migracoes');
+
+function abrir(arquivo) {
+  if (arquivo !== ':memory:') fs.mkdirSync(path.dirname(arquivo), { recursive: true });
+  const db = new DatabaseSync(arquivo);
+  db.exec('PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;');
+  if (arquivo !== ':memory:') db.exec('PRAGMA journal_mode=WAL;');
+  migrar(db);
+  return db;
+}
+
+function migrar(db) {
+  db.exec('CREATE TABLE IF NOT EXISTS _migracoes (versao INTEGER PRIMARY KEY, nome TEXT NOT NULL, aplicada_em TEXT NOT NULL)');
+  const feitas = new Set(db.prepare('SELECT versao FROM _migracoes').all().map(r => r.versao));
+  const arquivos = fs.readdirSync(DIR_MIGRACOES).filter(f => /^\d{3}_.+\.sql$/.test(f)).sort();
+  for (const f of arquivos) {
+    const versao = parseInt(f, 10);
+    if (feitas.has(versao)) continue;
+    const sql = fs.readFileSync(path.join(DIR_MIGRACOES, f), 'utf8');
+    transacao(db, () => {
+      db.exec(sql);
+      db.prepare('INSERT INTO _migracoes (versao, nome, aplicada_em) VALUES (?, ?, ?)').run(versao, f, agora());
+    });
+  }
+}
+
+// Transação exclusiva: garante, por exemplo, numeração de certificados sem duplicidade.
+function transacao(db, fn) {
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const r = fn();
+    db.exec('COMMIT');
+    return r;
+  } catch (e) {
+    try { db.exec('ROLLBACK'); } catch { /* já desfeita */ }
+    throw e;
+  }
+}
+
+function agora() { return new Date().toISOString(); }
+function novoId() { return crypto.randomUUID(); }
+function json(v, padrao = null) { if (v == null || v === '') return padrao; try { return JSON.parse(v); } catch { return padrao; } }
+
+function obterConfig(db, chave, padrao) {
+  const r = db.prepare('SELECT valor FROM config WHERE chave = ?').get(chave);
+  return r ? json(r.valor, padrao) : padrao;
+}
+function gravarConfig(db, chave, valor) {
+  db.prepare('INSERT INTO config (chave, valor) VALUES (?, ?) ON CONFLICT(chave) DO UPDATE SET valor = excluded.valor').run(chave, JSON.stringify(valor));
+}
+
+// Backup consistente do arquivo do banco (VACUUM INTO) e restauração.
+function backup(db, destino) {
+  fs.mkdirSync(path.dirname(destino), { recursive: true });
+  if (fs.existsSync(destino)) throw new Error('O arquivo de backup já existe: ' + destino);
+  db.exec(`VACUUM INTO '${destino.replace(/'/g, "''")}'`);
+  return destino;
+}
+
+module.exports = { abrir, migrar, transacao, agora, novoId, json, obterConfig, gravarConfig, backup };

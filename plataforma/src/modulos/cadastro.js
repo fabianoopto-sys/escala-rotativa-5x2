@@ -1,0 +1,117 @@
+'use strict';
+// Cadastro central de funcionários, acompanhamento inicial, migração da Escala 5×2 e passaporte profissional.
+const D = require('../util/datas');
+const { agora, novoId, json, transacao, gravarConfig } = require('../db');
+const { erro } = require('../http');
+const CR = require('./competencias_regras');
+
+const CAMPOS = ['nome', 'estabelecimento_id', 'funcao_id', 'admissao', 'experiencia_anterior_meses', 'nivel_carreira', 'time_almoco', 'jornada_entrada', 'jornada_saida', 'jornada_intervalo_min',
+  'habilitado_mentoria', 'habilitado_responder_loja', 'necessita_acompanhamento', 'restricoes_escala', 'preferencias_escala', 'whatsapp_optin', 'telefone', 'ativo'];
+const MARCOS = [30, 60, 90, 180];
+
+function validar(d) {
+  const e = [];
+  if (!String(d.nome || '').trim()) e.push('Nome obrigatório.');
+  if (!d.estabelecimento_id) e.push('Estabelecimento obrigatório.');
+  if (d.admissao && !D.valida(d.admissao)) e.push('Data de admissão inválida.');
+  if (d.nivel_carreira && !['junior', 'pleno', 'senior'].includes(d.nivel_carreira)) e.push('Nível de carreira inválido.');
+  if (d.time_almoco && !['1', '2'].includes(String(d.time_almoco))) e.push('Time do almoço deve ser 1 ou 2.');
+  if (d.telefone && !/^\+?\d{10,14}$/.test(String(d.telefone).replace(/\D/g, ''))) e.push('Telefone inválido.');
+  for (const h of ['jornada_entrada', 'jornada_saida']) if (d[h] && !/^\d{2}:\d{2}$/.test(d[h])) e.push('Horário de jornada inválido.');
+  return e;
+}
+
+function salvarFuncionario(db, dados) {
+  const e = validar(dados);
+  if (e.length) throw erro(422, 'Cadastro inválido.', { erros: e });
+  const est = db.prepare('SELECT empresa_id FROM estabelecimentos WHERE id = ?').get(dados.estabelecimento_id);
+  if (!est) throw erro(400, 'Estabelecimento inexistente.');
+  const vals = CAMPOS.map(c => {
+    const v = dados[c];
+    if (['habilitado_mentoria', 'habilitado_responder_loja', 'necessita_acompanhamento', 'whatsapp_optin'].includes(c)) return v ? 1 : 0;
+    if (c === 'ativo') return v === undefined ? 1 : v ? 1 : 0;
+    if (['experiencia_anterior_meses', 'jornada_intervalo_min'].includes(c)) return v === '' || v == null ? (c === 'experiencia_anterior_meses' ? 0 : null) : Number(v);
+    if (['nivel_carreira', 'time_almoco', 'restricoes_escala', 'preferencias_escala'].includes(c)) return v == null ? '' : String(v);
+    return v === '' ? null : v ?? null;
+  });
+  const t = agora();
+  return transacao(db, () => {
+    let id = dados.id;
+    if (id) {
+      if (!db.prepare('SELECT 1 FROM funcionarios WHERE id = ?').get(id)) throw erro(404, 'Funcionário não encontrado.');
+      db.prepare(`UPDATE funcionarios SET ${CAMPOS.map(c => c + ' = ?').join(', ')}, atualizado_em = ? WHERE id = ?`).run(...vals, t, id);
+    } else {
+      id = novoId();
+      db.prepare(`INSERT INTO funcionarios (id, empresa_id, ${CAMPOS.join(', ')}, criado_em, atualizado_em) VALUES (?, ?, ${CAMPOS.map(() => '?').join(', ')}, ?, ?)`).run(id, est.empresa_id, ...vals, t, t);
+    }
+    const f = db.prepare('SELECT * FROM funcionarios WHERE id = ?').get(id);
+    // Marcos de acompanhamento só para quem ainda está no período de integração (marcos antigos de veteranos não geram pendência).
+    if (D.valida(f.admissao)) for (const m of MARCOS) { const prev = D.somarDias(f.admissao, m); if (prev >= D.somarDias(D.hoje(), -60)) db.prepare('INSERT OR IGNORE INTO acompanhamentos (id, funcionario_id, marco_dias, previsto_em) VALUES (?,?,?,?)').run(novoId(), id, m, prev); }
+    return f;
+  });
+}
+
+// Migração segura do backup JSON da Escala 5×2 (prévia + aplicação). Não altera o app de escala.
+function importarEscala5x2(db, backup, { estabelecimentoId, aplicar = false }) {
+  const st = typeof backup === 'string' ? JSON.parse(backup) : backup;
+  if (!st || !Array.isArray(st.employees)) throw erro(400, 'Arquivo não parece um backup da Escala 5×2.');
+  if (!db.prepare('SELECT 1 FROM estabelecimentos WHERE id = ?').get(estabelecimentoId)) throw erro(400, 'Estabelecimento inválido.');
+  const est = db.prepare('SELECT empresa_id FROM estabelecimentos WHERE id = ?').get(estabelecimentoId);
+  const linhas = st.employees.map(e => {
+    const existente = db.prepare('SELECT id FROM funcionarios WHERE id_escala_5x2 = ? OR (lower(nome) = lower(?) AND estabelecimento_id = ?)').get(String(e.id), e.name || '', estabelecimentoId);
+    return { idEscala: String(e.id), nome: e.name, funcao: e.role, time: e.team || '', admissao: e.admission || null, entrada: e.in, saida: e.out, intervalo: e.break, situacao: existente ? 'atualizar' : 'novo', funcionario_id: existente?.id || null };
+  });
+  if (!aplicar) return { previa: true, linhas, semanas: Object.keys(st.weeks || {}).length };
+  transacao(db, () => {
+    for (const l of linhas) {
+      let funcao = db.prepare('SELECT id FROM funcoes WHERE empresa_id = ? AND nome = ?').get(est.empresa_id, l.funcao);
+      if (!funcao && l.funcao) { const id = novoId(); db.prepare('INSERT INTO funcoes (id, empresa_id, nome, gerencia) VALUES (?,?,?,?)').run(id, est.empresa_id, l.funcao, /gerent|gerênc|supervis|encarreg|coordena|líder/i.test(l.funcao) ? 1 : 0); funcao = { id }; }
+      const t = agora();
+      if (l.funcionario_id) db.prepare('UPDATE funcionarios SET id_escala_5x2 = ?, time_almoco = ?, jornada_entrada = ?, jornada_saida = ?, jornada_intervalo_min = ?, atualizado_em = ? WHERE id = ?').run(l.idEscala, ['1', '2'].includes(l.time) ? l.time : '', l.entrada || null, l.saida || null, l.intervalo || null, t, l.funcionario_id);
+      else db.prepare('INSERT INTO funcionarios (id, empresa_id, estabelecimento_id, nome, funcao_id, admissao, time_almoco, jornada_entrada, jornada_saida, jornada_intervalo_min, id_escala_5x2, criado_em, atualizado_em) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)')
+        .run(novoId(), est.empresa_id, estabelecimentoId, l.nome, funcao?.id || null, D.valida(l.admissao) ? l.admissao : null, ['1', '2'].includes(l.time) ? l.time : '', l.entrada || null, l.saida || null, l.intervalo || null, l.idEscala, t, t);
+    }
+    gravarConfig(db, 'escala5x2_semanas', st.weeks || {});
+  });
+  return { previa: false, linhas: linhas.length, semanas: Object.keys(st.weeks || {}).length };
+}
+
+// Passaporte de desenvolvimento: somente os dados do próprio funcionário, sem ranking.
+function passaporte(db, funcionarioId) {
+  const f = db.prepare('SELECT f.id, f.nome, f.admissao, f.nivel_carreira, f.funcao_id, f.estabelecimento_id, fu.nome AS funcao, e.nome AS estabelecimento FROM funcionarios f LEFT JOIN funcoes fu ON fu.id = f.funcao_id JOIN estabelecimentos e ON e.id = f.estabelecimento_id WHERE f.id = ?').get(funcionarioId);
+  if (!f) throw erro(404, 'Funcionário não encontrado.');
+  const dados = { requisitos: db.prepare('SELECT * FROM requisitos').all(), individuais: db.prepare('SELECT * FROM requisitos_individuais').all(), registros: db.prepare('SELECT * FROM niveis_demonstrados WHERE funcionario_id = ?').all(f.id), competencias: db.prepare('SELECT * FROM competencias').all() };
+  const provas = db.prepare("SELECT id, tipo, modulo, status, nota, disponivel_em, finalizada_em, pendente_revisao FROM provas WHERE funcionario_id = ? AND status <> 'cancelada' ORDER BY criada_em").all(f.id);
+  const finalizadas = provas.filter(p => p.status === 'finalizada');
+  const plano = db.prepare("SELECT * FROM planos WHERE funcionario_id = ? AND status = 'ativo' ORDER BY criado_em DESC LIMIT 1").get(f.id);
+  return {
+    funcionario: { nome: f.nome, funcao: f.funcao, estabelecimento: f.estabelecimento, admissao: f.admissao, nivelCarreira: f.nivel_carreira },
+    competencias: CR.analisarIndividual(f, dados),
+    resultadoInicial: finalizadas[0] ? { nota: finalizadas[0].nota, data: finalizadas[0].finalizada_em } : null,
+    resultadoAtual: finalizadas.length ? { nota: finalizadas.at(-1).nota, data: finalizadas.at(-1).finalizada_em } : null,
+    historico: finalizadas.map(p => ({ data: p.finalizada_em, modulo: p.modulo, tipo: p.tipo, nota: p.nota })),
+    proximasAvaliacoes: provas.filter(p => ['agendada', 'disponivel', 'em_andamento'].includes(p.status)).map(p => ({ id: p.id, modulo: p.modulo, tipo: p.tipo, status: p.status, disponivelEm: p.disponivel_em })),
+    plano: plano ? { reavaliarEm: plano.reavaliar_em, itens: json(plano.itens, []), alertas: json(plano.alertas, []) } : null,
+    agenda: db.prepare("SELECT tipo, titulo, inicio, fim, status FROM agendamentos WHERE funcionario_id = ? AND status = 'agendado' ORDER BY inicio").all(f.id),
+    certificados: db.prepare('SELECT numero, titulo, categoria, carga_horaria, concluido_em, status FROM certificados WHERE funcionario_id = ? ORDER BY sequencia').all(f.id),
+    revisoes: db.prepare('SELECT id, texto, status, resposta, criada_em FROM solicitacoes_revisao WHERE funcionario_id = ? ORDER BY criada_em DESC').all(f.id),
+  };
+}
+
+// LGPD: exportação dos dados pessoais de um titular (art. 18).
+function exportarDadosTitular(db, funcionarioId) {
+  const um = (sql) => db.prepare(sql).all(funcionarioId);
+  return {
+    geradoEm: agora(), funcionario: db.prepare('SELECT * FROM funcionarios WHERE id = ?').get(funcionarioId),
+    ferias: um('SELECT * FROM ferias WHERE funcionario_id = ?'), ausencias: um('SELECT * FROM ausencias WHERE funcionario_id = ?'),
+    competencias: um('SELECT * FROM niveis_demonstrados WHERE funcionario_id = ?'), autoavaliacoes: um('SELECT * FROM autoavaliacoes WHERE funcionario_id = ?'),
+    provas: um('SELECT id, tipo, modulo, status, nota, criada_em, finalizada_em FROM provas WHERE funcionario_id = ?'),
+    avaliacoesObservadas: um('SELECT * FROM avaliacoes_observadas WHERE funcionario_id = ?'), estilos: um('SELECT * FROM estilos_respostas WHERE funcionario_id = ?'),
+    planos: um('SELECT * FROM planos WHERE funcionario_id = ?'), agendamentos: um('SELECT * FROM agendamentos WHERE funcionario_id = ?'),
+    certificados: um('SELECT numero, titulo, categoria, carga_horaria, concluido_em, emitido_em, status FROM certificados WHERE funcionario_id = ?'),
+    notificacoes: um('SELECT canal, modelo, texto, status, criada_em, enviada_em FROM notificacoes WHERE funcionario_id = ?'),
+    ponto: um('SELECT data, marcacoes, origem, situacao FROM ponto_registros WHERE funcionario_id = ?'),
+  };
+}
+
+module.exports = { CAMPOS, MARCOS, salvarFuncionario, importarEscala5x2, passaporte, exportarDadosTitular };

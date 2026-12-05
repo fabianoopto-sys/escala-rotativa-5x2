@@ -1,3 +1,9 @@
 testes/capturas/
 BETA_*.html
 __pycache__/
+
+# Plataforma: bancos locais e backups (nunca versionar dados)
+plataforma/dados/
+*.db
+*.db-wal
+*.db-shm

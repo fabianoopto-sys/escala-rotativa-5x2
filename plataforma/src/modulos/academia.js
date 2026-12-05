@@ -1,0 +1,112 @@
+'use strict';
+// Mundial Academia: banco de questões e biblioteca com versionamento, revisão, aprovação e arquivamento.
+const { agora, novoId, json, transacao } = require('../db');
+const { erro } = require('../http');
+
+const MODULOS = {
+  atendimento: 'Excelência no atendimento presencial', cultura: 'Nossa história e cultura empresarial', etica: 'Ética e procedimentos internos',
+  vendas: 'Atendimento consultivo, vendas e negociação', tecnico: 'Conhecimentos técnicos por segmento', erp: 'ERP e processos operacionais',
+  posvenda: 'Pós-venda e assistência técnica', lideranca: 'Liderança e mentoria',
+};
+const STATUS = ['rascunho', 'revisao', 'aprovado', 'arquivado'];
+const TRANSICOES = { rascunho: ['revisao', 'arquivado'], revisao: ['rascunho', 'aprovado', 'arquivado'], aprovado: ['arquivado', 'revisao'], arquivado: ['rascunho'] };
+
+function validarQuestao(q) {
+  const e = [];
+  if (!MODULOS[q.modulo]) e.push('Módulo inválido.');
+  if (!String(q.enunciado || '').trim()) e.push('Enunciado obrigatório.');
+  if (![1, 2, 3].includes(Number(q.dificuldade))) e.push('Dificuldade deve ser 1, 2 ou 3.');
+  const alts = q.alternativas || [];
+  if (['multipla', 'situacional'].includes(q.tipo)) {
+    if (!Array.isArray(alts) || alts.length < 3 || alts.some(a => !String(a).trim())) e.push('Informe pelo menos 3 alternativas preenchidas.');
+    if (!Number.isInteger(q.gabarito) || q.gabarito < 0 || q.gabarito >= alts.length) e.push('Gabarito deve indicar uma das alternativas.');
+    if (new Set(alts.map(a => String(a).trim().toLowerCase())).size !== alts.length) e.push('Há alternativas repetidas.');
+  } else if (q.tipo === 'vf') { if (typeof q.gabarito !== 'boolean') e.push('Gabarito de verdadeiro/falso deve ser verdadeiro ou falso.'); }
+  else if (q.tipo === 'associacao') { if (!Array.isArray(alts) || alts.length < 3 || alts.some(a => !a?.esquerda || !a?.direita)) e.push('Associação precisa de pelo menos 3 pares completos.'); }
+  else if (!['aberta', 'pratica'].includes(q.tipo)) e.push('Tipo de questão inválido.');
+  if (['multipla', 'situacional', 'vf'].includes(q.tipo) && !String(q.justificativa || '').trim()) e.push('Toda questão objetiva precisa de justificativa da resposta.');
+  return e;
+}
+
+function proximoCodigo(db, modulo) {
+  const pref = { atendimento: 'AT', cultura: 'CU', etica: 'ET', vendas: 'VE', tecnico: 'TE', erp: 'ER', posvenda: 'PV', lideranca: 'LI' }[modulo] || 'QQ';
+  const ult = db.prepare("SELECT codigo FROM questoes WHERE codigo LIKE ? ORDER BY codigo DESC LIMIT 1").get(pref + '-%');
+  return `${pref}-${String((ult ? parseInt(ult.codigo.slice(3), 10) : 0) + 1).padStart(4, '0')}`;
+}
+
+function salvarQuestao(db, dados, usuario) {
+  const q = { ...dados, dificuldade: Number(dados.dificuldade), gabarito: dados.tipo === 'vf' ? dados.gabarito === true || dados.gabarito === 'true' : ['multipla', 'situacional'].includes(dados.tipo) ? Number(dados.gabarito) : dados.tipo === 'associacao' ? null : null };
+  const e = validarQuestao(q);
+  if (e.length) throw erro(422, 'Questão inválida.', { erros: e });
+  const t = agora();
+  return transacao(db, () => {
+    if (q.id) {
+      const atual = db.prepare('SELECT * FROM questoes WHERE id = ?').get(q.id);
+      if (!atual) throw erro(404, 'Questão não encontrada.');
+      // Provas já aplicadas guardam o snapshot da versão antiga; a edição gera nova versão e, se aprovada, volta para revisão.
+      const novaVersao = atual.versao + 1;
+      db.prepare(`UPDATE questoes SET modulo=?, competencia_id=?, subcompetencia=?, dificuldade=?, tipo=?, enunciado=?, alternativas=?, gabarito=?, justificativa=?, referencia=?, versao=?, status=?, atualizado_em=? WHERE id=?`)
+        .run(q.modulo, q.competencia_id || null, q.subcompetencia || null, q.dificuldade, q.tipo, q.enunciado, JSON.stringify(q.alternativas || []), JSON.stringify(q.gabarito), q.justificativa || null, q.referencia || null, novaVersao, atual.status === 'aprovado' ? 'revisao' : atual.status, t, q.id);
+      versionar(db, q.id, usuario);
+      return { id: q.id, versao: novaVersao, voltouParaRevisao: atual.status === 'aprovado' };
+    }
+    const id = novoId();
+    db.prepare(`INSERT INTO questoes (id, codigo, modulo, competencia_id, subcompetencia, dificuldade, tipo, enunciado, alternativas, gabarito, justificativa, referencia, autor, status, criado_em, atualizado_em) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'rascunho',?,?)`)
+      .run(id, dados.codigo || proximoCodigo(db, q.modulo), q.modulo, q.competencia_id || null, q.subcompetencia || null, q.dificuldade, q.tipo, q.enunciado, JSON.stringify(q.alternativas || []), JSON.stringify(q.gabarito), q.justificativa || null, q.referencia || null, dados.autor || usuario?.nome || 'Sistema', t, t);
+    versionar(db, id, usuario);
+    return { id, versao: 1 };
+  });
+}
+function versionar(db, id, usuario) {
+  const q = db.prepare('SELECT * FROM questoes WHERE id = ?').get(id);
+  db.prepare('INSERT OR IGNORE INTO questao_versoes (questao_id, versao, snapshot, quando, usuario_id) VALUES (?,?,?,?,?)').run(id, q.versao, JSON.stringify(q), agora(), usuario?.id || null);
+}
+
+function mudarStatus(db, tabela, id, novo, usuario) {
+  if (!['questoes', 'conteudos'].includes(tabela)) throw erro(400, 'Tabela inválida.');
+  const item = db.prepare(`SELECT * FROM ${tabela} WHERE id = ?`).get(id);
+  if (!item) throw erro(404, 'Item não encontrado.');
+  if (!STATUS.includes(novo) || !TRANSICOES[item.status].includes(novo)) throw erro(409, `Não é possível passar de "${item.status}" para "${novo}".`);
+  if (novo === 'aprovado' && usuario.papel !== 'admin') throw erro(403, 'Somente a administração aprova conteúdos e questões.');
+  db.prepare(`UPDATE ${tabela} SET status = ?, revisor = CASE WHEN ? = 'aprovado' THEN ? ELSE revisor END, atualizado_em = ? WHERE id = ?`).run(novo, novo, usuario.nome, agora(), id);
+  if (tabela === 'conteudos' && novo === 'aprovado') db.prepare('UPDATE conteudos SET aprovado_em = ? WHERE id = ?').run(agora(), id);
+  return { id, status: novo };
+}
+
+function salvarConteudo(db, dados, usuario) {
+  const TIPOS = ['texto', 'pdf', 'video', 'foto', 'link', 'manual', 'catalogo', 'procedimento', 'estudo_caso', 'exercicio', 'presencial'];
+  const e = [];
+  if (!MODULOS[dados.modulo]) e.push('Módulo inválido.');
+  if (!String(dados.titulo || '').trim()) e.push('Título obrigatório.');
+  if (!TIPOS.includes(dados.tipo)) e.push('Tipo de conteúdo inválido.');
+  if (dados.url && !/^https:\/\//i.test(dados.url)) e.push('Links precisam usar https://.');
+  if (e.length) throw erro(422, 'Conteúdo inválido.', { erros: e });
+  const t = agora();
+  return transacao(db, () => {
+    if (dados.id) {
+      const atual = db.prepare('SELECT * FROM conteudos WHERE id = ?').get(dados.id);
+      if (!atual) throw erro(404, 'Conteúdo não encontrado.');
+      db.prepare('INSERT INTO conteudo_versoes (conteudo_id, versao, snapshot, quando, usuario_id) VALUES (?,?,?,?,?)').run(atual.id, atual.versao, JSON.stringify(atual), t, usuario?.id || null);
+      db.prepare(`UPDATE conteudos SET modulo=?, competencia_id=?, titulo=?, tipo=?, corpo=?, url=?, dificuldade=?, funcoes=?, minutos=?, versao=versao+1, status=CASE WHEN status='aprovado' THEN 'revisao' ELSE status END, atualizado_em=? WHERE id=?`)
+        .run(dados.modulo, dados.competencia_id || null, dados.titulo, dados.tipo, dados.corpo || null, dados.url || null, Number(dados.dificuldade || 1), JSON.stringify(dados.funcoes || []), dados.minutos || null, t, dados.id);
+      return { id: dados.id };
+    }
+    const id = novoId();
+    db.prepare(`INSERT INTO conteudos (id, modulo, competencia_id, titulo, tipo, corpo, url, dificuldade, funcoes, minutos, autor, status, criado_em, atualizado_em) VALUES (?,?,?,?,?,?,?,?,?,?,?, 'rascunho', ?, ?)`)
+      .run(id, dados.modulo, dados.competencia_id || null, dados.titulo, dados.tipo, dados.corpo || null, dados.url || null, Number(dados.dificuldade || 1), JSON.stringify(dados.funcoes || []), dados.minutos || null, dados.autor || usuario?.nome || 'Sistema', t, t);
+    return { id };
+  });
+}
+
+// Lista de questões para a administração. O gabarito só é incluído para quem pode editar o banco.
+function listarQuestoes(db, filtros = {}, { comGabarito = false } = {}) {
+  const cond = [], args = [];
+  for (const k of ['modulo', 'status', 'competencia_id', 'tipo']) if (filtros[k]) { cond.push(`${k} = ?`); args.push(filtros[k]); }
+  return db.prepare(`SELECT * FROM questoes ${cond.length ? 'WHERE ' + cond.join(' AND ') : ''} ORDER BY codigo`).all(...args).map(q => {
+    const out = { ...q, alternativas: json(q.alternativas, []), gabarito: json(q.gabarito) };
+    if (!comGabarito) { delete out.gabarito; delete out.justificativa; }
+    return out;
+  });
+}
+
+module.exports = { MODULOS, STATUS, validarQuestao, salvarQuestao, mudarStatus, salvarConteudo, listarQuestoes, proximoCodigo };
