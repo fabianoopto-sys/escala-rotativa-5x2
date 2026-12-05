@@ -1,6 +1,6 @@
 'use strict';
 // Plataforma Mundial — interface administrativa (SPA por hash, sem bibliotecas).
-const { trocar, api, h, br, brHora, toast, erroTexto, dialogo, etiqueta, tabela, campo, opcoes } = PM;
+const { trocar, api, h, br, brHora, toast, erroTexto, dialogo, etiqueta, detalhe, botaoAcao, tabela, campo, opcoes } = PM;
 const VERSAO = '0.1.0-beta';
 let EU = null, ESTRUTURA = null;
 const raiz = () => document.getElementById('raiz');
@@ -69,7 +69,7 @@ async function montar() {
   const topo = h('header', { class: 'topo' },
     h('button', { class: 'menu-botao', 'aria-label': 'Menu', onclick: () => nav.classList.toggle('aberto') }, '☰'),
     h('div', { class: 'marca' }, 'Óticas Mundial', h('small', {}, 'Plataforma de Pessoas e Academia')),
-    h('span', { class: 'selo', title: 'Versão de avaliação' }, `BETA ${VERSAO}`),
+    h('span', { class: 'selo-versao', title: 'Versão de avaliação' }, `BETA ${VERSAO}`),
     h('span', { class: 'espaco' }),
     h('span', { class: 'muted nome-usuario' }, `${EU.usuario.nome}`),
     h('button', { onclick: trocarSenha }, 'Senha'),
@@ -99,9 +99,11 @@ async function rotear() {
 const recarregar = () => rotear();
 const nomeEst = id => ESTRUTURA.estabelecimentos.find(e => e.id === id)?.nome || '—';
 const nomeFuncao = id => ESTRUTURA.funcoes.find(f => f.id === id)?.nome || '—';
-const alertaCartao = a => h('div', { class: `cartao cor-${a.cor}` },
-  h('div', { class: 'linha-acoes' }, etiqueta(COR_ROTULO[a.cor], a.cor), etiqueta(a.categoria), a.status !== 'aberto' ? etiqueta(a.status.replace('_', ' ')) : null),
-  h('h3', {}, a.titulo), h('div', {}, a.descricao), a.sugestao ? h('div', { class: 'muted' }, 'Sugestão: ', a.sugestao) : null);
+const ORDEM_COR = ['vermelho', 'laranja', 'azul', 'verde'];
+// Cartão de alerta padrão: borda e selo pela prioridade (cor), categoria em selo neutro, título, descrição e sugestão secundária.
+const alertaCartao = (a, acoes) => h('article', { class: `cartao alerta cor-${a.cor}` },
+  h('div', { class: 'alerta-cabeca' }, etiqueta(COR_ROTULO[a.cor], a.cor), etiqueta(a.categoria), a.status !== 'aberto' ? etiqueta(a.status.replace('_', ' ')) : null, a.funcionario ? h('span', { class: 'muted' }, a.funcionario) : null),
+  h('h3', {}, a.titulo), h('div', {}, a.descricao), a.sugestao ? detalhe('Sugestão: ' + a.sugestao) : null, acoes || null);
 
 // ---------- Telas ----------
 const TELAS = {
@@ -114,29 +116,40 @@ const TELAS = {
       kpi(p.certificados, 'Certificados emitidos'), kpi(`${p.questoes.aprovado || 0} / ${Object.values(p.questoes).reduce((a, b) => a + b, 0)}`, 'Questões aprovadas / total'))];
     if (EU.usuario.papel !== 'avaliador') {
       const al = (await api('GET', '/api/alertas')).slice(0, 6);
-      blocos.push(h('h2', {}, 'Prioridades'), ...al.map(alertaCartao), h('a', { href: '#alertas' }, 'Ver todos os alertas →'));
+      blocos.push(h('h2', {}, 'Prioridades'), ...al.map(a => alertaCartao(a)), h('a', { href: '#alertas' }, 'Ver todos os alertas →'));
     }
     return blocos;
   },
 
   async alertas() {
-    const filtro = h('select', {}, opcoes([['vermelho', 'Urgentes'], ['laranja', 'Atenção'], ['azul', 'Informativos'], ['verde', 'Em dia']], '', 'Todas as cores'));
+    const filtro = h('select', { 'aria-label': 'Prioridade' }, opcoes(ORDEM_COR.map(c => [c, COR_ROTULO[c]]), '', 'Todas as prioridades'));
+    const categoria = h('select', { 'aria-label': 'Categoria' }, opcoes([], '', 'Todas as categorias'));
     const lista = h('div');
+    let todos = [];
+    const desenhar = () => {
+      const al = todos.filter(a => !categoria.value || a.categoria === categoria.value);
+      // Agrupado por prioridade (vermelho → verde), mantendo a ordem do servidor dentro de cada grupo.
+      trocar(lista, al.length ? ORDEM_COR.filter(c => al.some(a => a.cor === c)).map(c => h('section', { class: 'grupo-alertas' },
+        h('h2', {}, `${COR_ROTULO[c]} `, h('span', { class: 'muted' }, `(${al.filter(a => a.cor === c).length})`)),
+        al.filter(a => a.cor === c).map(a => alertaCartao(a, h('div', { class: 'linha-acoes' },
+          a.funcionario_id ? h('a', { class: 'botao', href: `#funcionarios/${a.funcionario_id}` }, 'Abrir funcionário') : null,
+          a.status === 'aberto' ? h('button', { type: 'button', onclick: () => mudar(a, 'em_andamento') }, 'Em andamento') : null,
+          h('button', { type: 'button', onclick: () => mudar(a, 'resolvido') }, 'Resolvido'),
+          h('button', { type: 'button', class: 'perigo', onclick: () => mudar(a, 'descartado') }, 'Descartar')))))) : h('p', { class: 'muted' }, 'Nenhum alerta aberto.'));
+    };
     const carregar = async () => {
-      const al = await api('GET', '/api/alertas' + (filtro.value ? `?cor=${filtro.value}` : ''));
-      trocar(lista, ...(al.length ? al.map(a => { const c = alertaCartao(a); c.append(h('div', { class: 'linha-acoes' },
-        a.funcionario_id ? h('a', { href: `#funcionarios/${a.funcionario_id}` }, 'Abrir funcionário') : null,
-        a.status === 'aberto' ? h('button', { onclick: () => mudar(a, 'em_andamento') }, 'Em andamento') : null,
-        h('button', { onclick: () => mudar(a, 'resolvido') }, 'Resolvido'),
-        h('button', { class: 'perigo', onclick: () => mudar(a, 'descartado') }, 'Descartar'))); return c; }) : [h('p', { class: 'muted' }, 'Nenhum alerta aberto.')]));
+      todos = await api('GET', '/api/alertas' + (filtro.value ? `?cor=${filtro.value}` : ''));
+      const atual = categoria.value, cats = [...new Set(todos.map(a => a.categoria))].sort();
+      trocar(categoria, opcoes(cats.map(c => [c, c]), cats.includes(atual) ? atual : '', 'Todas as categorias'));
+      desenhar();
     };
     const mudar = async (a, status) => {
       let comentario = '';
       if (status === 'descartado') { comentario = prompt(a.cor === 'vermelho' ? 'Descartar alerta urgente exige justificativa:' : 'Motivo (opcional):') || ''; if (a.cor === 'vermelho' && !comentario.trim()) return; }
       try { await api('POST', `/api/alertas/${a.id}/status`, { status, comentario }); toast('Alerta atualizado.'); carregar(); } catch (e) { toast(erroTexto(e)); }
     };
-    filtro.onchange = carregar; await carregar();
-    return [h('h1', {}, 'Central de alertas'), h('div', { class: 'linha-acoes' }, filtro, h('button', { onclick: async () => { await api('POST', '/api/alertas/gerar', {}); toast('Alertas recalculados.'); carregar(); } }, 'Recalcular agora')), lista];
+    filtro.onchange = carregar; categoria.onchange = desenhar; await carregar();
+    return [h('h1', {}, 'Central de alertas'), h('div', { class: 'linha-acoes filtros' }, filtro, categoria, h('button', { type: 'button', onclick: async () => { await api('POST', '/api/alertas/gerar', {}); toast('Alertas recalculados.'); carregar(); } }, 'Recalcular agora')), lista];
   },
 
   async funcionarios(id) {
@@ -149,7 +162,7 @@ const TELAS = {
       { titulo: 'Situação', valor: f => [f.necessita_acompanhamento ? etiqueta('Em integração', 'azul') : null, f.habilitado_mentoria ? etiqueta('Mentor') : null, f.ativo === 0 ? etiqueta('Inativo') : null] },
     ], fs.filter(f => f.nome.toLowerCase().includes(busca.value.toLowerCase())), f => { location.hash = `funcionarios/${f.id}`; }));
     busca.oninput = desenhar; desenhar();
-    return [h('h1', {}, 'Funcionários'), h('div', { class: 'linha-acoes' }, busca, EU.usuario.papel !== 'avaliador' ? h('button', { class: 'primario', onclick: () => editarFuncionario({}) }, 'Novo funcionário') : null), cont];
+    return [h('h1', {}, 'Funcionários'), h('div', { class: 'linha-acoes filtros' }, busca, EU.usuario.papel !== 'avaliador' ? h('button', { class: 'primario', onclick: () => editarFuncionario({}) }, 'Novo funcionário') : null), cont];
   },
 
   async ferias() {
@@ -162,19 +175,19 @@ const TELAS = {
     const data = iso => h('span', { class: 'data' }, br(iso));
     return [h('h1', {}, 'Férias e ausências'),
       h('div', { class: 'aviso' }, 'Regras da CLT (arts. 130 a 145) aplicadas aos dados cadastrados. Situações ambíguas exigem revisão administrativa; confirme com o escritório contábil.'),
-      h('div', { class: 'resumo-ferias' }, ...SIT_FERIAS_ORDEM.filter(k => conta(k)).map(k => h('span', { class: `selo-situacao etq-${SIT_FERIAS[k].cor}` }, `${conta(k)} ${SIT_FERIAS[k].rotulo.toLowerCase()}`))),
+      h('div', { class: 'resumo' }, ...SIT_FERIAS_ORDEM.filter(k => conta(k)).map(k => etiqueta(`${conta(k)} ${SIT_FERIAS[k].rotulo.toLowerCase()}`, SIT_FERIAS[k].cor))),
       h('div', { class: 'linha-acoes' }, h('a', { href: '/api/ferias/modelo.xlsx' }, 'Modelo de importação (Excel)'), h('a', { href: '/api/relatorios/exportar/ferias?formato=xlsx' }, 'Exportar situação (Excel)'),
         EU.usuario.papel === 'admin' ? importador('/api/ferias/importar', 'Importar férias (prévia)') : null),
       tabela([
-        { titulo: 'Funcionário', classe: 'col-nome', valor: x => h('div', {}, h('a', { href: `#funcionarios/${x.f.id}` }, x.f.nome), h('div', { class: 'muted' }, nomeEst(x.f.estabelecimento_id))) },
-        { titulo: 'Período aquisitivo', classe: 'col-periodo', valor: x => h('span', { class: 'periodo' }, data(x.p.inicio), h('span', { class: 'muted' }, ' a '), data(x.p.fim)) },
-        { titulo: 'Saldo', classe: 'col-saldo', valor: x => x.p.completo ? h('span', { class: 'saldo' }, h('strong', {}, x.p.saldo), h('span', { class: 'muted' }, ` / ${x.p.direito} dias`)) : h('span', { class: 'muted' }, 'em aquisição') },
-        { titulo: 'Fim do concessivo', classe: 'col-data', valor: x => data(x.p.fimConcessivo) },
-        { titulo: 'Último início seguro', classe: 'col-data', valor: x => x.p.ultimaDataSegura ? data(x.p.ultimaDataSegura.inicio) : '—' },
-        { titulo: 'Comunicar até', classe: 'col-data', valor: x => x.p.ultimaDataSegura ? h('span', { class: x.sit.chave === 'vencido' ? 'data data-vencida' : 'data' }, br(x.p.ultimaDataSegura.comunicarAte)) : '—' },
-        { titulo: 'Situação', classe: 'col-situacao', valor: x => h('div', { class: 'situacao' }, h('span', { class: `selo-situacao etq-${SIT_FERIAS[x.sit.chave].cor}`, title: x.sit.detalhe || '' }, SIT_FERIAS[x.sit.chave].rotulo), x.sit.detalhe ? h('div', { class: 'situacao-detalhe' }, x.sit.detalhe) : null) },
-        { titulo: 'Ação', classe: 'col-acao', valor: x => x.p.completo && x.p.saldo > 0 ? h('button', { class: 'botao-programar', onclick: ev => { ev.stopPropagation(); programarFerias(x.f, x.p); } }, 'Programar') : '' },
-      ], linhas, null, { classe: 'tabela-ferias tabela-cartoes' })];
+        { titulo: 'Funcionário', valor: x => h('div', {}, h('a', { href: `#funcionarios/${x.f.id}` }, x.f.nome), h('div', { class: 'muted' }, nomeEst(x.f.estabelecimento_id))) },
+        { titulo: 'Período aquisitivo', valor: x => h('span', { class: 'periodo' }, data(x.p.inicio), h('span', { class: 'muted' }, ' a '), data(x.p.fim)) },
+        { titulo: 'Saldo', valor: x => x.p.completo ? h('span', { class: 'saldo' }, h('strong', {}, x.p.saldo), h('span', { class: 'muted' }, ` / ${x.p.direito} dias`)) : h('span', { class: 'muted' }, 'em aquisição') },
+        { titulo: 'Fim do concessivo', valor: x => data(x.p.fimConcessivo) },
+        { titulo: 'Último início seguro', valor: x => x.p.ultimaDataSegura ? data(x.p.ultimaDataSegura.inicio) : '—' },
+        { titulo: 'Comunicar até', valor: x => x.p.ultimaDataSegura ? h('span', { class: x.sit.chave === 'vencido' ? 'data data-vencida' : 'data' }, br(x.p.ultimaDataSegura.comunicarAte)) : '—' },
+        { titulo: 'Situação', valor: x => h('div', {}, etiqueta(SIT_FERIAS[x.sit.chave].rotulo, SIT_FERIAS[x.sit.chave].cor), detalhe(x.sit.detalhe)) },
+        { titulo: 'Ação', valor: x => x.p.completo && x.p.saldo > 0 ? botaoAcao('Programar', () => programarFerias(x.f, x.p)) : '' },
+      ], linhas)];
   },
 
   async competencias() {
@@ -197,7 +210,7 @@ const TELAS = {
             { titulo: 'Essenciais abaixo', valor: i => i.essenciaisAbaixo.join(', ') || '—' }], m.individual)));
     };
     est.onchange = carregar; await carregar();
-    return [h('h1', {}, 'Matriz de competências'), h('div', { class: 'linha-acoes' }, est, h('a', { href: '/api/relatorios/exportar/equipe?formato=xlsx' }, 'Exportar visão da equipe (sem notas individuais)')), cont];
+    return [h('h1', {}, 'Matriz de competências'), h('div', { class: 'linha-acoes filtros' }, est, h('a', { href: '/api/relatorios/exportar/equipe?formato=xlsx' }, 'Exportar visão da equipe (sem notas individuais)')), cont];
   },
 
   async equipes() {
@@ -214,7 +227,7 @@ const TELAS = {
         Object.keys(s.sugestao || {}).length ? h('button', { class: 'primario', onclick: async () => { if (!confirm('Aplicar esta divisão de times? A decisão fica registrada na auditoria.')) return; await api('POST', '/api/equipes/aplicar', { divisao: s.sugestao }); toast('Times aplicados.'); carregar(); } }, 'Aprovar e aplicar') : null);
     };
     est.onchange = carregar; await carregar();
-    return [h('h1', {}, 'Composição dos times do almoço'), h('div', { class: 'linha-acoes' }, est), cont];
+    return [h('h1', {}, 'Composição dos times do almoço'), h('div', { class: 'linha-acoes filtros' }, est), cont];
   },
 
   async academia() {
@@ -235,7 +248,7 @@ const TELAS = {
             { titulo: 'Status', valor: q => etiqueta(STATUS_Q[q.status], q.status === 'aprovado' ? 'verde' : null) }, { titulo: '', valor: q => acoesStatus('questoes', q, carregar) }], qs, verQuestao)));
     };
     modulo.onchange = status.onchange = carregar; await carregar();
-    return [h('h1', {}, 'Academia Mundial'), h('div', { class: 'linha-acoes' }, modulo, status,
+    return [h('h1', {}, 'Academia Mundial'), h('div', { class: 'linha-acoes filtros' }, modulo, status,
       h('button', { onclick: verMetodo }, 'Método de atendimento'), h('button', { onclick: verChecklist }, 'Checklist de observação')), cont];
   },
 
@@ -258,7 +271,7 @@ const TELAS = {
       { titulo: 'Funcionário', valor: p => p.nome }, { titulo: 'Módulo', valor: p => p.modulo }, { titulo: 'Tipo', valor: p => p.tipo },
       { titulo: 'Status', valor: p => etiqueta(p.status.replace('_', ' '), p.status === 'finalizada' ? 'verde' : p.status === 'agendada' ? 'azul' : null) },
       { titulo: 'Disponível em', valor: p => br(p.disponivel_em) }, { titulo: 'Nota', valor: p => EU.usuario.papel === 'avaliador' ? '—' : p.nota != null ? `${p.nota}%` : '—' },
-      { titulo: '', valor: p => ['disponivel', 'em_andamento'].includes(p.status) && EU.usuario.papel !== 'avaliador' ? h('button', { onclick: ev => { ev.stopPropagation(); gerarCodigo(p.funcionario_id, p.id); } }, 'Código de acesso') : '' },
+      { titulo: '', valor: p => ['disponivel', 'em_andamento'].includes(p.status) && EU.usuario.papel !== 'avaliador' ? botaoAcao('Código de acesso', () => gerarCodigo(p.funcionario_id, p.id)) : '' },
     ], provas)));
     return blocos;
   },
@@ -275,10 +288,10 @@ const TELAS = {
     const lista = await api('GET', '/api/certificados');
     const blocos = [h('h1', {}, 'Certificados'), h('p', { class: 'muted' }, 'Certificação interna e não acadêmica. Numeração global AM-AAAA-NNNNNN, sem reutilização. Validação pública mostra somente o mínimo necessário.')];
     if (EU.usuario.papel === 'admin') blocos.push(h('div', { class: 'linha-acoes' }, h('button', { class: 'primario', onclick: emitirCertificado }, 'Emitir certificado'), h('button', { onclick: verLivro }, 'Livro de registro')));
-    blocos.push(tabela([{ titulo: 'Número', valor: c => c.numero }, { titulo: 'Funcionário', valor: c => c.nome_funcionario }, { titulo: 'Certificação', valor: c => c.titulo },
-      { titulo: 'Carga', valor: c => `${c.carga_horaria} h` }, { titulo: 'Status', valor: c => etiqueta(c.status, c.status === 'emitido' ? 'verde' : 'vermelho') },
-      { titulo: '', valor: c => h('span', {}, h('a', { href: `/api/certificados/${c.numero}/pdf`, target: '_blank' }, 'PDF'), ' · ', h('a', { href: `/api/certificados/${c.numero}/pdf?segunda_via=1`, target: '_blank' }, '2ª via'),
-        EU.usuario.papel === 'admin' && c.status === 'emitido' ? [' · ', h('a', { href: '#', onclick: ev => { ev.preventDefault(); cancelarCertificado(c); } }, 'Cancelar')] : null) }], lista));
+    blocos.push(tabela([{ titulo: 'Número', tipo: 'codigo', valor: c => c.numero }, { titulo: 'Funcionário', valor: c => c.nome_funcionario }, { titulo: 'Certificação', valor: c => c.titulo },
+      { titulo: 'Carga', valor: c => `${c.carga_horaria} h` }, { titulo: 'Status', valor: c => etiqueta(c.status === 'emitido' ? 'Emitido' : 'Cancelado', c.status === 'emitido' ? 'verde' : 'vermelho') },
+      { titulo: '', valor: c => [h('a', { class: 'botao', href: `/api/certificados/${c.numero}/pdf`, target: '_blank', rel: 'noopener' }, 'PDF'), h('a', { class: 'botao', href: `/api/certificados/${c.numero}/pdf?segunda_via=1`, target: '_blank', rel: 'noopener' }, '2ª via'),
+        EU.usuario.papel === 'admin' && c.status === 'emitido' ? botaoAcao('Cancelar', () => cancelarCertificado(c), { classe: 'perigo' }) : null] }], lista));
     return blocos;
   },
 
@@ -330,7 +343,7 @@ const TELAS = {
       h('div', { class: 'cartao' }, h('h2', {}, 'Meu plano de desenvolvimento'), planoView(p.plano)),
       h('div', { class: 'cartao' }, h('h2', {}, 'Agenda'), tabela([{ titulo: 'Quando', valor: a => brHora(a.inicio) }, { titulo: 'Atividade', valor: a => a.titulo }], p.agenda)),
       h('div', { class: 'cartao' }, h('h2', {}, 'Próximas avaliações'), tabela([{ titulo: 'Módulo', valor: x => x.modulo }, { titulo: 'Status', valor: x => x.status }, { titulo: 'Disponível em', valor: x => br(x.disponivelEm) }], p.proximasAvaliacoes)),
-      h('div', { class: 'cartao' }, h('h2', {}, 'Certificados'), tabela([{ titulo: 'Número', valor: c => c.numero }, { titulo: 'Certificação', valor: c => c.titulo }, { titulo: '', valor: c => h('a', { href: `/api/meu/certificados/${c.numero}/pdf`, target: '_blank' }, 'Baixar PDF') }], p.certificados)),
+      h('div', { class: 'cartao' }, h('h2', {}, 'Certificados'), tabela([{ titulo: 'Número', tipo: 'codigo', valor: c => c.numero }, { titulo: 'Certificação', valor: c => c.titulo }, { titulo: '', valor: c => h('a', { class: 'botao', href: `/api/meu/certificados/${c.numero}/pdf`, target: '_blank', rel: 'noopener' }, 'Baixar PDF') }], p.certificados)),
       h('div', { class: 'cartao' }, h('h2', {}, 'Pedir revisão de um resultado'), (() => {
         const t = h('textarea', { placeholder: 'Explique o que você gostaria que fosse revisto.' });
         return h('div', {}, t, h('div', { class: 'linha-acoes' }, h('button', { onclick: async () => { try { await api('POST', '/api/meu/revisao', { texto: t.value }); toast('Pedido enviado.'); recarregar(); } catch (e) { toast(erroTexto(e)); } } }, 'Enviar pedido')),
@@ -359,12 +372,12 @@ async function telaFuncionario(id) {
     tabela([{ titulo: 'Competência', valor: i => i.competencia }, { titulo: 'Classificação', valor: i => CLASS[i.classificacao] }, { titulo: 'Meta', valor: i => i.meta },
       { titulo: 'Nível', valor: i => i.nivel ?? '—' }, { titulo: 'Situação', valor: i => etiqueta(...SIT[i.situacao]) }], comp.itens)));
   blocos.push(h('div', { class: 'cartao' }, h('h2', {}, 'Plano de desenvolvimento'), planoView(plano)));
-  blocos.push(h('div', { class: 'cartao' }, h('h2', {}, 'Férias'), tabela([{ titulo: 'Período', valor: p => `${br(p.inicio)} a ${br(p.fim)}` }, { titulo: 'Saldo', valor: p => p.completo ? `${p.saldo}/${p.direito}` : 'Em aquisição' },
+  blocos.push(h('div', { class: 'cartao' }, h('h2', {}, 'Férias'), tabela([{ titulo: 'Período', valor: p => h('span', { class: 'periodo' }, h('span', { class: 'data' }, br(p.inicio)), h('span', { class: 'muted' }, ' a '), h('span', { class: 'data' }, br(p.fim))) }, { titulo: 'Saldo', valor: p => p.completo ? `${p.saldo} / ${p.direito} dias` : 'em aquisição' },
     { titulo: 'Programadas', valor: p => p.ferias.filter(x => x.status !== 'cancelada').map(x => `${br(x.inicio)} (${x.dias}d, ${x.status})${x.revisao_administrativa ? ' ⚠ revisão' : ''}`).join('; ') || '—' },
-    { titulo: 'Alerta', valor: p => p.alerta ? etiqueta(p.alerta.texto, p.alerta.cor) : '' },
-    { titulo: '', valor: p => p.completo && p.saldo > 0 ? h('button', { onclick: () => programarFerias(f, p) }, 'Programar') : '' }], situ)));
+    { titulo: 'Situação', valor: p => { const sit = situacaoFerias(p); return h('div', {}, etiqueta(SIT_FERIAS[sit.chave].rotulo, SIT_FERIAS[sit.chave].cor), detalhe(sit.detalhe)); } },
+    { titulo: '', valor: p => p.completo && p.saldo > 0 ? botaoAcao('Programar', () => programarFerias(f, p)) : '' }], situ)));
   if (acomp.length) blocos.push(h('div', { class: 'cartao' }, h('h2', {}, 'Acompanhamento de integração'), tabela([{ titulo: 'Marco', valor: a => `${a.marco_dias} dias` }, { titulo: 'Previsto', valor: a => br(a.previsto_em) }, { titulo: 'Status', valor: a => a.status },
-    { titulo: '', valor: a => a.status === 'previsto' ? h('button', { onclick: async () => { const obs = prompt('Observação do acompanhamento:') ?? ''; await api('POST', `/api/acompanhamentos/${a.id}`, { status: 'realizado', observacao: obs }); recarregar(); } }, 'Registrar realizado') : '' }], acomp)));
+    { titulo: '', valor: a => a.status === 'previsto' ? botaoAcao('Registrar realizado', async () => { const obs = prompt('Observação do acompanhamento:') ?? ''; await api('POST', `/api/acompanhamentos/${a.id}`, { status: 'realizado', observacao: obs }); recarregar(); }) : '' }], acomp)));
   if (carreira) blocos.push(h('div', { class: 'cartao' }, h('h2', {}, 'Carreira (sugestão — decisão humana obrigatória)'), h('pre', { class: 'corpo' }, carreiraTexto(carreira)),
     papel === 'admin' ? h('button', { onclick: () => decidirCarreira(f) }, 'Registrar decisão administrativa') : null));
   return blocos;

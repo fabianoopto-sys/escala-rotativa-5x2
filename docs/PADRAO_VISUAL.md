@@ -1,0 +1,66 @@
+# PADRÃO VISUAL — Plataforma Mundial
+
+Fonte única: `plataforma/publico/estilo.css` (tokens + componentes) e `plataforma/publico/comum.js` (componentes JS). Não criar CSS por tela; reutilizar os componentes abaixo.
+
+## 1. Tokens (cores e espaçamento)
+
+| Uso | Token | Observação |
+|---|---|---|
+| Texto / secundário | `--tinta` / `--suave` (#5f5849) | contraste ≥ 4,5:1 sobre o papel |
+| Institucional Mundial | `--ouro`, `--ouro-escuro` | marca, botões de ação, Missão Mundial |
+| Loja 1 / Loja 2 | `--loja-1` #2563EB / `--loja-2` #0D9488 | identidade da loja; **nunca** usadas como cor de alerta |
+| Prioridade de alerta | `--vermelho` urgente • `--laranja` atenção • `--azul` informativo • `--verde` em dia | semântica fixa, com rótulo textual sempre |
+| Fundos claros | `--fundo-*` | selos e cartões coloridos |
+| Espaço | `--esp-1..5` (.25 → 1,5 rem) | não usar valores soltos |
+| Alvo de toque | `--alvo` 40 px (44 px em `pointer: coarse`) | botões, selects, links de tabela |
+
+Cor do estabelecimento vem do cadastro (`estabelecimentos.cor`) e é aplicada pela variável `--cor-loja` no elemento (`style="--cor-loja: …"`). Sempre acompanhada do nome da loja.
+
+## 2. Tipografia
+
+Fonte do sistema, 15 px, `line-height 1.45`. h1 1,35 rem • h2 1,12 rem • h3 1 rem. Secundário: `.muted` (0,85 rem) e `.detalhe` (0,75 rem).
+
+## 3. Valores que nunca quebram
+
+`.data` (DD/MM/AAAA), horários HH:MM, `.codigo` (AM-AAAA-NNNNNN, monoespaçado), `.nowrap`, números com `tabular-nums`. Períodos: `span.periodo` com duas `.data` (quebra só entre as datas). Valores monetários: `R$ 1.234,56` em `.nowrap`.
+
+## 4. Botões
+
+| Classe | Uso |
+|---|---|
+| `button` / `a.botao` | padrão (inline-flex, uma linha, altura `--alvo`) |
+| `.primario` | ação principal do formulário/diálogo |
+| `.perigo` | cancelar/excluir |
+| `.botao-acao` (via `botaoAcao()`) | ação de linha de tabela; largura mínima 118 px |
+
+## 5. Selos e alertas
+
+- `etiqueta(texto, cor)` → `span.selo.selo-{vermelho|laranja|azul|verde|neutro}`: texto curto; o texto longo vai em `detalhe()` logo abaixo.
+- Alerta: `alertaCartao()` — borda pela prioridade, selo da prioridade + selo da categoria, título, descrição, sugestão. Central de alertas agrupa por prioridade (Urgente → Em dia) e filtra por prioridade e categoria.
+
+## 6. Tabela padrão (`tabela(colunas, linhas, aoClicar, opcoes)`)
+
+O tipo da coluna é inferido pelo título (ou `tipo:` explícito): `principal` (1ª), `data`, `periodo`, `num`, `codigo`, `status`, `acao`, `texto`. Datas/números/códigos ficam centralizados e sem quebra; ação ocupa a largura mínima.
+
+Cartões automáticos (`.modo-cartao`) quando a **largura do contêiner** fica abaixo do limite do porte: `largo` (≥ 6 colunas) < 1000 px • `medio` (4–5) < 720 px • `curto` (≤ 3) < 460 px. Em cartão, cada célula mostra o rótulo (`data-rotulo`) e o valor na mesma linha; conteúdo longo (com `.detalhe`, listas, barras ou `.col-longo`) empilha.
+
+## 7. Formulários, filtros e diálogos
+
+`campo(rótulo, elemento)` para todo campo. Barra de filtros: `div.linha-acoes.filtros` (selects flexíveis 200–320 px). Diálogo: `dialogo(título, corpo, ações)`; altura máx. 92 vh, rodapé de ações fixo (sticky).
+
+## 8. Estabelecimentos e Evolution
+
+- Seletor global no cabeçalho (`select#seletor-loja`): Consolidado / cada loja. Persistido em `localStorage` (`pm_estabelecimento`) e na preferência do usuário no servidor.
+- Bloco por loja: `section.bloco-loja` com faixa superior na cor da loja, título com escudo (`.escudo`) e nome; recolhível (`details`).
+- Evolution: anel de progresso (`.anel`, `conic-gradient`), barra (`.barra-progresso`), medalha (`.medalha`, bloqueada em cinza com rótulo "Bloqueada"), nível (`.nivel-{bronze…excelencia}`). Animações só com `prefers-reduced-motion: no-preference`.
+- Intensidade: alta (Evolution, Academia, Passaporte), moderada (Painel), discreta (Férias, Ponto, Sistema — sem elementos de jogo).
+
+## 9. Acessibilidade e toque
+
+Contraste WCAG AA (verificado automaticamente); `:focus-visible` com contorno azul de 3 px; linhas clicáveis acessíveis por teclado (Enter); alvos ≥ 44 px em telas de toque; nada depende só da cor.
+
+## 10. Aparelhos de referência e teste
+
+Notebook 1366×768 e 1280×800 • iPad 820×1180 / 1180×820 • Galaxy Tab A9 ~600×1000 • A9+ ~800×1280 • celular 390×844 • 320 px mínimo.
+
+`python -X utf8 testes/plataforma_ux.py [--detalhar]` percorre todas as telas e diálogos por perfil nesses aparelhos e reprova: rolagem lateral, botão quebrado, alvo de toque < 40 px, data/código/valor quebrado, contraste < AA, erro de JavaScript. Faz parte de `testes/rodar_todos.py`.

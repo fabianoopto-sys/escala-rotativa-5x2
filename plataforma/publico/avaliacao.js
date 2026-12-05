@@ -39,7 +39,7 @@ function autoavaliacao() {
   const blocos = ESTADO.competencias.map(c => {
     const botoes = niveis.map(([n, d]) => h('button', { type: 'button', title: d.descricao || '', onclick: () => { escolhas[c.id] = { nivel: Number(n) }; marcar(); } }, n));
     const naoSei = h('button', { type: 'button', onclick: () => { escolhas[c.id] = { nao_sei: true }; marcar(); } }, 'Não sei avaliar');
-    const marcar = () => { botoes.forEach((b, i) => b.classList.toggle('marcada', escolhas[c.id]?.nivel === i + 1)); naoSei.classList.toggle('marcada', !!escolhas[c.id]?.nao_sei); botoes.concat(naoSei).forEach(b => b.classList.toggle('alternativa', false)); botoes.concat(naoSei).forEach(b => b.style.background = b.classList.contains('marcada') ? '#fbf2dc' : ''); };
+    const marcar = () => { botoes.forEach((b, i) => { b.classList.toggle('marcada', escolhas[c.id]?.nivel === i + 1); b.setAttribute('aria-pressed', String(escolhas[c.id]?.nivel === i + 1)); }); naoSei.classList.toggle('marcada', !!escolhas[c.id]?.nao_sei); naoSei.setAttribute('aria-pressed', String(!!escolhas[c.id]?.nao_sei)); };
     return h('div', { class: 'cartao' }, h('h3', {}, c.nome), c.descricao ? h('p', { class: 'muted' }, c.descricao) : null, h('div', { class: 'escala' }, botoes), h('div', { class: 'linha-acoes' }, naoSei));
   });
   tela(h('h1', {}, `Olá, ${ESTADO.nome}!`), h('h2', {}, 'Etapa 1 — Autoavaliação'),

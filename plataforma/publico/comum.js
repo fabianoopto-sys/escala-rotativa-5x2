@@ -39,16 +39,41 @@ const PM = (() => {
     d.addEventListener('close', () => d.remove());
     document.body.append(d); d.showModal(); return d;
   }
-  const etiqueta = (texto, cor) => h('span', { class: `etiqueta${cor ? ' etq-' + cor : ''}` }, texto);
-  // opcoes.classe: classe extra da tabela (ex.: 'tabela-cartoes' vira cartões no celular). Coluna: { titulo, valor, classe }.
+  // Selo único para situação/prioridade/categoria. Cores: vermelho (urgente), laranja (atenção), azul (informativo/revisão), verde (em dia), neutro.
+  const etiqueta = (texto, cor) => h('span', { class: `selo selo-${cor || 'neutro'}` }, texto);
+  const detalhe = texto => texto ? h('div', { class: 'detalhe' }, texto) : null;
+  // Botão de ação dentro de tabela/cartão: não dispara o clique da linha, nunca quebra texto.
+  const botaoAcao = (rotulo, fn, extra = {}) => h('button', { class: `botao-acao${extra.classe ? ' ' + extra.classe : ''}`, type: 'button', onclick: ev => { ev.stopPropagation(); fn(ev); } }, rotulo);
+  // Tipo da coluna (define alinhamento, quebra e rótulo no modo cartão). Explícito em c.tipo ou deduzido do título.
+  const TIPO_POR_TITULO = [
+    [/^(quando|data|previsto|finalizada|disponível em|concluído em|emitido|fim do concessivo|último início seguro|comunicar até|admissão)$/i, 'data'],
+    [/^(período|período aquisitivo)$/i, 'periodo'],
+    [/^(nota|saldo|carga|tentativas|autônomos|abaixo da meta|não avaliados|exigida por|meta|nível|avaliadas|minutos|dif\.|time|marco)$/i, 'num'],
+    [/^(número|código|login)$/i, 'codigo'],
+    [/^(status|situação|alerta|risco|conclusão|necessidade|ativo|perfil|canal|tipo|classificação)$/i, 'status'],
+    [/^(ação|)$/i, 'acao'],
+  ];
+  const tipoColuna = (c, i) => c.tipo || (i === 0 ? 'principal' : (TIPO_POR_TITULO.find(([re]) => re.test(c.titulo || '')) || [, 'texto'])[1]);
+  // Tabela padrão. Quando o espaço disponível (não a tela) fica abaixo do limite do porte, vira cartões (classe .modo-cartao).
+  // Porte: 'largo' (≥6 colunas, < 1000 px), 'medio' (4–5, < 720 px), 'curto' (≤3, < 460 px).
+  const LIMITE_CARTAO = { largo: 1000, medio: 720, curto: 460 };
+  const observador = typeof ResizeObserver === 'function' ? new ResizeObserver(itens => {
+    for (const it of itens) it.target.classList.toggle('modo-cartao', it.contentRect.width < LIMITE_CARTAO[it.target.dataset.porte]);
+  }) : null;
   function tabela(colunas, linhas, aoClicar, opcoes = {}) {
-    return h('div', { class: 'tabela-rolagem' }, h('table', { class: opcoes.classe || null },
-      h('thead', {}, h('tr', {}, colunas.map(c => h('th', { class: c.classe || null, scope: 'col' }, c.titulo)))),
-      h('tbody', {}, linhas.length ? linhas.map(l => h('tr', { class: aoClicar ? 'clicavel' : null, onclick: aoClicar ? () => aoClicar(l) : null }, colunas.map(c => h('td', { class: c.classe || null, 'data-rotulo': c.titulo || null }, c.valor(l))))) : h('tr', {}, h('td', { colSpan: colunas.length, class: 'muted' }, 'Nenhum registro.')))));
+    const tipos = colunas.map(tipoColuna);
+    const porte = opcoes.cartoes || (colunas.length >= 6 ? 'largo' : colunas.length >= 4 ? 'medio' : 'curto');
+    const cls = (i) => [`col-${tipos[i]}`, colunas[i].classe].filter(Boolean).join(' ');
+    const caixa = h('div', { class: 'tabela-rolagem', dataset: { porte } }, h('table', { class: ['tabela', opcoes.classe].filter(Boolean).join(' ') },
+      h('thead', {}, h('tr', {}, colunas.map((c, i) => h('th', { class: cls(i), scope: 'col' }, c.titulo)))),
+      h('tbody', {}, linhas.length ? linhas.map(l => h('tr', { class: aoClicar ? 'clicavel' : null, tabIndex: aoClicar ? 0 : null, onclick: aoClicar ? () => aoClicar(l) : null, onkeydown: aoClicar ? ev => { if (ev.key === 'Enter') aoClicar(l); } : null },
+        colunas.map((c, i) => h('td', { class: cls(i), 'data-rotulo': c.titulo || null }, c.valor(l))))) : h('tr', { class: 'vazio' }, h('td', { colSpan: colunas.length, class: 'muted' }, 'Nenhum registro.')))));
+    if (observador) observador.observe(caixa);
+    return caixa;
   }
   function campo(rotulo, el) { return h('div', {}, h('label', {}, rotulo), el); }
   function opcoes(lista, valor, vazio) { return [vazio != null ? h('option', { value: '' }, vazio) : null, ...lista.map(([v, t]) => h('option', { value: v, selected: String(v) === String(valor ?? '') }, t))]; }
   // replaceChildren converteria null em texto "null": filtra antes.
   const trocar = (el, ...filhos) => el.replaceChildren(...filhos.flat(Infinity).filter(x => x != null && x !== false));
-  return { trocar, api, h, br, brHora, toast, erroTexto, dialogo, etiqueta, tabela, campo, opcoes, definirCsrf };
+  return { trocar, api, h, br, brHora, toast, erroTexto, dialogo, etiqueta, detalhe, botaoAcao, tabela, campo, opcoes, definirCsrf };
 })();

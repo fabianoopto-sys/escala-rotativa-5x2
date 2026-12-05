@@ -202,13 +202,13 @@ def main():
             print("Tela de férias (layout)")
             for w, hgt in [(390, 844), (768, 1024), (1024, 768), (1366, 768)]:
                 ctx = nav.new_context(viewport={"width": w, "height": hgt}); pg = ctx.new_page()
-                entrar(pg, "admin"); pg.goto(f"{BASE}/#ferias"); pg.wait_for_selector(".botao-programar")
+                entrar(pg, "admin"); pg.goto(f"{BASE}/#ferias"); pg.wait_for_selector(".botao-acao")
                 m = pg.evaluate("""() => {
                   const lh = el => parseFloat(getComputedStyle(el).lineHeight) || parseFloat(getComputedStyle(el).fontSize) * 1.45;
-                  const bot = [...document.querySelectorAll('.botao-programar')], t = document.querySelector('.tabela-rolagem');
+                  const bot = [...document.querySelectorAll('.botao-acao')], t = document.querySelector('.tabela-rolagem');
                   return { botaoQuebrado: bot.filter(b => b.getBoundingClientRect().height > 50).length, botaoEstreito: bot.filter(b => b.getBoundingClientRect().width < 110).length,
                            dataQuebrada: [...document.querySelectorAll('.data')].filter(d => d.getBoundingClientRect().height > lh(d) * 1.5).length,
-                           rolagem: t.scrollWidth - t.clientWidth, selos: document.querySelectorAll('.col-situacao .selo-situacao').length };
+                           rolagem: t.scrollWidth - t.clientWidth, selos: document.querySelectorAll('.col-status .selo').length };
                 }""")
                 checar(m["botaoQuebrado"] == 0 and m["botaoEstreito"] == 0, f"férias {w}px: botão Programar em uma linha e ≥110px")
                 checar(m["dataQuebrada"] == 0, f"férias {w}px: nenhuma data quebrada")
