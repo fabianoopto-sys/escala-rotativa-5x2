@@ -1,11 +1,16 @@
 """Testes E2E (dados fictícios) da Escala Rotativa 5x2 v2.30.
 Uso: python3 -I e2e.py <url> <pasta_capturas>
 """
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from comum import abrir_navegador, URL, servidor
 import json, sys, time
 from playwright.sync_api import sync_playwright
 
-URL = sys.argv[1]
-SHOTS = sys.argv[2]
+URL = sys.argv[1] if len(sys.argv) > 1 else URL
+SHOTS = sys.argv[2] if len(sys.argv) > 2 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "capturas")
+os.makedirs(SHOTS, exist_ok=True)
+if len(sys.argv) <= 1:
+    servidor()
 results = []
 
 def check(name, cond, detail=""):
@@ -47,7 +52,7 @@ def get_state(page):
     return page.evaluate("JSON.parse(localStorage.getItem('mundial_escalas_v2'))")
 
 with sync_playwright() as p:
-    browser = p.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--no-sandbox"])
+    browser = abrir_navegador(p)
     ctx = browser.new_context(viewport={"width": 1366, "height": 900}, locale="pt-BR", timezone_id="America/Sao_Paulo")
     page = ctx.new_page()
     errors = []
@@ -64,7 +69,8 @@ with sync_playwright() as p:
     st["specialModes"] = {"2026-12-24": "all", "2026-12-26": "none"}
     load_state(page, st)
     check("A0 página carrega sem erros de JS", not errors, "; ".join(errors[:3]))
-    check("A0 versão 2.35 no título", "2.35" in page.title())
+    _ver = page.evaluate("document.querySelector('meta[name=version]').content")
+    check(f"A0 versão {_ver} igual no meta, no título e no selo", _ver in page.title() and ("versão " + _ver) in page.inner_text(".pill"))
     banner = page.inner_text('#legalBanner')
     check("A0 banner legal mostra 44 h hoje e 42 h em 16/12/2026", "44 h" in banner and "16/12/2026" in banner, banner[:140])
     page.screenshot(path=f"{SHOTS}/desktop_equipe.png", full_page=False)

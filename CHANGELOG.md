@@ -1,5 +1,28 @@
 # Changelog — Escala Rotativa 5×2
 
+## 2.36 — 05/12/2026 (branch local v2.36-plataforma — BETA, não publicada)
+
+### Correções da 2.35
+- **Férias que começam ou terminam no meio da semana:** a pessoa não recebe mais 2 descansos nos dias que sobram (ex.: férias de quarta a domingo davam "Folga, Folga, Férias…"). A regra de semana parcial agora é **configurável e provisória** (Funcionamento e cobertura): *Proporcional* (padrão: 2 descansos com 6 dias fora da ausência, 1 com 2 a 5 dias, nenhum com 1 dia; os dias fechados sempre contam como descanso), *Integral* (regra da 2.35) ou *Somente dias fechados*.
+- **Revisão administrativa obrigatória:** toda semana parcial aparece como "⚠ Revisão administrativa", até a confirmação do escritório contábil e da CCT. As férias não são tratadas como substitutas automáticas do descanso.
+- **Times:** o limite de ausências passou a ser **por dia**. A coincidência só acontece nos dias estritamente necessários e de preferência junto de uma ausência que já existe, não de outra folga. As férias já cadastradas nunca contam como violação.
+- **Avisos fiéis ao algoritmo:** os avisos dos times são gerados a partir da escala final, com o dia, os nomes e o motivo (inevitável, com os números, ou ampliação necessária para a cobertura ou para as novatas). O texto antigo "continua sem coincidir" foi removido.
+- **Novatas:** se as veteranas do time estiverem de férias ou afastadas, a semana não é mais bloqueada; aparece um alerta para a gerência acompanhar. Se a falta de veterana vier de uma folga, continua sendo erro.
+- **Gerência:** o aviso cita quem está de férias quando o dia fica sem gerência.
+
+### Tipos de ausência
+- Cadastro de **Férias (V)**, **Licença / afastamento (L)** e ausências justificadas (**A**: dispensa autorizada, folga de banco de horas, treinamento externo, atestado e outra).
+- Férias e licenças tiram a pessoa do rodízio. As ausências justificadas contam como dia de expediente, como o feriado dispensado, e **não substituem o descanso semanal**.
+- Aparecem no calendário ("📋 Ausência"), na lista do dia, na escala semanal, no relatório e no CSV.
+- Aviso quando as férias não começam numa segunda-feira (dia preferencial).
+- Compatível com a 2.35: as férias continuam em `vacations`, e as demais ausências ficam no campo novo `absences`.
+
+### Testes
+- `testes/comum.py`: os testes rodam no Windows e no Linux (localiza o Chrome ou o Edge, saída em UTF-8 e servidor local automático).
+- `testes/rodar_todos.py`: executa toda a bateria.
+- `testes/v236_testes.py`: 29 verificações novas (férias no meio da semana, retorno de férias, regras configuráveis, dispensa, licença, novatas sem veterana, gerente de férias, Natal com férias simultâneas e times desequilibrados, cadastro pela interface).
+- Os 48 testes originais continuam aprovados.
+
 ## 2.35 — 04/12/2026 (branch v2.35-times-ferias — ainda não publicada)
 
 ### Times do atendimento, novatas e férias

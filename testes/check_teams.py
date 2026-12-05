@@ -1,3 +1,5 @@
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from comum import abrir_navegador, URL, servidor
 from playwright.sync_api import sync_playwright
 import json,sys
 VAC=len(sys.argv)>1 and sys.argv[1]=="ferias"
@@ -10,9 +12,10 @@ st={"employees":emps,"roles":[{"name":r,"group":"individual"} for r in mins],"co
 info={e["id"]:e for e in emps}
 def novice(e,date): return e["admission"]>="2026-06-04" and date < {"2026-10-04":"2027-04-04","2026-11-20":"2027-05-20"}.get(e["admission"],"0")
 import datetime as dt
+servidor()
 with sync_playwright() as p:
-    b=p.chromium.launch(executable_path="/usr/bin/google-chrome",args=["--no-sandbox"]);pg=b.new_page(viewport={"width":1366,"height":900});pg.on("dialog",lambda d:d.accept());errs=[];pg.on("pageerror",lambda e:errs.append(str(e)))
-    pg.goto("http://localhost:8765/index.html");pg.evaluate("async st=>{localStorage.clear();localStorage.setItem('mundial_escalas_v2',JSON.stringify(st));await new Promise(r=>{const q=indexedDB.deleteDatabase('escala_rotativa_dados_local_2_8');q.onsuccess=q.onerror=q.onblocked=()=>r()})}",st);pg.reload();pg.wait_for_timeout(500)
+    b=abrir_navegador(p);pg=b.new_page(viewport={"width":1366,"height":900});pg.on("dialog",lambda d:d.accept());errs=[];pg.on("pageerror",lambda e:errs.append(str(e)))
+    pg.goto(URL);pg.evaluate("async st=>{localStorage.clear();localStorage.setItem('mundial_escalas_v2',JSON.stringify(st));await new Promise(r=>{const q=indexedDB.deleteDatabase('escala_rotativa_dados_local_2_8');q.onsuccess=q.onerror=q.onblocked=()=>r()})}",st);pg.reload();pg.wait_for_timeout(500)
     print("Painel dos times:\n ",pg.inner_text('#teamsBoard').replace('\n',' | ')[:600])
     pg.click('[data-tab="scale"]');pg.fill('#periodStart','01/12/2026');pg.fill('#rangeEnd','31/01/2027');pg.click('#generatePeriod');pg.wait_for_selector('#legalDisclaimer[open]');pg.click('#legalConfirm');pg.wait_for_timeout(2500)
     print("\nAVISO:\n"+pg.inner_text('#periodNotice'))
@@ -39,9 +42,9 @@ with sync_playwright() as p:
             if row.count("F")!=2 or row.count("T")+row.count("H")!=5: probs.append((w["week"],"5x2",e["name"],"".join(row)))
     va=[ (w["week"],"".join(w["rows"]["e1"])) for w in sorted(data["weeks"].values(),key=lambda x:x["week"]) if "V" in w["rows"]["e1"]]
     print(f"\nSemanas salvas: {len(data['weeks'])} | dias com 2 ausentes no mesmo time: {coinc}")
-    print("Problemas:",probs[:8] or "nenhum")
+    print("Coincidências/problemas (com férias no time são esperadas e devem estar explicadas no aviso):",probs[:8] or "nenhum")
     if VAC: print("Linhas da Vend A (férias):",va)
     print("Erros JS:",errs)
-    pg.click('[data-tab="team"]');pg.locator('#teamsPanel').screenshot(path=f"shots/v235_times{'_ferias' if VAC else ''}.png")
-    pg.click('[data-tab="month"]');pg.evaluate("monthShown='2026-12';monthView='grid';drawMonth()");pg.wait_for_timeout(300);pg.locator('.month-main').screenshot(path=f"shots/v235_cal{'_ferias' if VAC else ''}.png")
+    pg.click('[data-tab="team"]');pg.locator('#teamsPanel').screenshot(path=os.path.join(os.path.dirname(os.path.abspath(__file__)),"capturas",f"v235_times{'_ferias' if VAC else ''}.png"))
+    pg.click('[data-tab="month"]');pg.evaluate("monthShown='2026-12';monthView='grid';drawMonth()");pg.wait_for_timeout(300);pg.locator('.month-main').screenshot(path=os.path.join(os.path.dirname(os.path.abspath(__file__)),"capturas",f"v235_cal{'_ferias' if VAC else ''}.png"))
     b.close()
