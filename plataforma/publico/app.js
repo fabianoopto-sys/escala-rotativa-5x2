@@ -1,7 +1,7 @@
 'use strict';
 // Plataforma Mundial — interface administrativa (SPA por hash, sem bibliotecas).
 const { trocar, api, h, br, brHora, toast, erroTexto, dialogo, etiqueta, detalhe, botaoAcao, tabela, campo, opcoes } = PM;
-const VERSAO = '0.2.0-beta';
+const VERSAO = '0.3.0-beta';
 let EU = null, ESTRUTURA = null;
 const raiz = () => document.getElementById('raiz');
 const COR_ROTULO = { vermelho: 'Urgente', laranja: 'Atenção', azul: 'Informativo', verde: 'Em dia' };
@@ -459,6 +459,7 @@ async function telaFuncionario(id) {
     tabela([{ titulo: 'Competência', valor: i => i.competencia }, { titulo: 'Classificação', valor: i => CLASS[i.classificacao] }, { titulo: 'Meta', valor: i => i.meta },
       { titulo: 'Nível', valor: i => i.nivel ?? '—' }, { titulo: 'Situação', valor: i => etiqueta(...SIT[i.situacao]) }], comp.itens)));
   blocos.push(h('div', { class: 'cartao' }, h('h2', {}, 'Plano de desenvolvimento'), planoView(plano)));
+  blocos.push(linhaDoTempoCartao(f));
   const ev = await api('GET', `/api/evolution/funcionario/${id}`).catch(() => null);
   if (ev) blocos.push(evolutionIndividual(ev));
   blocos.push(h('div', { class: 'cartao' }, h('h2', {}, 'Férias'), tabela([{ titulo: 'Período', valor: p => h('span', { class: 'periodo' }, h('span', { class: 'data' }, br(p.inicio)), h('span', { class: 'muted' }, ' a '), h('span', { class: 'data' }, br(p.fim))) }, { titulo: 'Saldo', valor: p => p.completo ? `${p.saldo} / ${p.direito} dias` : 'em aquisição' },

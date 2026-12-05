@@ -5,6 +5,7 @@ const { erro } = require('../http');
 const D = require('../util/datas');
 const R = require('./evolution_regras');
 const CR = require('./competencias_regras');
+const H = require('./historico');
 
 // ---------- Parâmetros (versionados; nunca alterados) ----------
 function parametros(db) {
@@ -50,6 +51,11 @@ function encerrarTemporada(db, id, usuarioId) {
   return { ok: true };
 }
 const resumoCongelado = res => ({ calculadoEm: res.calculadoEm, parametrosVersao: res.parametros.versao, lojas: res.lojas.map(l => ({ id: l.id, nome: l.nome, cor: l.cor, idx: { ...l.idx, porFuncao: undefined }, missoes: l.missoes, pontos: l.pontos })), reconhecimentos: res.reconhecimentos, missaoMundial: res.missaoMundial });
+// Registro estável do resultado de uma loja (fechamento mensal): denominadores, indicadores, pesos, cobertura e exclusões.
+const resultadoLoja = (l, P) => ({ iem: l.idx.iem, status: l.idx.status, faixa: l.idx.faixa, confiabilidade: l.idx.confiabilidade, participantes: l.idx.participantes, elegiveis: l.idx.elegiveis,
+  excluidos: l.idx.excluidos, avaliacoes: l.idx.avaliacoes, transferidos: l.idx.transferidos, desligadosNoPeriodo: l.idx.desligadosNoPeriodo, coberturaMedia: l.idx.coberturaMedia,
+  pesosDisponiveis: l.idx.pesosDisponiveis, pesos: P.pesos, indicadores: l.idx.indicadores, padronizado: l.idx.padronizado || null,
+  porFuncao: Object.fromEntries(Object.entries(l.idx.porFuncao || {}).map(([f, v]) => [f, { n: v.n, indice: v.indice }])) });
 
 // ---------- Elegibilidade (histórico somente de inclusão; sem efeito retroativo) ----------
 function registrarElegibilidade(db, c, usuarioId, hoje = D.hoje()) {
@@ -87,20 +93,28 @@ function lojasVisiveis(db, ids) {
   return ids ? todas.filter(l => ids.includes(l.id)) : todas;
 }
 // Dias efetivamente disponíveis no período (até hoje): desconta férias e afastamentos/licenças/atestados — ninguém é penalizado por eles.
-function participacao(db, f, ini, fim) {
-  const a = f.admissao && f.admissao > ini ? f.admissao : ini;
-  if (a > fim) return { fracao: 0, dias: 0, total: 0 };
-  const total = D.diasEntre(ini, fim) + 1, janela = D.diasEntre(a, fim) + 1;
+// Com lotação (histórico): só contam os dias de vínculo ativo — admissão, desligamento e readmissão respeitados.
+function participacao(db, f, ini, fim, lot = null) {
+  const a = lot ? (lot.primeiroDiaAtivo > ini ? lot.primeiroDiaAtivo : ini) : f.admissao && f.admissao > ini ? f.admissao : ini;
+  const b = lot ? (lot.ultimoDiaAtivo < fim ? lot.ultimoDiaAtivo : fim) : fim;
+  if (a > b) return { fracao: 0, dias: 0, total: D.diasEntre(ini, fim) + 1 };
+  const total = D.diasEntre(ini, fim) + 1;
   const fora = new Set();
-  const marcar = (i, n) => { for (let d = i, k = 0; k < n; k++, d = D.somarDias(d, 1)) if (d >= a && d <= fim) fora.add(d); };
+  if (lot) for (let d = a; d <= b; d = D.somarDias(d, 1)) if (!lot.ativoEm(d)) fora.add(d);
+  const janela = D.diasEntre(a, b) + 1;
+  const marcar = (i, n) => { for (let d = i, k = 0; k < n; k++, d = D.somarDias(d, 1)) if (d >= a && d <= b) fora.add(d); };
   for (const fe of db.prepare("SELECT inicio, dias FROM ferias WHERE funcionario_id = ? AND status <> 'cancelada'").all(f.id)) marcar(fe.inicio, fe.dias);
   for (const au of db.prepare("SELECT inicio, fim FROM ausencias WHERE funcionario_id = ? AND tipo IN ('licenca','afastamento','atestado')").all(f.id)) marcar(au.inicio, D.diasEntre(au.inicio, au.fim) + 1);
   const dias = Math.max(0, janela - fora.size);
   return { fracao: total ? dias / total : 0, dias, total, ausente: fora.size };
 }
+// Participantes por LOTAÇÃO HISTÓRICA: cada pessoa conta uma única vez no período, na loja onde passou mais dias ativos
+// (transferência no meio da temporada não duplica), com a função vigente no último dia ativo. Desligados entram nos períodos em que
+// estiveram ativos (resultados preservados), com os dados até o último dia de vínculo.
 function montarParticipantes(db, t, lojaIds, P, hoje = D.hoje()) {
   const ref = t ? (t.fim < hoje ? t.fim : hoje) : hoje, ini = t ? t.inicio : D.somarMeses(hoje, -3);
-  const lojas = lojasVisiveis(db, lojaIds);
+  const lojas = lojasVisiveis(db, lojaIds), idsLojas = new Set(lojas.map(l => l.id));
+  const historicos = H.carregarTodos(db);
   const funcoes = db.prepare('SELECT * FROM funcoes').all(), fnome = id => funcoes.find(x => x.id === id);
   const extras = db.prepare('SELECT * FROM funcionario_funcoes').all();
   const regsEleg = db.prepare('SELECT * FROM ev_elegibilidade').all();
@@ -108,31 +122,41 @@ function montarParticipantes(db, t, lojaIds, P, hoje = D.hoje()) {
   const dados = { requisitos: db.prepare('SELECT * FROM requisitos').all(), individuais: db.prepare('SELECT * FROM requisitos_individuais').all(), registros: db.prepare('SELECT * FROM niveis_demonstrados').all(), competencias: comps };
   const segDe = id => comps.find(c => c.id === id)?.segmento;
   const out = [];
-  for (const loja of lojas) for (const f of db.prepare('SELECT * FROM funcionarios WHERE ativo = 1 AND estabelecimento_id = ? ORDER BY nome').all(loja.id)) {
+  const pessoas = [];
+  for (const f0 of db.prepare('SELECT * FROM funcionarios ORDER BY nome').all()) {
+    const ev = historicos[f0.id] || [], lot = H.lotacaoPeriodo(H.segmentos(ev, f0), ini, ref);
+    if (!lot || !idsLojas.has(lot.estabelecimento_id)) continue;
+    pessoas.push({ f: { ...f0, estabelecimento_id: lot.estabelecimento_id, funcao_id: lot.funcao_id || f0.funcao_id, admissao: H.entradaVigente(ev, f0, lot.ultimoDiaAtivo) }, lot });
+  }
+  for (const loja of lojas) for (const { f, lot } of pessoas.filter(x => x.f.estabelecimento_id === loja.id)) {
+    const refP = lot.ultimoDiaAtivo < ref ? lot.ultimoDiaAtivo : ref;   // dados até o último dia de vínculo no período
     const funcoesDele = [fnome(f.funcao_id), ...extras.filter(x => x.funcionario_id === f.id).map(x => fnome(x.funcao_id))].filter(Boolean);
-    const el = elegibilidade(f, funcoesDele, regsEleg, P, ref);
+    const el = elegibilidade(f, funcoesDele, regsEleg, P, refP);
     const comp = CR.analisarIndividual(f, { ...dados, requisitos: dados.requisitos.filter(r => funcoesDele.some(fu => fu.id === r.funcao_id)).map(r => ({ ...r, funcao_id: f.funcao_id })) });
     comp.itens = comp.itens.map(i => ({ ...i, segmento: segDe(i.competencia_id) }));
-    const provas = db.prepare("SELECT id, tipo, modulo, status, nota, pendente_revisao, substr(finalizada_em, 1, 10) AS data FROM provas WHERE funcionario_id = ? AND status = 'finalizada' AND substr(finalizada_em, 1, 10) <= ?").all(f.id, ref);
-    const pratica = db.prepare("SELECT itens FROM avaliacoes_observadas WHERE funcionario_id = ? AND tipo = 'pratica' AND status = 'concluida' AND substr(concluida_em, 1, 10) <= ? ORDER BY concluida_em DESC LIMIT 1").get(f.id, ref);
+    const provas = db.prepare("SELECT id, tipo, modulo, status, nota, pendente_revisao, substr(finalizada_em, 1, 10) AS data FROM provas WHERE funcionario_id = ? AND status = 'finalizada' AND substr(finalizada_em, 1, 10) <= ?").all(f.id, refP);
+    const pratica = db.prepare("SELECT itens FROM avaliacoes_observadas WHERE funcionario_id = ? AND tipo = 'pratica' AND status = 'concluida' AND substr(concluida_em, 1, 10) <= ? ORDER BY concluida_em DESC LIMIT 1").get(f.id, refP);
+    const praticasNoPeriodo = db.prepare("SELECT COUNT(*) n FROM avaliacoes_observadas WHERE funcionario_id = ? AND status = 'concluida' AND substr(concluida_em, 1, 10) BETWEEN ? AND ?").get(f.id, ini, refP).n;
     const pctPratica = pratica ? (() => { const its = json(pratica.itens, []).filter(i => i.resultado && i.resultado !== 'nao_observado'); return its.length ? 100 * its.reduce((a, i) => a + (i.resultado === 'atende' ? 1 : i.resultado === 'parcial' ? 0.5 : 0), 0) / its.length : null; })() : null;
     // Planos: devidos = reavaliação prevista dentro do período; no prazo = reavaliação finalizada até a data prevista.
     // Prazo que caiu durante férias/afastamento sai do denominador (não penaliza).
     let noPrazo = 0, devidos = 0, atrasados = 0;
-    for (const pl of db.prepare("SELECT id, reavaliar_em FROM planos WHERE funcionario_id = ? AND reavaliar_em IS NOT NULL AND reavaliar_em BETWEEN ? AND ?").all(f.id, ini, ref)) {
-      if (participacao(db, f, pl.reavaliar_em, pl.reavaliar_em).dias === 0) continue;
+    for (const pl of db.prepare("SELECT id, reavaliar_em FROM planos WHERE funcionario_id = ? AND reavaliar_em IS NOT NULL AND reavaliar_em BETWEEN ? AND ?").all(f.id, ini, refP)) {
+      if (participacao(db, f, pl.reavaliar_em, pl.reavaliar_em, lot).dias === 0) continue;
       devidos++;
       const feita = db.prepare("SELECT 1 FROM provas WHERE plano_origem_id = ? AND status = 'finalizada' AND substr(finalizada_em, 1, 10) <= ?").get(pl.id, pl.reavaliar_em);
       if (feita) noPrazo++; else atrasados++;
     }
-    const colaboracoes = db.prepare("SELECT COUNT(*) n FROM ev_colaboracoes WHERE mentor_id = ? AND validado_em IS NOT NULL AND data BETWEEN ? AND ?").get(f.id, ini, ref).n;
+    const colaboracoes = db.prepare("SELECT COUNT(*) n FROM ev_colaboracoes WHERE mentor_id = ? AND validado_em IS NOT NULL AND data BETWEEN ? AND ?").get(f.id, ini, refP).n;
     const p = {
       id: f.id, nome: f.nome, estabelecimento_id: loja.id, funcao: fnome(f.funcao_id)?.nome || '—', funcoes: funcoesDele.map(x => x.nome),
       elegivel: el.elegivel, origemElegibilidade: el.origem, motivoInelegivel: el.motivo,
-      integracao: !!(f.admissao && D.diasEntre(f.admissao, ref) < P.diasIntegracao),
-      participacao: participacao(db, f, ini, ref).fracao,
+      integracao: !!(f.admissao && D.diasEntre(f.admissao, refP) < P.diasIntegracao),
+      participacao: participacao(db, f, ini, ref, lot).fracao,
+      lotacao: { diasPorLoja: lot.diasPorLoja, transferido: lot.transferido, desligadoNoPeriodo: !lot.ativoNoFim, ultimoDiaAtivo: lot.ultimoDiaAtivo },
       pratica: pctPratica, provas, planos: { noPrazo, devidos, atrasados }, competencias: comp, colaboracoes,
       provasNoPeriodo: provas.filter(x => x.data >= ini).length,
+      avaliacoesNoPeriodo: provas.filter(x => x.data >= ini).length + praticasNoPeriodo,
       certificados: db.prepare("SELECT COUNT(*) n FROM certificados WHERE funcionario_id = ? AND status = 'emitido'").get(f.id).n,
       segmentos: [...new Set(comp.itens.map(i => i.segmento).filter(Boolean))],
     };
@@ -143,8 +167,9 @@ function montarParticipantes(db, t, lojaIds, P, hoje = D.hoje()) {
 }
 
 // ---------- Cálculo consolidado ----------
-function calcular(db, { temporadaId = null, lojas: lojaIds = null, hoje = D.hoje() } = {}) {
-  const t = temporada(db, temporadaId, hoje);
+function calcular(db, { temporadaId = null, lojas: lojaIds = null, hoje = D.hoje(), periodo = null } = {}) {
+  // periodo: cálculo de um intervalo livre (fechamento mensal), sem temporada.
+  const t = periodo ? { id: null, nome: periodo.nome || `${periodo.inicio} a ${periodo.fim}`, inicio: periodo.inicio, fim: periodo.fim, status: 'periodo' } : temporada(db, temporadaId, hoje);
   // Temporada encerrada: devolve o resultado congelado (mudanças posteriores de parâmetros ou dados não o alteram).
   if (t && t.status === 'encerrada' && t.resultado) {
     const snap = json(t.resultado, {}), P = versaoParametros(db, snap.parametrosVersao);
@@ -154,12 +179,19 @@ function calcular(db, { temporadaId = null, lojas: lojaIds = null, hoje = D.hoje
   const P = parametros(db);
   const { lojas, participantes, inicio, referencia } = montarParticipantes(db, t, lojaIds, P, hoje);
   const todas = lojasVisiveis(db, null);
-  const mentoriasRecebidas = id => db.prepare("SELECT COUNT(*) n FROM ev_colaboracoes c JOIN funcionarios a ON a.id = c.aprendiz_id WHERE c.entre_lojas = 1 AND c.validado_em IS NOT NULL AND a.estabelecimento_id = ? AND c.data BETWEEN ? AND ?").get(id, inicio, referencia).n;
+  // Mentoria recebida: conta para a loja em que o aprendiz estava lotado na data da colaboração.
+  const lojaNaData = lojaEmFn(db);
+  const colabsEntre = db.prepare("SELECT aprendiz_id, data FROM ev_colaboracoes WHERE entre_lojas = 1 AND validado_em IS NOT NULL AND aprendiz_id IS NOT NULL AND data BETWEEN ? AND ?").all(inicio, referencia);
+  const mentoriasRecebidas = id => colabsEntre.filter(c => lojaNaData(c.aprendiz_id, c.data) === id).length;
   const resLojas = lojas.map(l => {
     const ps = participantes.filter(p => p.estabelecimento_id === l.id);
     const idx = R.indiceLoja(ps, P);
+    idx.avaliacoes = ps.reduce((a, p) => a + (p.avaliacoesNoPeriodo || 0), 0);
+    idx.avaliacoesAcumuladas = ps.reduce((a, p) => a + (p.provas || []).length, 0) + ps.filter(p => p.pratica != null).length;
+    idx.transferidos = ps.filter(p => p.lotacao?.transferido).length;
+    idx.desligadosNoPeriodo = ps.filter(p => p.lotacao?.desligadoNoPeriodo).length;
     const missoes = R.missoesLoja(ps, idx, P);
-    const pts = db.prepare('SELECT COALESCE(SUM(pontos), 0) total, COALESCE(SUM(CASE WHEN funcionario_id IS NULL THEN pontos END), 0) coletivos FROM ev_pontos WHERE estabelecimento_id = ? AND (temporada_id IS ? OR ? IS NULL)').get(l.id, t?.id || null, t?.id || null);
+    const pts = db.prepare('SELECT COALESCE(SUM(pontos), 0) total, COALESCE(SUM(CASE WHEN funcionario_id IS NULL THEN pontos END), 0) coletivos FROM ev_pontos WHERE estabelecimento_id = ? AND ' + (periodo ? 'data BETWEEN ? AND ?' : '(temporada_id IS ? OR ? IS NULL)')).get(l.id, ...(periodo ? [periodo.inicio, periodo.fim] : [t?.id || null, t?.id || null]));
     const individuais = pts.total - pts.coletivos;
     return { id: l.id, nome: l.nome, cor: l.cor, idx, missoes, mentoriasEntreLojas: mentoriasRecebidas(l.id),
       // Pontos: exibidos em valor absoluto E por participante elegível — nunca usados para classificar lojas.
@@ -167,13 +199,32 @@ function calcular(db, { temporadaId = null, lojas: lojaIds = null, hoje = D.hoje
       conquistas: db.prepare("SELECT tipo, codigo, desbloqueada_em FROM ev_conquistas WHERE estabelecimento_id = ? AND funcionario_id IS NULL AND (temporada_id IS ? OR ? IS NULL) ORDER BY desbloqueada_em DESC").all(l.id, t?.id || null, t?.id || null) };
   });
   // Missão Mundial e reconhecimentos sempre consideram todas as lojas (dados coletivos, sem pessoas).
-  const completas = lojaIds && lojaIds.length < todas.length ? calcular(db, { temporadaId, lojas: null, hoje }).lojas : resLojas;
+  let completas = resLojas;
+  if (lojaIds && lojaIds.length < todas.length) {
+    completas = calcular(db, { temporadaId, lojas: null, hoje, periodo }).lojas;
+    for (const l of resLojas) l.idx.padronizado = completas.find(c => c.id === l.id)?.idx.padronizado || null;
+  } else {
+    // Auditoria de metodologia: índice padronizado pela composição de funções comum às lojas comparadas.
+    const pad = R.padronizarPorFuncao(resLojas, P);
+    for (const l of resLojas) l.idx.padronizado = pad[l.id];
+  }
   return { temporada: t, parametros: { versao: P.versao, provisorio: P.provisorio, marcoZeroConcluido: P.marcoZeroConcluido, pesos: P.pesos }, periodo: { inicio, referencia },
     calculadoEm: agora(), lojas: resLojas, participantes, missaoMundial: R.missaoMundial(completas, P), reconhecimentos: R.reconhecimentos(completas, P), P };
 }
 function versaoParametros(db, versao) {
   const v = db.prepare('SELECT parametros FROM ev_parametros WHERE versao = ?').get(versao);
   return { versao, ...R.mesclar(json(v?.parametros, {})) };
+}
+
+// Loja de lotação de um funcionário numa data (histórico), com cache dos segmentos.
+function lojaEmFn(db) {
+  const hist = H.carregarTodos(db), cache = {};
+  return (fid, data) => {
+    if (!cache[fid]) { const f = db.prepare('SELECT * FROM funcionarios WHERE id = ?').get(fid); cache[fid] = f ? { f, segs: H.segmentos(hist[fid] || [], f) } : null; }
+    const c = cache[fid]; if (!c) return null;
+    const s = H.lotacaoEm(c.segs, data);
+    return s?.estabelecimento_id || c.f.estabelecimento_id;
+  };
 }
 
 // ---------- Pontos (lançamentos idempotentes) ----------
@@ -188,7 +239,9 @@ function sincronizarPontos(db, hoje = D.hoje()) {
   const P = parametros(db), pt = P.pontos;
   let novos = 0;
   // Eventos datados em temporada ENCERRADA não geram pontos depois do encerramento (sem efeito retroativo).
-  const L = (o) => { const t = o.temporada_id; if (t && t.status === 'encerrada') return; if (lancar(db, { ...o, temporada_id: t?.id ?? t ?? null })) novos++; };
+  // Loja do lançamento = lotação do funcionário NA DATA do evento (transferências não levam pontos passados para a nova loja).
+  const lojaEm = lojaEmFn(db);
+  const L = (o) => { const t = o.temporada_id; if (t && t.status === 'encerrada') return; const est = o.funcionario_id ? lojaEm(o.funcionario_id, o.data) || o.estabelecimento_id : o.estabelecimento_id; if (lancar(db, { ...o, estabelecimento_id: est, temporada_id: t?.id ?? t ?? null })) novos++; };
   transacao(db, () => {
     for (const c of db.prepare("SELECT c.numero, c.funcionario_id, c.titulo, substr(c.emitido_em, 1, 10) data, f.estabelecimento_id FROM certificados c JOIN funcionarios f ON f.id = c.funcionario_id WHERE c.status = 'emitido'").all())
       L({ funcionario_id: c.funcionario_id, estabelecimento_id: c.estabelecimento_id, temporada_id: temporadaDe(db, c.data), origem: 'certificados', atividade: c.titulo, regra: 'certificacao', pontos: pt.certificacao, data: c.data, evidencia: `Certificado ${c.numero}`, chave: `cert:${c.numero}` });
@@ -253,6 +306,102 @@ function registrarColaboracao(db, c, usuario) {
   return { id };
 }
 
+// ---------- Fechamento mensal do IEM (persistente; um por loja e mês; sem duplicidade) ----------
+const mesDe = data => data.slice(0, 7);
+const mesSeguinte = mes => D.somarMeses(mes + '-01', 1).slice(0, 7);
+const ultimoMesFechavel = hoje => D.somarMeses(mesDe(hoje) + '-01', -1).slice(0, 7);
+const limitesMes = mes => ({ inicio: mes + '-01', fim: D.somarDias(D.somarMeses(mes + '-01', 1), -1) });
+function fecharMes(db, mes, { origem = 'agendador', usuarioId = null, hoje = D.hoje(), observacao = null } = {}) {
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(String(mes))) throw erro(400, 'Mês inválido (use AAAA-MM).');
+  if (mes > ultimoMesFechavel(hoje)) throw erro(409, 'Só é possível fechar meses já encerrados.');
+  const lojas = lojasVisiveis(db, null);
+  const pend = lojas.filter(l => !db.prepare('SELECT 1 FROM ev_iem_mensal WHERE estabelecimento_id = ? AND mes = ?').get(l.id, mes));
+  if (!pend.length) return { mes, criados: 0, jaFechado: true };
+  const { inicio, fim } = limitesMes(mes);
+  const res = calcular(db, { periodo: { inicio, fim, nome: `Mês ${mes}` }, hoje });
+  const P = res.P; let criados = 0;
+  const ins = db.prepare(`INSERT INTO ev_iem_mensal (id, estabelecimento_id, mes, inicio, fim, iem, status, confiabilidade, elegiveis, participantes, avaliacoes, cobertura, pesos_disponiveis, resultado,
+    parametros_versao, metodologia, origem, fechado_em, fechado_por, observacao) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(estabelecimento_id, mes) DO NOTHING`);
+  transacao(db, () => {
+    for (const l of res.lojas.filter(x => pend.some(p => p.id === x.id))) {
+      const r = resultadoLoja(l, P);
+      // Nenhuma avaliação registrada até o fim do mês: "sem dados" — nunca um IEM inventado (colaboração zero sozinha não forma índice).
+      const semEvidencia = !l.idx.avaliacoesAcumuladas;
+      const status = semEvidencia && l.idx.status !== 'sem_participantes' ? 'sem_dados' : l.idx.status;
+      const iem = semEvidencia ? null : l.idx.iem;
+      criados += ins.run(novoId(), l.id, mes, inicio, fim, iem, status, semEvidencia ? null : l.idx.confiabilidade, l.idx.elegiveis, l.idx.participantes, l.idx.avaliacoes,
+        semEvidencia ? null : l.idx.coberturaMedia, semEvidencia ? 0 : l.idx.pesosDisponiveis, JSON.stringify({ ...r, iem, status }), P.versao, P.metodologia, origem, agora(), usuarioId, observacao).changes;
+    }
+  });
+  return { mes, criados };
+}
+// Fecha todos os meses encerrados ainda sem registro, desde o primeiro mês com avaliação (Marco Zero). Idempotente.
+function fecharPendentes(db, { origem = 'agendador', usuarioId = null, hoje = D.hoje() } = {}) {
+  const primeiro = db.prepare("SELECT MIN(d) d FROM (SELECT substr(MIN(finalizada_em), 1, 10) d FROM provas WHERE status = 'finalizada' UNION ALL SELECT substr(MIN(concluida_em), 1, 10) FROM avaliacoes_observadas WHERE status = 'concluida')").get().d;
+  if (!primeiro) return { meses: [] };
+  const ate = ultimoMesFechavel(hoje), meses = [];
+  let mes = mesDe(primeiro);
+  if (mes < D.somarMeses(ate + '-01', -35).slice(0, 7)) mes = D.somarMeses(ate + '-01', -35).slice(0, 7);
+  const n = lojasVisiveis(db, null).length;
+  for (; mes <= ate; mes = mesSeguinte(mes)) {
+    if (db.prepare('SELECT COUNT(*) n FROM ev_iem_mensal WHERE mes = ?').get(mes).n >= n) continue;
+    const r = fecharMes(db, mes, { origem, usuarioId, hoje }); if (r.criados) meses.push(mes);
+  }
+  return { meses };
+}
+function conferirMes(db, id, usuarioId, observacao) {
+  const r = db.prepare('UPDATE ev_iem_mensal SET conferido_em = ?, conferido_por = ?, observacao = COALESCE(?, observacao) WHERE id = ? AND conferido_em IS NULL').run(agora(), usuarioId || null, String(observacao || '').trim() || null, id);
+  if (!r.changes) throw erro(db.prepare('SELECT 1 FROM ev_iem_mensal WHERE id = ?').get(id) ? 409 : 404, 'Fechamento inexistente ou já conferido.');
+  return { ok: true };
+}
+const fechamentos = (db, lojaIds) => db.prepare(`SELECT m.id, m.estabelecimento_id, e.nome AS loja, e.cor, m.mes, m.iem, m.status, m.confiabilidade, m.elegiveis, m.participantes, m.avaliacoes, m.cobertura,
+  m.pesos_disponiveis, m.parametros_versao, m.metodologia, m.origem, m.fechado_em, m.conferido_em, m.observacao, u.nome AS conferido_por_nome, m.resultado
+  FROM ev_iem_mensal m JOIN estabelecimentos e ON e.id = m.estabelecimento_id LEFT JOIN usuarios u ON u.id = m.conferido_por ORDER BY m.mes DESC, e.ordem`).all()
+  .filter(m => !lojaIds || lojaIds.includes(m.estabelecimento_id)).map(m => ({ ...m, resultado: json(m.resultado, {}) }));
+
+// Séries históricas por loja (+ consolidado), agregadas. privadas: lojas cujo IEM o usuário vê só de forma coletiva (suprimidas se equipe pequena).
+function historico(db, { lojaIds = null, agregacao = 'mensal', hoje = D.hoje(), coletivas = [] } = {}) {
+  const P = parametros(db), todas = lojasVisiveis(db, null), lojas = lojasVisiveis(db, lojaIds);
+  const linhas = fechamentos(db, null);
+  const meses = linhas.filter(m => lojas.some(l => l.id === m.estabelecimento_id)).map(m => {
+    const sup = coletivas.includes(m.estabelecimento_id) && m.elegiveis < P.privacidadeMinimo;
+    return { estabelecimento_id: m.estabelecimento_id, mes: m.mes, iem: sup ? null : m.iem, status: sup ? 'suprimido' : m.status, metodologia: m.metodologia, parametros_versao: m.parametros_versao, simulado: !!m.resultado.simulado };
+  });
+  // Consolidado Mundial: média ponderada pelos elegíveis, somente nos meses em que TODAS as lojas com participantes têm IEM (sem preencher lacunas).
+  if (!lojaIds || lojaIds.length === todas.length) {
+    for (const mes of [...new Set(linhas.map(m => m.mes))]) {
+      const doMes = linhas.filter(m => m.mes === mes && m.status !== 'sem_participantes');
+      const ok = doMes.length && doMes.every(m => m.iem != null) && new Set(doMes.map(m => m.metodologia + m.parametros_versao)).size === 1;
+      const el = doMes.reduce((a, m) => a + m.elegiveis, 0);
+      meses.push({ estabelecimento_id: 'mundial', mes, iem: ok && el ? Math.round(10 * doMes.reduce((a, m) => a + m.iem * m.elegiveis, 0) / el) / 10 : null, status: ok ? 'consolidado' : 'incompleto',
+        metodologia: doMes[0]?.metodologia, parametros_versao: doMes[0]?.parametros_versao, simulado: doMes.some(m => m.resultado.simulado) });
+    }
+  }
+  const comDado = meses.filter(m => m.iem != null).map(m => m.mes).sort();
+  const ag = R.agregarHistorico(meses, agregacao, { ultimoMes: ultimoMesFechavel(hoje), marcoZeroMes: comDado[0] });
+  return { ...ag, lojas: [...lojas.map(l => ({ id: l.id, nome: l.nome, cor: l.cor })), ...(meses.some(m => m.estabelecimento_id === 'mundial') ? [{ id: 'mundial', nome: 'Mundial (consolidado)', cor: null }] : [])],
+    meta: P.missoes.iem_mundial, marcoZeroMes: comDado[0] || null, ultimoMes: ultimoMesFechavel(hoje), simulado: meses.some(m => m.simulado), provisorio: P.provisorio, metodologiaAtual: P.metodologia + '#' + P.versao };
+}
+
+// Evolução desde o Marco Zero: por módulo (inicial, anterior, atual, meta, acumulada) por loja e consolidado, e o IEM (primeiro, anterior, atual mês fechado).
+function marcoZero(db, { lojaIds = null, hoje = D.hoje(), privado = true } = {}) {
+  const res = calcular(db, { hoje }), P = res.P;
+  const ind = p => R.marcoZeroIndividual(p.provas, P);
+  const mensal = fechamentos(db, null).filter(m => m.iem != null);
+  const iemDe = id => { const ms = mensal.filter(m => m.estabelecimento_id === id).sort((a, b) => a.mes.localeCompare(b.mes)); if (!ms.length) return null;
+    const ini = ms[0], at = ms.at(-1), ant = ms.length > 1 ? ms.at(-2) : null;
+    return { inicial: { mes: ini.mes, valor: ini.iem }, anterior: ant && { mes: ant.mes, valor: ant.iem }, atual: { mes: at.mes, valor: at.iem }, meta: P.missoes.iem_mundial, acumulada: Math.round(10 * (at.iem - ini.iem)) / 10,
+      comparavel: new Set(ms.map(m => m.metodologia + '#' + m.parametros_versao)).size === 1 }; };
+  const lojas = lojasVisiveis(db, lojaIds).map(l => {
+    const ps = res.participantes.filter(p => p.estabelecimento_id === l.id);
+    const g = R.marcoZeroGrupo(ps.map(ind), P, { privado });
+    const iem = iemDe(l.id), pequeno = privado && (res.lojas.find(x => x.id === l.id)?.idx.elegiveis || 0) < P.privacidadeMinimo;
+    return { id: l.id, nome: l.nome, cor: l.cor, ...g, iem: pequeno ? null : iem, iemSuprimido: pequeno && !!iem };
+  });
+  const consolidado = !lojaIds || lojaIds.length === lojasVisiveis(db, null).length ? R.marcoZeroGrupo(res.participantes.map(ind), P, { privado }) : null;
+  return { lojas, consolidado, meta: P.metaConhecimento, metaIem: P.missoes.iem_mundial, preliminar: !P.marcoZeroConcluido, parametrosVersao: P.versao };
+}
+
 // ---------- Visões ----------
 function individual(db, funcionarioId, hoje = D.hoje()) {
   const res = calcular(db, { hoje });
@@ -268,6 +417,8 @@ function individual(db, funcionarioId, hoje = D.hoje()) {
     medalhas: medalhas.filter(m => m.aplicavel), participaCompeticao: p ? R.situacaoCompeticao(p, res.P) : { conta: false, motivo: 'Funcionário não encontrado' },
     historico: db.prepare('SELECT c.tipo, c.codigo, c.desbloqueada_em, t.nome AS temporada FROM ev_conquistas c LEFT JOIN ev_temporadas t ON t.id = c.temporada_id WHERE c.funcionario_id = ? ORDER BY c.desbloqueada_em DESC').all(funcionarioId),
     loja: loja ? R.protegerColetivo(loja, res.P) : null, missaoMundial: res.missaoMundial,
+    // Marco Zero individual: todas as provas do funcionário (em qualquer loja da trajetória).
+    marcoZero: R.marcoZeroIndividual(db.prepare("SELECT id, tipo, modulo, status, nota, pendente_revisao, substr(finalizada_em, 1, 10) AS data FROM provas WHERE funcionario_id = ? AND status = 'finalizada'").all(funcionarioId), res.P),
   };
 }
 // Liderança: indicadores de desenvolvimento da equipe, SEPARADOS do IEM; valores absolutos e por participante.
@@ -297,4 +448,4 @@ function lideranca(db, lojaIds, hoje = D.hoje()) {
 }
 
 module.exports = { parametros, salvarParametros, historicoParametros, temporadas, temporada, criarTemporada, encerrarTemporada, registrarElegibilidade, elegibilidade,
-  montarParticipantes, participacao, calcular, lancar, sincronizarPontos, estornar, registrarColaboracao, individual, lideranca, lojasVisiveis };
+  montarParticipantes, participacao, calcular, fecharMes, fecharPendentes, conferirMes, fechamentos, historico, marcoZero, ultimoMesFechavel, lancar, sincronizarPontos, estornar, registrarColaboracao, individual, lideranca, lojasVisiveis };

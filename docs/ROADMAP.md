@@ -9,10 +9,10 @@
 ## Mundial Evolution — próximos passos
 
 - Validar pesos, metas, faixas e pontuação (hoje provisórios, versão 0) e concluir o Marco Zero.
-- Histórico de lotação (transferências com data) e data de desligamento no cadastro.
 - Regras automáticas para "cobertura técnica" e "toda a equipe concluiu módulo obrigatório".
 - Competências técnicas por segmento (ótica, joias, relógios, casa/decoração) para ativar as medalhas de especialista.
-- Evolução mensal do IEM em gráfico (exige fechamentos mensais registrados).
+- Após a homologação do Marco Zero: aposentar os meses simulados da demonstração e acompanhar só fechamentos reais.
+- Linha do tempo também para afastamentos com data de retorno prevista e para mudanças de jornada.
 - Painel coletivo em modo quiosque dedicado (usuário de exibição) para monitores das lojas.
 
 ## Próximos incrementos

@@ -113,7 +113,7 @@ function criarRotas() {
   r.post('/api/funcionarios', GES, ctx => {
     if (ctx.usuario.papel === 'gerente' && ctx.usuario.estabelecimento_id && ctx.corpo.estabelecimento_id !== ctx.usuario.estabelecimento_id) throw erro(403, 'Gerente só cadastra funcionários do próprio estabelecimento.');
     if (ctx.corpo.id) escopoFunc(ctx, ctx.corpo.id);
-    const f = cadastro.salvarFuncionario(ctx.db, ctx.corpo);
+    const f = cadastro.salvarFuncionario(ctx.db, ctx.corpo, ctx.usuario.id);
     log(ctx, ctx.corpo.id ? 'funcionario_alterado' : 'funcionario_criado', 'funcionario', f.id); return f;
   });
   r.get('/api/funcionarios/:id/exportar', ADM, ctx => { log(ctx, 'exportacao_titular', 'funcionario', ctx.params.id); arquivo(ctx, `dados_titular_${ctx.params.id.slice(0, 8)}.json`, 'application/json; charset=utf-8', JSON.stringify(cadastro.exportarDadosTitular(ctx.db, ctx.params.id), null, 2)); });
@@ -302,7 +302,8 @@ function criarRotas() {
   });
   r.post('/api/funcionarios/:id/carreira/aprovar', ADM, ctx => {
     if (!['junior', 'pleno', 'senior'].includes(ctx.corpo.nivel) || !String(ctx.corpo.justificativa || '').trim()) throw erro(400, 'Informe o nível e a justificativa da decisão administrativa.');
-    ctx.db.prepare('UPDATE funcionarios SET nivel_carreira = ?, atualizado_em = ? WHERE id = ?').run(ctx.corpo.nivel, agora(), ctx.params.id);
+    const H = require('./modulos/historico');
+    transacao(ctx.db, () => { H.garantirAdmissao(ctx.db); H.registrarAutomatico(ctx.db, ctx.params.id, 'carreira', { vigencia: D.hoje(), nivel_carreira: ctx.corpo.nivel }, `Progressão aprovada: ${ctx.corpo.justificativa}`, ctx.usuario.id); H.aplicarEstadoAtual(ctx.db, ctx.params.id); });
     log(ctx, 'carreira_decisao_humana', 'funcionario', ctx.params.id, ctx.corpo); return { ok: true };
   });
   r.get('/api/revisoes', GES, ctx => ctx.db.prepare('SELECT s.*, f.nome, f.estabelecimento_id FROM solicitacoes_revisao s JOIN funcionarios f ON f.id = s.funcionario_id ORDER BY s.criada_em DESC').all().filter(s => auth.podeVerFuncionario(ctx.db, ctx.usuario, s.funcionario_id) && (!lojaSel(ctx) || s.estabelecimento_id === lojaSel(ctx))));
@@ -493,6 +494,34 @@ function criarRotas() {
   r.get('/api/evolution/colaboracoes', GES, ctx => { const f = filtro(ctx, 'm.estabelecimento_id'); return ctx.db.prepare(`SELECT c.*, m.nome AS mentor, a.nome AS aprendiz FROM ev_colaboracoes c JOIN funcionarios m ON m.id = c.mentor_id LEFT JOIN funcionarios a ON a.id = c.aprendiz_id WHERE ${f.sql} ORDER BY c.data DESC LIMIT 200`).all(...f.args); });
   r.post('/api/evolution/colaboracoes', GES, ctx => { escopoFunc(ctx, ctx.corpo.mentor_id); const res = evolution.registrarColaboracao(ctx.db, ctx.corpo, ctx.usuario); log(ctx, 'colaboracao_validada', 'funcionario', ctx.corpo.mentor_id, { tipo: ctx.corpo.tipo }); return res; });
   // Exportação com denominadores, critérios, período, estabelecimento e data de emissão — respeita o seletor e as permissões.
+  // ---------- Histórico funcional ----------
+  r.get('/api/funcionarios/:id/historico', GES, ctx => { escopoFunc(ctx, ctx.params.id); return require('./modulos/historico').linhaDoTempo(ctx.db, ctx.params.id); });
+  r.post('/api/funcionarios/:id/historico', GES, ctx => {
+    escopoFunc(ctx, ctx.params.id);
+    const H = require('./modulos/historico');
+    if (ctx.corpo.tipo === 'transferencia' && ctx.usuario.papel !== 'admin') throw erro(403, 'Somente a administração registra transferências.');
+    const res = transacao(ctx.db, () => { H.garantirAdmissao(ctx.db); return H.registrar(ctx.db, ctx.params.id, ctx.corpo, ctx.usuario); });
+    log(ctx, 'historico_funcional', 'funcionario', ctx.params.id, { tipo: ctx.corpo.tipo, vigencia: ctx.corpo.vigencia, justificativa: ctx.corpo.justificativa, corrige: ctx.corpo.corrige_id || null });
+    return res;
+  });
+  // ---------- Fechamento mensal, histórico do IEM e Marco Zero ----------
+  // Gerente: a própria loja e, se permitido, o índice coletivo das demais (suprimido em equipes pequenas).
+  const escopoHistorico = ctx => {
+    const escopo = lojasEscopo(ctx);
+    if (ctx.usuario.papel === 'admin' || !escopo) return { lojaIds: escopo, coletivas: [] };
+    const P = evolution.parametros(ctx.db);
+    if (!P.gerenteVeComparativo || ctx.query.comparar !== '1') return { lojaIds: escopo, coletivas: [] };
+    const todas = evolution.lojasVisiveis(ctx.db, null).map(l => l.id);
+    return { lojaIds: todas, coletivas: todas.filter(id => !escopo.includes(id)) };
+  };
+  r.get('/api/evolution/historico', GES, ctx => evolution.historico(ctx.db, { ...escopoHistorico(ctx), agregacao: String(ctx.query.agregacao || 'mensal') }));
+  r.get('/api/evolution/marco-zero', GES, ctx => evolution.marcoZero(ctx.db, { lojaIds: lojasEscopo(ctx) }));
+  r.get('/api/evolution/fechamentos', GES, ctx => evolution.fechamentos(ctx.db, lojasEscopo(ctx)).map(m => ({ ...m, resultado: ctx.usuario.papel === 'admin' ? m.resultado : undefined })));
+  r.post('/api/evolution/fechamentos', ADM, ctx => {
+    const res = ctx.corpo.mes ? evolution.fecharMes(ctx.db, ctx.corpo.mes, { origem: 'manual', usuarioId: ctx.usuario.id, observacao: ctx.corpo.observacao || null }) : evolution.fecharPendentes(ctx.db, { origem: 'manual', usuarioId: ctx.usuario.id });
+    log(ctx, 'iem_fechamento', 'evolution', ctx.corpo.mes || 'pendentes', res); return res;
+  });
+  r.post('/api/evolution/fechamentos/:id/conferir', ADM, ctx => { const res = evolution.conferirMes(ctx.db, ctx.params.id, ctx.usuario.id, ctx.corpo.observacao); log(ctx, 'iem_conferencia', 'ev_iem_mensal', ctx.params.id, { observacao: ctx.corpo.observacao || null }); return res; });
   r.get('/api/evolution/exportar', GES, ctx => {
     const res = evolution.calcular(ctx.db, { lojas: lojasEscopo(ctx) }), formato = ctx.query.formato === 'xlsx' ? 'xlsx' : 'csv';
     const linhas = [['Emitido em', D.br(D.hoje()), 'Período', `${D.br(res.periodo.inicio)} a ${D.br(res.periodo.referencia)}`, 'Parâmetros', `v${res.parametros.versao}${res.parametros.provisorio ? ' (provisórios)' : ''}`],

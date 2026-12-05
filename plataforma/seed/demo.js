@@ -10,6 +10,7 @@ const avaliacao = require('../src/modulos/avaliacao');
 const certificados = require('../src/modulos/certificados');
 const alertas = require('../src/modulos/alertas');
 const evolution = require('../src/modulos/evolution');
+const H = require('../src/modulos/historico');
 
 const SENHAS_DEMO = { admin: 'demo-admin-2026', gerente1: 'demo-gerente-2026', avaliador: 'demo-avaliador-2026', carla: 'demo-func-2026', hugo: 'demo-func-2026' };
 
@@ -26,8 +27,10 @@ function popular(db, { hoje = D.hoje() } = {}) {
     ['Íris Demo', 'loja1', 'Vendedor', D.somarDias(hoje, -60), '1', 0, 1, 0], ['Joana Demo', 'loja1', 'Caixa', anos(2, -12), '', 0, 0, 0],
     ['Kleber Demo', 'loja1', 'Ótico', anos(10), '', 1, 0, 0], ['Lia Demo', 'loja1', 'Escritório', anos(7), '', 0, 0, 0],
     ['Marcos Demo', 'loja2', 'Gerente', anos(8), '1', 1, 0, 1], ['Nina Demo', 'loja2', 'Vendedor', anos(3), '1', 0, 0, 0],
-    ['Otávio Demo', 'loja2', 'Vendedor', anos(1, -100), '2', 0, 0, 0], ['Priscila Demo', 'loja2', 'Vendedor', anos(4), '2', 1, 0, 0],
+    ['Priscila Demo', 'loja2', 'Vendedor', anos(4), '2', 1, 0, 0],
     ['Rita Demo', 'loja2', 'Caixa', anos(3, 20), '', 0, 0, 0], ['Sara Demo', 'loja2', 'Ourives', anos(6), '', 0, 0, 0],
+    ['Otávio Demo', 'loja1', 'Vendedor', anos(1, -100), '2', 0, 0, 0],
+    ['Tales Demo', 'loja2', 'Vendedor', anos(2), '1', 0, 0, 0], ['Ulisses Demo', 'loja1', 'Vendedor', anos(3), '2', 0, 0, 0],
   ];
   const ids = {};
   for (const [nome, loja, funcao, admissao, time, mentor, novato, responde] of pessoas) {
@@ -128,8 +131,45 @@ function popularEvolution(db, { hoje, ids, b, adminId, provaDiego }) {
   colab('mentoria', 'Ana', 'Nina', 21, 'Mentoria entre lojas: organização da loja (fictícia).');
   colab('compartilhamento', 'Kleber', null, 7, 'Treinamento rápido sobre lentes para a equipe (fictício).');
   colab('treinamento_ministrado', 'Nina', null, 14, 'Treinamento sobre a história da empresa (fictício).');
+  // Histórico funcional (fictício): transferência no meio da temporada anterior, mudança de função, progressão, desligamento e readmissão.
+  const adm = { id: adminId, papel: 'admin' };
+  H.registrar(db, ids.Otávio, { tipo: 'transferencia', vigencia: antes(50), estabelecimento_id: b.loja2, justificativa: 'Transferência fictícia para reforço da equipe da Loja 2.' }, adm, hoje);
+  H.registrar(db, ids.Joana, { tipo: 'funcao', vigencia: antes(10), funcao_id: b.funcoes.Vendedor, justificativa: 'Mudança fictícia de função (Caixa → Vendedor).' }, adm, hoje);
+  H.registrar(db, ids.Joana, { tipo: 'funcao', vigencia: antes(25), funcao_id: b.funcoes.Caixa, justificativa: 'Retorno fictício à função de Caixa.' }, adm, hoje);
+  H.registrar(db, ids.Gabi, { tipo: 'carreira', vigencia: dentro(3), nivel_carreira: 'pleno', justificativa: 'Progressão fictícia aprovada pela administração.' }, adm, hoje);
+  // Tales: participou da temporada anterior e foi desligado perto do fim dela — o resultado do período em que foi elegível é preservado.
+  pratica(ids.Tales, 76, antes(20)); prova(ids.Tales, 'atendimento', 'diagnostica', 58, antes(25)); prova(ids.Tales, 'cultura', 'diagnostica', 74, antes(35));
+  H.registrar(db, ids.Tales, { tipo: 'desligamento', vigencia: antes(80), justificativa: 'Desligamento fictício (pedido de demissão).' }, adm, hoje);
+  // Ulisses: desligado há um ano e readmitido recentemente (volta em integração: fora do índice até completar o prazo).
+  H.registrar(db, ids.Ulisses, { tipo: 'desligamento', vigencia: anosAtras(hoje, 1), justificativa: 'Desligamento fictício.' }, adm, hoje);
+  H.registrar(db, ids.Ulisses, { tipo: 'readmissao', vigencia: D.somarDias(hoje, -20), estabelecimento_id: b.loja1, funcao_id: b.funcoes.Vendedor, justificativa: 'Readmissão fictícia.' }, adm, hoje);
   evolution.sincronizarPontos(db, hoje);
   evolution.encerrarTemporada(db, tAnt, adminId);
+  popularHistoricoIem(db, { hoje, b, adminId });
+}
+const anosAtras = (hoje, n) => D.somarMeses(hoje, -12 * n);
+
+// Fechamentos mensais: meses com avaliações são calculados de verdade (origem "demonstracao"); os 12 meses anteriores são SIMULADOS
+// (marcados como simulados, metodologia "IEM-0.2") apenas para demonstrar gráficos anuais, comparação de períodos equivalentes e o
+// marcador de mudança de metodologia. Fora da demonstração nada é simulado e meses sem dados ficam vazios.
+function popularHistoricoIem(db, { hoje, b, adminId }) {
+  const P = evolution.parametros(db);
+  const primeiroReal = evolution.fecharPendentes(db, { origem: 'demonstracao', hoje }).meses[0];
+  if (!primeiroReal) return;
+  const ins = db.prepare(`INSERT INTO ev_iem_mensal (id, estabelecimento_id, mes, inicio, fim, iem, status, confiabilidade, elegiveis, participantes, avaliacoes, cobertura, pesos_disponiveis, resultado,
+    parametros_versao, metodologia, origem, fechado_em, fechado_por, observacao) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'IEM-0.2', 'demonstracao', ?, NULL, 'Mês simulado para demonstração')`);
+  const series = { [b.loja1]: [35, 36.2, 37.5, 37, 38.8, 39.5, 39.1, 40.6, 41.4, 42, 43.1, 43.8], [b.loja2]: [40, 41.2, 42.5, 43.4, 45, null, 46.1, 47.5, 48.6, 49.2, 50.4, 51.3] };
+  for (let i = 12; i >= 1; i--) {
+    const mes = D.somarMeses(primeiroReal + '-01', -i).slice(0, 7), ini = mes + '-01', fim = D.somarDias(D.somarMeses(ini, 1), -1);
+    for (const [loja, vals] of Object.entries(series)) {
+      const v = vals[12 - i], el = loja === b.loja1 ? 9 : 5;
+      ins.run(novoId(), loja, mes, ini, fim, v, v == null ? 'sem_dados' : 'nao_classificavel', v == null ? null : 'média', el, el + (loja === b.loja1 ? 3 : 1), v == null ? 0 : el * 2, v == null ? null : 72, v == null ? 0 : 100,
+        JSON.stringify({ simulado: true, iem: v, status: v == null ? 'sem_dados' : 'nao_classificavel' }), P.versao, agora());
+    }
+  }
+  // Uma conferência administrativa registrada (fictícia).
+  const m = db.prepare("SELECT id FROM ev_iem_mensal WHERE mes = ? ORDER BY estabelecimento_id LIMIT 1").get(primeiroReal);
+  if (m) evolution.conferirMes(db, m.id, adminId, 'Conferência fictícia: denominadores e cobertura verificados.');
 }
 
 module.exports = { popular, SENHAS_DEMO };

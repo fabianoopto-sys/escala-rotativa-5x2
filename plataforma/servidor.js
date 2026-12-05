@@ -22,7 +22,13 @@ function iniciar({ porta = 8080, host = '127.0.0.1', arquivoBanco, demo = false,
     try {
       avaliacao.disponibilizarProvas(db);
       const hoje = new Date().toISOString().slice(0, 10);
-      if (ultimoDia !== hoje) { alertas.gerar(db); require('./src/modulos/evolution').sincronizarPontos(db); ultimoDia = hoje; }
+      if (ultimoDia !== hoje) {
+        alertas.gerar(db);
+        const H = require('./src/modulos/historico'), E = require('./src/modulos/evolution');
+        H.garantirAdmissao(db); H.aplicarTodos(db);           // eventos com vigência futura entram em vigor no dia
+        E.sincronizarPontos(db); E.fecharPendentes(db, { origem: 'agendador' });   // fechamento mensal automático (idempotente)
+        ultimoDia = hoje;
+      }
       await comunicacao.processarFila(db, adaptadorMensagens);
     } catch (e) { console.error('[agendador]', e.message); }
   };

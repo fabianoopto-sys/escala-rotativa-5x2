@@ -14,7 +14,7 @@
 
 ## Documentos (`docs/`)
 
-`STATUS.md` (atualizar a cada etapa) • `ESPECIFICACAO_MESTRE.md` • `ARQUITETURA.md` • `REGRAS_DE_NEGOCIO.md` • `PENDENCIAS.md` • `TESTES.md` • `SEGURANCA_LGPD.md` • `ROADMAP.md` • `PADRAO_VISUAL.md` (componentes e auditoria de UX) • `GAMIFICACAO.md` (Mundial Evolution: IEM, fórmulas, denominadores, elegibilidade)
+`STATUS.md` (atualizar a cada etapa) • `ESPECIFICACAO_MESTRE.md` • `ARQUITETURA.md` • `REGRAS_DE_NEGOCIO.md` • `PENDENCIAS.md` • `TESTES.md` • `SEGURANCA_LGPD.md` • `ROADMAP.md` • `PADRAO_VISUAL.md` (componentes e auditoria de UX) • `GAMIFICACAO.md` (Mundial Evolution: IEM, fórmulas, denominadores, elegibilidade, lotação histórica, fechamento mensal e auditoria de metodologia)
 
 - **Plataforma:** quatro pilares integrados — Mundial Gestão, Academia, Intelligence e Evolution. Seletor global de loja (`X-Estabelecimento`), validado no servidor. Cores de loja nunca substituem as cores de alerta.
 - Lema aprovado (texto exato): **MISSÃO MUNDIAL — “Juntos Somos Mais Fortes, Unidos Somos Invencíveis”**.

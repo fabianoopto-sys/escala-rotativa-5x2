@@ -21,7 +21,7 @@ function validar(d) {
   return e;
 }
 
-function salvarFuncionario(db, dados) {
+function salvarFuncionario(db, dados, usuarioId = null) {
   const e = validar(dados);
   if (e.length) throw erro(422, 'Cadastro inválido.', { erros: e });
   const est = db.prepare('SELECT empresa_id FROM estabelecimentos WHERE id = ?').get(dados.estabelecimento_id);
@@ -37,12 +37,27 @@ function salvarFuncionario(db, dados) {
   const t = agora();
   return transacao(db, () => {
     let id = dados.id;
+    const H = require('./historico'), hoje = D.hoje(), just = String(dados.justificativa_historico || '').trim() || 'Alteração registrada pelo cadastro';
     if (id) {
-      if (!db.prepare('SELECT 1 FROM funcionarios WHERE id = ?').get(id)) throw erro(404, 'Funcionário não encontrado.');
+      const antes = db.prepare('SELECT * FROM funcionarios WHERE id = ?').get(id);
+      if (!antes) throw erro(404, 'Funcionário não encontrado.');
+      // A trajetória anterior nunca é sobrescrita: a mudança vira um evento datado no histórico funcional.
+      H.garantirAdmissao(db);
       db.prepare(`UPDATE funcionarios SET ${CAMPOS.map(c => c + ' = ?').join(', ')}, atualizado_em = ? WHERE id = ?`).run(...vals, t, id);
+      const depois = db.prepare('SELECT * FROM funcionarios WHERE id = ?').get(id);
+      if (antes.ativo && !depois.ativo) H.registrarAutomatico(db, id, 'desligamento', { vigencia: D.valida(dados.desligamento) ? dados.desligamento : hoje }, just, usuarioId);
+      else if (!antes.ativo && depois.ativo) H.registrarAutomatico(db, id, 'readmissao', { vigencia: hoje, estabelecimento_id: depois.estabelecimento_id, funcao_id: depois.funcao_id, nivel_carreira: depois.nivel_carreira }, just, usuarioId);
+      else if (depois.ativo) {
+        if (antes.estabelecimento_id !== depois.estabelecimento_id) H.registrarAutomatico(db, id, 'transferencia', { vigencia: hoje, estabelecimento_id: depois.estabelecimento_id }, just, usuarioId);
+        if (antes.funcao_id !== depois.funcao_id && depois.funcao_id) H.registrarAutomatico(db, id, 'funcao', { vigencia: hoje, funcao_id: depois.funcao_id }, just, usuarioId);
+        if ((antes.nivel_carreira || '') !== (depois.nivel_carreira || '') && depois.nivel_carreira) H.registrarAutomatico(db, id, 'carreira', { vigencia: hoje, nivel_carreira: depois.nivel_carreira }, just, usuarioId);
+      }
+      H.aplicarEstadoAtual(db, id, hoje);
     } else {
       id = novoId();
       db.prepare(`INSERT INTO funcionarios (id, empresa_id, ${CAMPOS.join(', ')}, criado_em, atualizado_em) VALUES (?, ?, ${CAMPOS.map(() => '?').join(', ')}, ?, ?)`).run(id, est.empresa_id, ...vals, t, t);
+      const n = db.prepare('SELECT * FROM funcionarios WHERE id = ?').get(id);
+      H.registrarAutomatico(db, id, 'admissao', { vigencia: n.admissao || hoje, estabelecimento_id: n.estabelecimento_id, funcao_id: n.funcao_id, nivel_carreira: n.nivel_carreira }, 'Admissão registrada no cadastro', usuarioId);
     }
     const f = db.prepare('SELECT * FROM funcionarios WHERE id = ?').get(id);
     // Marcos de acompanhamento só para quem ainda está no período de integração (marcos antigos de veteranos não geram pendência).

@@ -24,6 +24,8 @@ const PARAMETROS_PADRAO = {
   diasIntegracao: 60,            // novos funcionários: só desenvolvimento individual nesse prazo
   privacidadeMinimo: 3,          // painéis coletivos: grupos menores que isso não mostram indicadores detalhados
   gerenteVeComparativo: true,    // gerente vê o índice coletivo das outras lojas (sem pessoas)
+  comparacaoPorFuncao: true,     // reconhecimento pelo IEM usa o índice padronizado por função (neutraliza a composição da equipe)
+  metodologia: 'IEM-0.3',        // identificação da metodologia gravada em cada fechamento mensal
   pontos: { modulo: 100, meta_conhecimento: 150, evolucao: 100, plano_prazo: 100, competencia_pratica: 200, certificacao: 300, mentoria: 150, desafio_coletivo: 500, cobertura_tecnica: 500, modulo_obrigatorio_equipe: 1000 },
   niveis: [['bronze', 'Bronze', 0], ['prata', 'Prata', 2500], ['ouro', 'Ouro', 5000], ['platina', 'Platina', 10000], ['diamante', 'Diamante', 20000], ['excelencia', 'Excelência Mundial', 35000]],
   faixasLoja: [['formacao', 'Em formação', 0], ['bronze', 'Bronze', 50], ['prata', 'Prata', 65], ['ouro', 'Ouro', 80], ['excelencia', 'Excelência', 90]],
@@ -152,10 +154,44 @@ function porFuncao(conta, P) {
   const g = {};
   for (const a of conta) (g[a.p.funcao || '—'] ||= []).push(a);
   return Object.fromEntries(Object.entries(g).map(([f, arr]) => {
-    let pts = 0, pesos = 0;
-    for (const k of Object.keys(INDICADORES)) { const m = media(arr.filter(a => a.ind[k].estado === 'ok').map(a => a.ind[k].valor)); if (m != null) { pts += P.pesos[k] * m / 100; pesos += P.pesos[k]; } }
-    return [f, { n: arr.length, indice: pesos ? r1(100 * pts / pesos) : null, pesosDisponiveis: pesos }];
+    let pts = 0, pesos = 0; const indicadores = {};
+    for (const k of Object.keys(INDICADORES)) {
+      const m = media(arr.filter(a => a.ind[k].estado === 'ok').map(a => a.ind[k].valor));
+      indicadores[k] = m == null ? null : m;
+      if (m != null) { pts += P.pesos[k] * m / 100; pesos += P.pesos[k]; }
+    }
+    return [f, { n: arr.length, indice: pesos ? r1(100 * pts / pesos) : null, pesosDisponiveis: pesos, indicadores }];
   }));
+}
+// Índice padronizado por função (auditoria de metodologia): a média simples por pessoa favorece a loja cuja composição concentra funções
+// com resultados naturalmente mais altos. Aqui cada loja é recalculada com a MESMA composição de referência — a soma das equipes nas funções
+// comuns a todas as lojas comparadas — e com as médias de cada função dentro da própria loja. Lojas com desempenho equivalente em cada função
+// obtêm o mesmo índice, independentemente do tamanho e da proporção de cada função. Retorna um objeto por loja (id → resultado).
+function padronizarPorFuncao(lojas, Pin) {
+  const P = mesclar(Pin);
+  const comPF = lojas.filter(l => l.idx && l.idx.porFuncao && l.idx.elegiveis);
+  const out = {};
+  if (comPF.length < 2) { for (const l of lojas) out[l.id] = { iemPadronizado: null, funcoesComuns: [], motivo: 'menos de duas lojas com participantes' }; return out; }
+  const comuns = Object.keys(comPF[0].idx.porFuncao).filter(f => comPF.every(l => l.idx.porFuncao[f]));
+  const peso = Object.fromEntries(comuns.map(f => [f, comPF.reduce((a, l) => a + l.idx.porFuncao[f].n, 0)]));
+  const total = comuns.reduce((a, f) => a + peso[f], 0);
+  for (const l of lojas) {
+    if (!comPF.includes(l) || !comuns.length) { out[l.id] = { iemPadronizado: null, funcoesComuns: comuns, motivo: comuns.length ? 'sem participantes' : 'nenhuma função em comum entre as lojas' }; continue; }
+    let pts = 0, pesos = 0; const indicadores = {};
+    for (const k of Object.keys(INDICADORES)) {
+      const fs = comuns.filter(f => l.idx.porFuncao[f].indicadores[k] != null);
+      const w = fs.reduce((a, f) => a + peso[f], 0);
+      const m = w ? fs.reduce((a, f) => a + peso[f] * l.idx.porFuncao[f].indicadores[k], 0) / w : null;
+      indicadores[k] = m == null ? null : r1(m);
+      if (m != null) { pts += P.pesos[k] * m / 100; pesos += P.pesos[k]; }
+    }
+    const iemPad = pesos ? r1(pts) : null;
+    const fora = Object.keys(l.idx.porFuncao).filter(f => !comuns.includes(f));
+    const dif = iemPad != null && l.idx.iem != null ? r1(l.idx.iem - iemPad) : null;
+    out[l.id] = { iemPadronizado: iemPad, pesosDisponiveis: pesos, indicadores, funcoesComuns: comuns, composicaoReferencia: Object.fromEntries(comuns.map(f => [f, r1(100 * peso[f] / total)])),
+      funcoesForaDaComparacao: fora, diferenca: dif, influenciaComposicao: dif != null && Math.abs(dif) >= P.margemEmpate };
+  }
+  return out;
 }
 const faixaLoja = (iem, P = PARAMETROS_PADRAO) => { const f = [...P.faixasLoja].reverse().find(x => iem >= x[2]); return f ? { codigo: f[0], nome: f[1] } : null; };
 function nivelIndividual(pontos, Pin) {
@@ -214,7 +250,7 @@ function missaoMundial(lojas, Pin) {
 
 // ---------- Reconhecimentos entre lojas ----------
 const RECONHECIMENTOS = [
-  { codigo: 'excelencia_mundial', nome: 'Excelência Mundial', metrica: 'maior IEM', valor: l => l.idx.classificavel ? l.idx.iem : null },
+  { codigo: 'excelencia_mundial', nome: 'Excelência Mundial', metrica: 'maior IEM (padronizado por função quando configurado)', valor: l => !l.idx.classificavel ? null : l.P.comparacaoPorFuncao && l.idx.padronizado?.iemPadronizado != null ? l.idx.padronizado.iemPadronizado : l.idx.iem },
   { codigo: 'superacao_mundial', nome: 'Superação Mundial', metrica: 'maior evolução validada', valor: l => ok(l, 'evolucao') },
   { codigo: 'equipe_conhecimento', nome: 'Equipe do Conhecimento', metrica: 'melhor cumprimento das metas de aprendizagem', valor: l => ok(l, 'planos') },
   { codigo: 'excelencia_atendimento', nome: 'Excelência em Atendimento', metrica: 'melhor resultado comparável de atendimento', valor: l => ok(l, 'atendimento') },
@@ -268,6 +304,108 @@ function medalhasParticipante(p, ctxLoja, Pin) {
   return MEDALHAS.map(([codigo, nome, tema]) => ({ codigo, nome, tema, ...regra[codigo] }));
 }
 
+// ---------- Histórico (fechamentos mensais) ----------
+// Agrega meses fechados em períodos. Nunca preenche lacunas: o valor do período é a média dos meses COM IEM; a cobertura informa
+// quantos meses do período (já transcorridos) têm dado. Período com metodologias diferentes é sinalizado como não diretamente comparável.
+const AGREGACOES = ['mensal', 'trimestral', 'semestral', 'anual', 'marco_zero'];
+function chavePeriodo(mes, ag) {
+  const [a, m] = mes.split('-').map(Number);
+  if (ag === 'mensal') return mes;
+  if (ag === 'trimestral') return `${a}-T${Math.ceil(m / 3)}`;
+  if (ag === 'semestral') return `${a}-S${m <= 6 ? 1 : 2}`;
+  if (ag === 'anual') return String(a);
+  return mes;
+}
+function mesesDoPeriodo(chave) {
+  const lista = (a, de, ate) => Array.from({ length: ate - de + 1 }, (_, i) => `${a}-${String(de + i).padStart(2, '0')}`);
+  let r;
+  if ((r = /^(\d{4})-T(\d)$/.exec(chave))) return lista(r[1], 3 * r[2] - 2, 3 * r[2]);
+  if ((r = /^(\d{4})-S(\d)$/.exec(chave))) return lista(r[1], r[2] === '1' ? 1 : 7, r[2] === '1' ? 6 : 12);
+  if (/^\d{4}$/.test(chave)) return lista(chave, 1, 12);
+  return [chave];
+}
+function equivalente(chave, ag) {
+  // Período equivalente: o mesmo período no ano anterior (sazonalidade comparável).
+  if (ag === 'marco_zero') return null;
+  const ano = Number(chave.slice(0, 4)) - 1;
+  return ag === 'anual' ? String(ano) : `${ano}${chave.slice(4)}`;
+}
+// meses: [{ estabelecimento_id, mes, iem, status, metodologia, parametros_versao }] (só meses FECHADOS). ultimoMes: último mês fechado possível.
+function agregarHistorico(meses, ag, { ultimoMes, marcoZeroMes } = {}) {
+  if (!AGREGACOES.includes(ag)) ag = 'mensal';
+  const lojas = [...new Set(meses.map(m => m.estabelecimento_id))];
+  const series = {};
+  for (const id of lojas) {
+    const dela = meses.filter(m => m.estabelecimento_id === id && (!marcoZeroMes || m.mes >= marcoZeroMes)).sort((a, b) => a.mes.localeCompare(b.mes));
+    let pontos;
+    if (ag === 'marco_zero') {
+      // Acumulado desde o Marco Zero: em cada mês, média de todos os meses com IEM do Marco Zero até ele.
+      const acc = [];
+      pontos = dela.map(m => { if (m.iem != null) acc.push(m); const vers = [...new Set(acc.map(x => x.metodologia + '#' + x.parametros_versao))];
+        return { periodo: m.mes, valor: acc.length ? r1(media(acc.map(x => x.iem))) : null, mesesComDado: acc.length, mesesNoPeriodo: dela.indexOf(m) + 1, metodologias: vers, metodologiaMista: vers.length > 1, simulado: acc.some(x => x.simulado) }; });
+    } else {
+      const g = {};
+      for (const m of dela) (g[chavePeriodo(m.mes, ag)] ||= []).push(m);
+      pontos = Object.entries(g).map(([k, arr]) => {
+        const com = arr.filter(x => x.iem != null), vers = [...new Set(com.map(x => x.metodologia + '#' + x.parametros_versao))];
+        const esperados = mesesDoPeriodo(k).filter(x => !ultimoMes || x <= ultimoMes).length || arr.length;
+        return { periodo: k, valor: com.length ? r1(media(com.map(x => x.iem))) : null, mesesComDado: com.length, mesesNoPeriodo: esperados,
+          parcial: com.length < mesesDoPeriodo(k).length, metodologias: vers, metodologiaMista: vers.length > 1,
+          status: ag === 'mensal' ? arr[0].status : null, simulado: arr.some(x => x.simulado) };
+      });
+    }
+    // Comparação com o período equivalente do ano anterior (mesma duração e sazonalidade).
+    for (const p of pontos) {
+      const ek = equivalente(p.periodo, ag), e = ek && pontos.find(x => x.periodo === ek);
+      if (!ek) continue;
+      if (!e || e.valor == null || p.valor == null) { p.equivalente = { periodo: ek, valor: e?.valor ?? null, comparavel: false, motivo: 'sem dado no período equivalente' }; continue; }
+      const mesmaMet = p.metodologias.length === 1 && e.metodologias.length === 1 && p.metodologias[0] === e.metodologias[0];
+      const coberturaIgual = p.mesesComDado === e.mesesComDado;
+      p.equivalente = { periodo: ek, valor: e.valor, variacao: r1(p.valor - e.valor), comparavel: mesmaMet && coberturaIgual,
+        motivo: !mesmaMet ? 'metodologia ou parâmetros diferentes' : !coberturaIgual ? 'quantidade de meses com dado diferente' : null };
+    }
+    series[id] = pontos;
+  }
+  // Marcadores de mudança de metodologia (versão de parâmetros ou identificação da metodologia), na ordem dos meses.
+  const ordem = [...meses].filter(m => m.iem != null).sort((a, b) => a.mes.localeCompare(b.mes));
+  const mudancas = []; let anterior = null;
+  for (const m of ordem) { const v = m.metodologia + '#' + m.parametros_versao; if (anterior && v !== anterior && !mudancas.some(x => x.mes === m.mes)) mudancas.push({ mes: m.mes, periodo: chavePeriodo(m.mes, ag), de: anterior, para: v }); anterior = v; }
+  return { agregacao: ag, series, mudancasMetodologia: mudancas };
+}
+
+// ---------- Marco Zero: inicial, anterior, atual, meta e evolução acumulada ----------
+// Por participante e módulo: inicial = primeira diagnóstica; anterior = penúltima prova válida posterior; atual = a mais recente.
+function marcoZeroIndividual(provas, Pin) {
+  const P = mesclar(Pin);
+  const validas = (provas || []).filter(p => p.status === 'finalizada' && !p.pendente_revisao && p.nota != null).sort((a, b) => (a.data || '').localeCompare(b.data || ''));
+  const mods = {};
+  for (const p of validas) {
+    if (!mods[p.modulo]) { if (p.tipo === 'diagnostica') mods[p.modulo] = { modulo: p.modulo, inicial: p.nota, dataInicial: p.data, seq: [] }; continue; }
+    mods[p.modulo].seq.push(p);
+  }
+  return Object.values(mods).map(m => {
+    const atual = m.seq.at(-1), ant = m.seq.length > 1 ? m.seq.at(-2) : null;
+    const ev = atual ? evolucaoModulo(m.inicial, atual.nota, P) : null;
+    return { modulo: m.modulo, inicial: m.inicial, dataInicial: m.dataInicial, anterior: ant ? ant.nota : null, atual: atual ? atual.nota : null, dataAtual: atual?.data || null,
+      meta: P.metaConhecimento, acumulada: atual ? r1(atual.nota - m.inicial) : null, ganhoNormalizado: ev ? ev.ganho : null, atingiuMeta: atual ? atual.nota >= P.metaConhecimento : m.inicial >= P.metaConhecimento };
+  });
+}
+// Agregado de um grupo (loja ou consolidado): médias por módulo entre quem tem o dado; suprimido abaixo do mínimo de privacidade.
+function marcoZeroGrupo(individuais, Pin, { privado = true } = {}) {
+  const P = mesclar(Pin), mods = {};
+  for (const lista of individuais) for (const m of lista) (mods[m.modulo] ||= []).push(m);
+  const pessoas = individuais.filter(l => l.length).length;
+  const suprimido = privado && pessoas < P.privacidadeMinimo;
+  const modulos = suprimido ? [] : Object.entries(mods).map(([modulo, arr]) => {
+    const com = arr.filter(x => x.atual != null), ant = arr.filter(x => x.anterior != null);
+    return { modulo, n: arr.length, nComAtual: com.length, inicial: r1(media(arr.map(x => x.inicial))), anterior: ant.length ? r1(media(ant.map(x => x.anterior))) : null,
+      atual: com.length ? r1(media(com.map(x => x.atual))) : null, meta: P.metaConhecimento,
+      acumulada: com.length ? r1(media(com.map(x => x.acumulada))) : null, ganhoNormalizado: com.length ? r1(media(com.map(x => x.ganhoNormalizado))) : null,
+      naMeta: r1(100 * arr.filter(x => x.atingiuMeta).length / arr.length) };
+  }).sort((a, b) => a.modulo.localeCompare(b.modulo));
+  return { pessoas, suprimido, aviso: suprimido ? `Menos de ${P.privacidadeMinimo} pessoas com Marco Zero: dados ocultos para preservar a privacidade.` : null, modulos };
+}
+
 // ---------- Privacidade dos painéis coletivos ----------
 // Grupos menores que o mínimo não mostram indicadores (evita identificação indireta); só conquistas coletivas e progresso de missões.
 function protegerColetivo(loja, Pin) {
@@ -284,4 +422,4 @@ function protegerColetivo(loja, Pin) {
 }
 
 module.exports = { INDICADORES, PARAMETROS_PADRAO, PONTOS_ROTULO, MISSOES, MISSOES_MUNDIAIS, MEDALHAS, RECONHECIMENTOS, LEMA, mesclar, validarParametros, evolucaoModulo, paresEvolucao,
-  indicadoresParticipante, situacaoCompeticao, indiceLoja, faixaLoja, nivelIndividual, missoesLoja, missaoMundial, reconhecimentos, medalhasParticipante, protegerColetivo };
+  indicadoresParticipante, situacaoCompeticao, indiceLoja, padronizarPorFuncao, agregarHistorico, chavePeriodo, marcoZeroIndividual, marcoZeroGrupo, AGREGACOES, faixaLoja, nivelIndividual, missoesLoja, missaoMundial, reconhecimentos, medalhasParticipante, protegerColetivo };

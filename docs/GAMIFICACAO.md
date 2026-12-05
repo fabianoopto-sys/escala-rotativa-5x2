@@ -21,7 +21,7 @@ Todos os parâmetros abaixo são **PROVISÓRIOS** (versão 0) até validação a
 - Funcionário com várias funções (`funcionario_funcoes`): elegível se qualquer função for; **conta uma única vez**; competências de todas as funções.
 - Registro (`ev_elegibilidade`, somente inclusão): alvo, participa, início, encerramento, loja, função, justificativa, responsável, data. **Início não pode ser anterior a hoje** (impede exclusão retroativa para manipular resultado).
 - Fora do denominador, sem penalidade: em integração (admissão há menos de 60 dias), participação efetiva < 50% do período (férias, licença, afastamento, atestado descontados dia a dia), função não elegível.
-- Desligado (inativo) sai dos cálculos correntes; resultados de temporadas encerradas ficam congelados. Transferência: a pessoa conta na loja atual (sem histórico de lotação — limitação registrada em PENDENCIAS).
+- Lotação histórica (BETA 0.3, §13): cada pessoa conta **uma vez** por período, na loja onde passou mais dias ativos; função = a vigente no último dia ativo. Desligado entra nos períodos em que esteve ativo (com dados até o último dia de vínculo) e sai dos posteriores. Readmitido volta em integração.
 
 ## 3. Indicadores por participante (0–100)
 
@@ -63,7 +63,7 @@ Faixas da loja (pelo IEM classificável): Em formação < 50 ≤ Bronze < 65 ≤
 
 ## 6. Reconhecimentos entre lojas
 
-Excelência Mundial (IEM), Superação Mundial (evolução), Equipe do Conhecimento (planos), Excelência em Atendimento, Equipe Multiplicadora (colaboração), Missão Cumprida (todas as missões da loja concluídas).
+Excelência Mundial (IEM **padronizado por função** quando `comparacaoPorFuncao` — §15), Superação Mundial (evolução), Equipe do Conhecimento (planos), Excelência em Atendimento, Equipe Multiplicadora (colaboração), Missão Cumprida (todas as missões da loja concluídas).
 Só lojas com dado comparável (cobertura ≥ mínima e ≥ 2 elegíveis; IEM apenas se classificável). Menos de duas → "sem dados comparáveis". Diferença < 3 pontos → **empate técnico** (todas recebem). Conquistas simultâneas permitidas. Histórico em `ev_conquistas`; estrutura pronta para troféus físicos itinerantes.
 
 ## 7. Pontos (individuais)
@@ -108,3 +108,40 @@ Temporadas trimestrais (demonstração). Encerrar congela o resultado (`ev_tempo
 ## 12. Liderança (fora do IEM)
 
 Por loja: avaliações realizadas, feedbacks (revisões respondidas), treinamentos agendados, planos acompanhados, integração (marcos realizados ÷ devidos), mentorias, cooperação entre lojas, cobertura de competências — totais e por pessoa da equipe.
+
+## 13. Lotação histórica e atribuição de resultados (BETA 0.3)
+
+- Fonte: `funcionario_historico` (somente inclusão; correção = evento que anula outro). Código: `src/modulos/historico.js`.
+- Pontos: a loja do lançamento é a lotação do funcionário **na data do evento** (transferência não leva pontos antigos para a nova loja). Evento anterior a qualquer vínculo registrado usa a loja do cadastro.
+- Temporada: participante na loja majoritária do período (empate em dias → lotação mais recente); participação efetiva conta só dias de vínculo ativo (menos férias/afastamentos).
+- Mentoria entre lojas recebida: conta para a loja do aprendiz na data da colaboração.
+- Temporadas encerradas e meses fechados **nunca** são recalculados: um evento retroativo registra aviso e só afeta períodos abertos. Correções administrativas ficam auditadas (responsável, justificativa, data).
+
+## 14. Fechamento mensal do IEM
+
+- `ev_iem_mensal`: um registro por loja e mês (`UNIQUE`), imutável (gatilho) exceto a conferência administrativa, registrada uma única vez.
+- Grava: período, participantes, elegíveis, avaliações no mês, cobertura, pesos com dados, indicadores com denominadores, pesos aplicados, exclusões, resultado por função, índice padronizado, confiabilidade, IEM, status, versão dos parâmetros, metodologia (`IEM-0.3`), origem (agendador/manual/demonstração), data e responsável.
+- IEM mensal = situação ao fim do mês com as evidências registradas até então. **Sem nenhuma avaliação registrada até o fim do mês → "sem dados" (IEM vazio)**; colaboração zero sozinha nunca forma índice.
+- Agendador (diário): fecha todo mês encerrado ainda sem registro, a partir do primeiro mês com avaliação (no máximo 36 meses). Idempotente.
+- Histórico (`/api/evolution/historico`): mensal, trimestral, semestral, anual e acumulado desde o Marco Zero. Período agregado = média dos meses com IEM; cobertura n/total informada; lacunas nunca preenchidas. Comparação com o mesmo período do ano anterior marcada **não diretamente comparável** quando muda a metodologia/versão ou a quantidade de meses com dado. Consolidado Mundial = média ponderada pelos elegíveis, só nos meses em que todas as lojas com participantes têm IEM da mesma metodologia.
+- Demonstração: 12 meses anteriores ao primeiro fechamento real são **simulados** (metodologia `IEM-0.2`, marcador vazado e aviso). Fora da demonstração, nada é simulado.
+
+## 15. Auditoria de metodologia (provisória até a homologação do Marco Zero)
+
+Pergunta: o IEM remove vantagens indevidas? A média simples por pessoa **não basta** quando funções, oportunidades e critérios diferem.
+
+| Fonte de vantagem | Tratamento | Situação |
+|---|---|---|
+| Tamanho da equipe | médias por participante; pontos nunca comparam lojas | ✅ |
+| Composição de funções | **índice padronizado por função**: cada loja recalculada com a mesma composição de referência (soma das equipes nas funções comuns) e as médias de cada função dentro dela; diferença ≥ margem de empate sinaliza "influência da composição" | ✅ novo (teste: Loja A 1 gerente + 9 vendedores, Loja B 2 + 2, mesmo desempenho por função → IEM simples 72 × 80, padronizado igual, empate técnico) |
+| Funções exclusivas de uma loja | ficam fora da comparação padronizada e são listadas | ✅ (validar — PENDÊNCIAS 23) |
+| Quantidade de avaliações | vale a avaliação mais recente por indicador; repetir prova não acumula | ✅ |
+| Oportunidades elegíveis | planos: só prazos dentro do período e fora de férias/afastamento; cobertura: só competências aplicáveis à função | ✅ |
+| Segmentos não aplicáveis | "não aplicável" sai do denominador; medalhas de especialista só para quem tem o segmento | ✅ |
+| Transferências | lotação majoritária, uma vez por período (§13) | ✅ novo |
+| Desligamentos | preservados nos períodos elegíveis; fora dos posteriores | ✅ novo |
+| Admissões | integração (60 dias) fora do índice; participação efetiva mínima | ✅ |
+| Ausências justificadas | dias descontados; prazos caídos nelas fora da base | ✅ |
+| Atividades repetidas | chave única por conquista; última avaliação por indicador | ✅ |
+
+Limitações registradas: competências e provas ainda não têm critérios distintos por função além dos requisitos cadastrados; com poucas pessoas por função o índice padronizado tem baixa confiabilidade (exibir junto da cobertura). Todos os parâmetros continuam **provisórios** (versão 0).

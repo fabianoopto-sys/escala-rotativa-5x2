@@ -67,7 +67,7 @@ TELAS_LOJA = ["painel", "funcionarios", "ferias", "evolution"]
 # Diálogos: (tela, texto do botão que abre)
 DIALOGOS = [("funcionarios", "Novo funcionário"), ("ferias", "Programar"), ("academia", "Método de atendimento"), ("academia", "Checklist de observação"),
             ("certificados", "Emitir certificado"), ("certificados", "Livro de registro"), ("sistema", "Novo usuário")]
-DIALOGOS_FUNC = ["Editar cadastro", "Registrar ausência", "Registrar nível de competência", "Avaliação prática (checklist)"]
+DIALOGOS_FUNC = ["Editar cadastro", "Registrar ausência", "Registrar evento", "Registrar nível de competência", "Avaliação prática (checklist)"]
 
 
 def subir():

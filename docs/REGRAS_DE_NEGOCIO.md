@@ -70,6 +70,10 @@ Férias (apresentação, sem mudar cálculos): concessivo vencido ≠ prazo de c
 
 Regras completas em `GAMIFICACAO.md`: lojas comparadas só pelo IEM proporcional (nunca pela soma de pontos), pesos versionados, sem redistribuição de pesos, sem vencedor artificial, elegibilidade sem efeito retroativo, pontos sem duplicidade e corrigidos por estorno, privacidade em equipes pequenas. Obrigações legais (férias, ponto, escalas) não são gamificadas.
 
+## Histórico funcional (BETA 0.3)
+
+A trajetória (admissão, transferência, função, carreira, desligamento, readmissão) é uma sequência de eventos com vigência, responsável e justificativa; nada é sobrescrito. Correção = novo evento que anula o anterior (o original fica visível). Transferência, desligamento, readmissão e correção: somente administração. O cadastro é a "foto atual" derivada do histórico. Afastamentos/retornos (ausências) e elegibilidade aparecem na mesma linha do tempo. Resultados do Evolution vão para a loja/função vigentes na data do evento; temporadas encerradas e meses fechados nunca são recalculados.
+
 ## Relatórios e decisões
 
 Sem ranking público. Relatório de equipe **sem notas individuais**. Exportação individual só pela administração. Nenhuma decisão trabalhista exclusivamente automatizada. Gamificação nunca é critério automático de remuneração, promoção, demissão, medida disciplinar ou alteração contratual.

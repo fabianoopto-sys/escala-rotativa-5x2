@@ -18,7 +18,9 @@ Nada aqui foi inventado no sistema: cada item aparece como campo vazio, alerta o
 17. **Validar a metodologia** de `GAMIFICACAO.md`: pesos do IEM, meta de conhecimento (70), limiar de excelência (85), cobertura mínima (60%), margem de empate (3), participação mínima (50%), integração (60 dias), mínimo de privacidade (3), pontos, níveis, faixas e metas das missões.
 18. **Elegibilidade**: confirmar que Gerente, Sub Gerente, Vendedor e Caixa são as funções da competição inicial.
 19. **Marco Zero**: definir quando se considera concluído e calibrado (até lá, resultados preliminares).
-20. **Transferências e desligamentos**: o cadastro ainda não guarda histórico de lotação nem data de desligamento.
+20. **Transferências e desligamentos**: histórico funcional implementado (BETA 0.3). Validar: loja majoritária no período como regra de atribuição (empate → lotação mais recente), readmitido volta em integração, data de desligamento = último dia de vínculo.
+22. **Fechamento mensal do IEM**: validar a regra provisória (mês sem nenhuma avaliação registrada = "sem dados"; IEM mensal = situação ao fim do mês) e quem faz a conferência administrativa.
+23. **Comparação por função**: validar o índice padronizado por função (`comparacaoPorFuncao`) como critério do reconhecimento Excelência Mundial e o que fazer com funções exclusivas de uma loja (hoje ficam fora da comparação, sinalizadas).
 21. **Declaração formal de missão** da empresa (o lema da Missão Mundial não a substitui).
 
 ## Integrações

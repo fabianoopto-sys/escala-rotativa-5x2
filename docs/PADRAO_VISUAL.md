@@ -55,6 +55,10 @@ Cartões automáticos (`.modo-cartao`) quando a **largura do contêiner** fica a
 - Evolution: anel de progresso (`.anel`, `conic-gradient`), barra (`.barra-progresso`), medalha (`.medalha`, bloqueada em cinza com rótulo "Bloqueada"), nível (`.nivel-{bronze…excelencia}`). Animações só com `prefers-reduced-motion: no-preference`.
 - Intensidade: alta (Evolution, Academia, Passaporte), moderada (Painel), discreta (Férias, Ponto, Sistema — sem elementos de jogo).
 
+## 8b. Gráficos (BETA 0.3)
+
+`publico/historico.js`: SVG desenhado na largura real do contêiner (texto legível do celular ao monitor). Uma escala (IEM 0–100); linhas 2 px; marcadores ≥ 8 px; Loja 1 azul, Loja 2 verde-petróleo, consolidado cinza com marcador quadrado; **meta institucional em linha tracejada dourada (#b8860b) com rótulo de texto**; mudança de metodologia em linha pontilhada rotulada; mês simulado (só demonstração) com marcador vazado; lacunas nunca interpoladas. Legenda sempre presente + rótulos diretos no fim das linhas (≥ 520 px); cursor com dica (mouse, toque e setas do teclado); tabela equivalente em `details`. Faixa de evolução do Marco Zero (`.faixa-evolucao`): inicial vazado, atual cheio, meta em traço dourado. Linha do tempo funcional: `.linha-tempo` com marcador pela categoria do evento e selo "Anulado".
+
 ## 9. Acessibilidade e toque
 
 Contraste WCAG AA (verificado automaticamente); `:focus-visible` com contorno azul de 3 px; linhas clicáveis acessíveis por teclado (Enter); alvos ≥ 44 px em telas de toque; nada depende só da cor.

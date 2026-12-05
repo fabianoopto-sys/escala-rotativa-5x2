@@ -7,7 +7,7 @@ Atualizado em **05/12/2026**. Branch local: **`v2.36-plataforma`**. Nada foi env
 | Frente | Situação | Testes |
 |---|---|---|
 | Escala 5×2 — versão **2.36** (`index.html`) | Pronta para avaliação via BETA (`BETA_Escala_5x2_v2.36.html`, não versionado) | e2e 48/48 • v236 29/29 • check_auto, check_teams, repro_dez, sizes, beta_check aprovados |
-| Plataforma Mundial — **BETA 0.2.0** (`plataforma/`) | Funcional em modo demonstração (dados fictícios): quatro pilares, seletor global de loja, Mundial Evolution | Node: 46/46 • Navegador: 130/130 (`plataforma_e2e.py`) • Auditoria de UX: 483 verificações em 12 aparelhos, 0 problemas (`plataforma_ux.py`) |
+| Plataforma Mundial — **BETA 0.3.0** (`plataforma/`) | Funcional em modo demonstração (dados fictícios): quatro pilares, seletor global de loja, Mundial Evolution, histórico funcional e evolução temporal do IEM | Node: 57/57 • Navegador: 141/141 (`plataforma_e2e.py`) • Auditoria de UX: 495 verificações em 12 aparelhos, 0 problemas (`plataforma_ux.py`) |
 
 ## Fases do pedido
 
@@ -26,6 +26,7 @@ Atualizado em **05/12/2026**. Branch local: **`v2.36-plataforma`**. Nada foi env
 | 12 | Padrão visual global + auditoria automática de UX | ✅ `docs/PADRAO_VISUAL.md`, `testes/plataforma_ux.py` |
 | 13 | Seletor global de estabelecimento (Consolidado / Loja 1 / Loja 2), blocos por loja, cores das lojas | ✅ aplicado a Painel, Funcionários, Férias, Alertas, Competências, Times, Avaliações, Treinamentos, Certificados, Relatórios/exportações, Comunicação, Integrações e Evolution |
 | 14 | Mundial Evolution: elegibilidade, IEM normalizado, Marco Zero, pontos, níveis, medalhas, missões, temporadas, Missão Mundial, reconhecimentos, liderança, painel coletivo, configuração | ✅ parâmetros **provisórios** (ver `GAMIFICACAO.md` e `PENDENCIAS.md` 17–21) |
+| 15 | BETA 0.3 — histórico funcional (linha do tempo com vigência, responsável, justificativa e correções), lotação histórica no Evolution, fechamento mensal persistente do IEM (agendador + conferência), gráficos mensal/trimestral/semestral/anual/desde o Marco Zero, evolução desde o Marco Zero, auditoria de metodologia (índice padronizado por função) | ✅ parâmetros **provisórios** (ver `GAMIFICACAO.md` §13–15) |
 | 11 | Homologação | ⏳ Depende do Fabiano: testar a BETA, aprovar conteúdo, informar pendências (ver `PENDENCIAS.md`) |
 
 ## Commits locais (não enviados)
@@ -36,6 +37,7 @@ Atualizado em **05/12/2026**. Branch local: **`v2.36-plataforma`**. Nada foi env
 - `295a73c` / `9bc3b6d` Layout da tela de férias
 - `058a731` Padrão visual global e auditoria automática de UX
 - `c59939b` Seletor global de estabelecimento e Mundial Evolution — BETA 0.2.0
+- BETA 0.3.0 — histórico funcional e evolução temporal (commit desta etapa)
 
 ## Como executar
 
@@ -46,8 +48,8 @@ Atualizado em **05/12/2026**. Branch local: **`v2.36-plataforma`**. Nada foi env
 
 ## Não implementado nesta etapa (sem dados ou decisão)
 
-Escalas e Controle de ponto não têm telas por loja na plataforma (a escala segue no app próprio; ponto só por importação de arquivo). Evolução mensal do IEM em gráfico depende de fechamentos mensais. Histórico de transferências/desligamentos não existe no cadastro.
+Escalas e Controle de ponto não têm telas por loja na plataforma (a escala segue no app próprio; ponto só por importação de arquivo). Na demonstração, os 12 meses anteriores ao primeiro fechamento real são simulados e identificados como tais (somente para ilustrar gráficos e comparação de períodos equivalentes); fora da demonstração nada é simulado.
 
 ## Próximo passo
 
-Fabiano homologar a BETA 0.2 (Painel consolidado, Férias por loja, seletor, Evolution, comparativo, medalhas, missões, Missão Mundial, liderança, passaporte), validar os parâmetros provisórios do Evolution, testar as duas BETAs e responder às pendências de `PENDENCIAS.md` (principalmente: regra de semana parcial com o contador, aprovação do conteúdo, logo/assinaturas e onde hospedar).
+Fabiano homologar a BETA 0.3 (histórico funcional na ficha do funcionário, Histórico do IEM e Evolução desde o Marco Zero na tela Evolution, Fechamentos mensais em Configurar Evolution, Marco Zero no passaporte) além dos itens da BETA 0.2, validar os parâmetros provisórios do Evolution, testar as duas BETAs e responder às pendências de `PENDENCIAS.md` (principalmente: regra de semana parcial com o contador, aprovação do conteúdo, logo/assinaturas e onde hospedar).
