@@ -37,7 +37,7 @@ Atualizado em **05/12/2026**. Branch local: **`v2.36-plataforma`**. Nada foi env
 - `295a73c` / `9bc3b6d` Layout da tela de férias
 - `058a731` Padrão visual global e auditoria automática de UX
 - `c59939b` Seletor global de estabelecimento e Mundial Evolution — BETA 0.2.0
-- BETA 0.3.0 — histórico funcional e evolução temporal (commit desta etapa)
+- `40df415` Histórico funcional e evolução temporal do IEM — BETA 0.3.0
 
 ## Como executar
 
