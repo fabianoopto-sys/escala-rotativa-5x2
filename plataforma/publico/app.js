@@ -7,6 +7,19 @@ const raiz = () => document.getElementById('raiz');
 const COR_ROTULO = { vermelho: 'Urgente', laranja: 'Atenção', azul: 'Informativo', verde: 'Em dia' };
 const SIT = { atinge: ['Atinge a meta', 'verde'], abaixo_da_meta: ['Abaixo da meta', 'laranja'], nao_avaliado: ['Não avaliado', null], nao_se_aplica: ['Não se aplica', null] };
 const CLASS = { essencial: 'Essencial', operacional: 'Operacional', desejavel: 'Desejável', nao_aplicavel: 'Não aplicável' };
+const SIT_FERIAS = { vencido: { rotulo: 'Vencido', cor: 'vermelho' }, atencao: { rotulo: 'Atenção', cor: 'laranja' }, revisao: { rotulo: 'Revisão necessária', cor: 'azul' }, regular: { rotulo: 'Regular', cor: 'verde' }, aquisicao: { rotulo: 'Em aquisição', cor: 'neutro' } };
+const SIT_FERIAS_ORDEM = ['vencido', 'atencao', 'revisao', 'regular', 'aquisicao'];
+function situacaoFerias(p) {
+  const revisao = (p.ferias || []).some(f => f.revisao_administrativa && f.status !== 'cancelada');
+  const a = p.alerta;
+  let chave;
+  if (a && (a.faixa === 'vencido' || a.faixa === 'prazo_ultrapassado')) chave = 'vencido';
+  else if (a) chave = 'atencao';
+  else if (revisao) chave = 'revisao';
+  else chave = p.completo ? 'regular' : 'aquisicao';
+  const detalhe = [a?.texto, revisao && chave !== 'revisao' ? 'Há programação aguardando revisão administrativa.' : null, chave === 'revisao' ? 'Programação com ponto ambíguo: confirme com o escritório contábil.' : null].filter(Boolean).join(' ');
+  return { chave, ordem: SIT_FERIAS_ORDEM.indexOf(chave), detalhe };
+}
 const STATUS_Q = { rascunho: 'Rascunho', revisao: 'Em revisão', aprovado: 'Aprovado', arquivado: 'Arquivado' };
 
 const MENU = [
@@ -142,22 +155,26 @@ const TELAS = {
   async ferias() {
     const painel = await api('GET', '/api/ferias/painel');
     const linhas = [];
-    for (const f of painel) for (const p of f.periodos.filter(p => p.saldo > 0 || !p.completo)) linhas.push({ f, p });
-    linhas.sort((a, b) => (a.p.ultimaDataSegura?.comunicarAte || '9999').localeCompare(b.p.ultimaDataSegura?.comunicarAte || '9999'));
+    for (const f of painel) for (const p of f.periodos.filter(p => p.saldo > 0 || !p.completo)) linhas.push({ f, p, sit: situacaoFerias(p) });
+    // Mais urgente primeiro; depois, pela data limite de comunicação.
+    linhas.sort((a, b) => a.sit.ordem - b.sit.ordem || (a.p.ultimaDataSegura?.comunicarAte || '9999').localeCompare(b.p.ultimaDataSegura?.comunicarAte || '9999'));
+    const conta = k => linhas.filter(x => x.sit.chave === k).length;
+    const data = iso => h('span', { class: 'data' }, br(iso));
     return [h('h1', {}, 'Férias e ausências'),
       h('div', { class: 'aviso' }, 'Regras da CLT (arts. 130 a 145) aplicadas aos dados cadastrados. Situações ambíguas exigem revisão administrativa; confirme com o escritório contábil.'),
+      h('div', { class: 'resumo-ferias' }, ...SIT_FERIAS_ORDEM.filter(k => conta(k)).map(k => h('span', { class: `selo-situacao etq-${SIT_FERIAS[k].cor}` }, `${conta(k)} ${SIT_FERIAS[k].rotulo.toLowerCase()}`))),
       h('div', { class: 'linha-acoes' }, h('a', { href: '/api/ferias/modelo.xlsx' }, 'Modelo de importação (Excel)'), h('a', { href: '/api/relatorios/exportar/ferias?formato=xlsx' }, 'Exportar situação (Excel)'),
         EU.usuario.papel === 'admin' ? importador('/api/ferias/importar', 'Importar férias (prévia)') : null),
       tabela([
-        { titulo: 'Funcionário', valor: x => h('a', { href: `#funcionarios/${x.f.id}` }, x.f.nome) },
-        { titulo: 'Período aquisitivo', valor: x => `${br(x.p.inicio)} a ${br(x.p.fim)}` },
-        { titulo: 'Saldo', valor: x => x.p.completo ? `${x.p.saldo} de ${x.p.direito}` : 'Em aquisição' },
-        { titulo: 'Fim do concessivo', valor: x => br(x.p.fimConcessivo) },
-        { titulo: 'Último início seguro', valor: x => x.p.ultimaDataSegura ? br(x.p.ultimaDataSegura.inicio) : '—' },
-        { titulo: 'Comunicar até', valor: x => x.p.ultimaDataSegura ? br(x.p.ultimaDataSegura.comunicarAte) : '—' },
-        { titulo: 'Alerta', valor: x => x.p.alerta ? etiqueta(x.p.alerta.texto, x.p.alerta.cor) : (x.p.completo ? '' : etiqueta('Em aquisição')) },
-        { titulo: '', valor: x => x.p.completo && x.p.saldo > 0 ? h('button', { onclick: ev => { ev.stopPropagation(); programarFerias(x.f, x.p); } }, 'Programar') : '' },
-      ], linhas)];
+        { titulo: 'Funcionário', classe: 'col-nome', valor: x => h('div', {}, h('a', { href: `#funcionarios/${x.f.id}` }, x.f.nome), h('div', { class: 'muted' }, nomeEst(x.f.estabelecimento_id))) },
+        { titulo: 'Período aquisitivo', classe: 'col-periodo', valor: x => h('span', { class: 'periodo' }, data(x.p.inicio), h('span', { class: 'muted' }, ' a '), data(x.p.fim)) },
+        { titulo: 'Saldo', classe: 'col-saldo', valor: x => x.p.completo ? h('span', { class: 'saldo' }, h('strong', {}, x.p.saldo), h('span', { class: 'muted' }, ` / ${x.p.direito} dias`)) : h('span', { class: 'muted' }, 'em aquisição') },
+        { titulo: 'Fim do concessivo', classe: 'col-data', valor: x => data(x.p.fimConcessivo) },
+        { titulo: 'Último início seguro', classe: 'col-data', valor: x => x.p.ultimaDataSegura ? data(x.p.ultimaDataSegura.inicio) : '—' },
+        { titulo: 'Comunicar até', classe: 'col-data', valor: x => x.p.ultimaDataSegura ? h('span', { class: x.sit.chave === 'vencido' ? 'data data-vencida' : 'data' }, br(x.p.ultimaDataSegura.comunicarAte)) : '—' },
+        { titulo: 'Situação', classe: 'col-situacao', valor: x => h('div', { class: 'situacao' }, h('span', { class: `selo-situacao etq-${SIT_FERIAS[x.sit.chave].cor}`, title: x.sit.detalhe || '' }, SIT_FERIAS[x.sit.chave].rotulo), x.sit.detalhe ? h('div', { class: 'situacao-detalhe' }, x.sit.detalhe) : null) },
+        { titulo: 'Ação', classe: 'col-acao', valor: x => x.p.completo && x.p.saldo > 0 ? h('button', { class: 'botao-programar', onclick: ev => { ev.stopPropagation(); programarFerias(x.f, x.p); } }, 'Programar') : '' },
+      ], linhas, null, { classe: 'tabela-ferias tabela-cartoes' })];
   },
 
   async competencias() {

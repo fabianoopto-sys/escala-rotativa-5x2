@@ -40,10 +40,11 @@ const PM = (() => {
     document.body.append(d); d.showModal(); return d;
   }
   const etiqueta = (texto, cor) => h('span', { class: `etiqueta${cor ? ' etq-' + cor : ''}` }, texto);
-  function tabela(colunas, linhas, aoClicar) {
-    return h('div', { class: 'tabela-rolagem' }, h('table', {},
-      h('thead', {}, h('tr', {}, colunas.map(c => h('th', {}, c.titulo)))),
-      h('tbody', {}, linhas.length ? linhas.map(l => h('tr', { class: aoClicar ? 'clicavel' : null, onclick: aoClicar ? () => aoClicar(l) : null }, colunas.map(c => h('td', {}, c.valor(l))))) : h('tr', {}, h('td', { colSpan: colunas.length, class: 'muted' }, 'Nenhum registro.')))));
+  // opcoes.classe: classe extra da tabela (ex.: 'tabela-cartoes' vira cartões no celular). Coluna: { titulo, valor, classe }.
+  function tabela(colunas, linhas, aoClicar, opcoes = {}) {
+    return h('div', { class: 'tabela-rolagem' }, h('table', { class: opcoes.classe || null },
+      h('thead', {}, h('tr', {}, colunas.map(c => h('th', { class: c.classe || null, scope: 'col' }, c.titulo)))),
+      h('tbody', {}, linhas.length ? linhas.map(l => h('tr', { class: aoClicar ? 'clicavel' : null, onclick: aoClicar ? () => aoClicar(l) : null }, colunas.map(c => h('td', { class: c.classe || null, 'data-rotulo': c.titulo || null }, c.valor(l))))) : h('tr', {}, h('td', { colSpan: colunas.length, class: 'muted' }, 'Nenhum registro.')))));
   }
   function campo(rotulo, el) { return h('div', {}, h('label', {}, rotulo), el); }
   function opcoes(lista, valor, vazio) { return [vazio != null ? h('option', { value: '' }, vazio) : null, ...lista.map(([v, t]) => h('option', { value: v, selected: String(v) === String(valor ?? '') }, t))]; }

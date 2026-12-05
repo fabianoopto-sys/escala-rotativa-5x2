@@ -92,7 +92,49 @@ pre.corpo { white-space: pre-wrap; font: inherit; background: #fff; border: 1px 
   nav.lateral { inset: 0 0 0 0; top: var(--altura-topo, 58px); }
 }
 main, .cartao { min-width: 0; }
-td, th { overflow-wrap: anywhere; }
+/* Quebra só palavras que não cabem (nunca no meio de datas ou botões). */
+td, th { overflow-wrap: break-word; }
+.data, .periodo .data, .saldo { white-space: nowrap; }
+.etq-neutro { background: #f4f1ea; color: var(--suave); }
+
+/* ---------- Tela de férias ---------- */
+.resumo-ferias { display: flex; flex-wrap: wrap; gap: .4em; margin: .4em 0 .2em; }
+.selo-situacao { display: inline-flex; align-items: center; gap: .3em; padding: .15em .65em; border-radius: 999px; font-size: .78rem; font-weight: 600; border: 1px solid var(--linha); white-space: nowrap; line-height: 1.5; }
+.selo-situacao::before { content: ""; width: .5em; height: .5em; border-radius: 50%; background: currentColor; }
+.tabela-ferias td { vertical-align: middle; }
+.tabela-ferias th.col-data, .tabela-ferias td.col-data, .tabela-ferias th.col-saldo, .tabela-ferias td.col-saldo { text-align: center; white-space: nowrap; }
+.tabela-ferias .col-data { min-width: 100px; }
+.tabela-ferias .col-nome { min-width: 125px; }
+.tabela-ferias .col-nome .muted { font-size: .78rem; }
+.tabela-ferias .col-periodo { min-width: 120px; }
+.tabela-ferias .periodo { display: inline-flex; flex-wrap: wrap; column-gap: .25em; }
+.tabela-ferias .col-situacao { min-width: 170px; max-width: 300px; }
+.tabela-ferias .col-acao { width: 1%; text-align: right; white-space: nowrap; }
+.situacao-detalhe { font-size: .76rem; color: var(--suave); margin-top: .25em; line-height: 1.35; }
+.data-vencida { color: var(--vermelho); font-weight: 600; }
+.botao-programar { min-width: 118px; min-height: 38px; padding: 0 1em; white-space: nowrap; display: inline-flex; align-items: center; justify-content: center; font-weight: 600;
+  border-color: var(--ouro); color: var(--ouro-escuro); background: #fffaf0; }
+.botao-programar:hover { background: #fbf2dc; }
+
+/* Tabelas marcadas com .tabela-cartoes viram cartões em telas estreitas (em vez de espremer colunas). */
+@media (max-width: 1240px) {
+  .tabela-cartoes thead { display: none; }
+  .tabela-cartoes, .tabela-cartoes tbody, .tabela-cartoes tr, .tabela-cartoes td { display: block; width: 100%; }
+  .tabela-cartoes tbody { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: .8em; }
+  .tabela-cartoes tr { background: var(--papel); border: 1px solid var(--linha); border-radius: var(--raio); box-shadow: var(--sombra); padding: .5em .9em; display: flex; flex-direction: column; }
+  .tabela-cartoes td.col-acao { margin-top: auto; }
+  .tabela-cartoes td { display: flex; justify-content: space-between; align-items: center; gap: 1em; border-bottom: 1px dashed var(--linha); padding: .45em 0; text-align: right !important; min-width: 0 !important; max-width: none !important; }
+  .tabela-cartoes td::before { content: attr(data-rotulo); color: var(--suave); font-size: .8rem; text-align: left; flex: 0 0 auto; }
+  .tabela-cartoes td:last-child { border-bottom: 0; }
+  .tabela-cartoes td.col-nome { display: block; text-align: left !important; font-size: 1.05rem; font-weight: 600; border-bottom: 1px solid var(--linha); }
+  .tabela-cartoes td.col-nome .muted { font-weight: 400; }
+  .tabela-cartoes td.col-nome::before, .tabela-cartoes td.col-acao::before { content: none; }
+  .tabela-cartoes td.col-situacao { display: block; text-align: left !important; }
+  .tabela-cartoes td.col-situacao::before { display: block; margin-bottom: .3em; }
+  .tabela-cartoes td.col-acao { display: block; width: 100%; padding-top: .7em; }
+  .tabela-cartoes td.col-acao .botao-programar { display: flex; width: 100%; min-height: 44px; }
+  .tabela-cartoes .periodo { justify-content: flex-end; }
+}
 @media print {
   .topo, nav.lateral, .linha-acoes, .demo-faixa { display: none !important; }
   .layout { display: block; } .cartao { box-shadow: none; break-inside: avoid; }
