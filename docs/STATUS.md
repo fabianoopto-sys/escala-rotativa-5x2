@@ -7,7 +7,7 @@ Atualizado em **05/12/2026**. Branch local: **`v2.36-plataforma`**. Nada foi env
 | Frente | Situação | Testes |
 |---|---|---|
 | Escala 5×2 — versão **2.36** (`index.html`) | Pronta para avaliação via BETA (`BETA_Escala_5x2_v2.36.html`, não versionado) | e2e 48/48 • v236 29/29 • check_auto, check_teams, repro_dez, sizes, beta_check aprovados |
-| Plataforma Mundial — **BETA 0.1.0** (`plataforma/`) | Funcional em modo demonstração (dados fictícios) | Node: 20/20 (9 unitários de férias + 11 de integração HTTP) • Navegador: 60/60 (`testes/plataforma_e2e.py`) |
+| Plataforma Mundial — **BETA 0.1.0** (`plataforma/`) | Funcional em modo demonstração (dados fictícios) | Node: 20/20 (9 unitários de férias + 11 de integração HTTP) • Navegador: 76/76 (`testes/plataforma_e2e.py`) |
 
 ## Fases do pedido
 
