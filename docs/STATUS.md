@@ -39,7 +39,7 @@ Atualizado em **05/12/2026**. Branch local: **`v2.36-plataforma`**. Nada foi env
 - `058a731` Padrão visual global e auditoria automática de UX
 - `c59939b` Seletor global de estabelecimento e Mundial Evolution — BETA 0.2.0
 - `40df415` Histórico funcional e evolução temporal do IEM — BETA 0.3.0
-- BETA 0.4.0 — aprimoramento visual, funcional, gerencial e motivacional (hash no `git log`)
+- `414c9fe` Aprimoramento visual, funcional, gerencial e motivacional — BETA 0.4.0
 
 ## Como executar
 
