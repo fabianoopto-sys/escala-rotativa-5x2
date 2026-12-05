@@ -29,7 +29,7 @@ Atualizado em **05/12/2026**. Branch local: **`v2.36-plataforma`**. Nada foi env
 
 - `d586e9e` v2.36: férias no meio da semana, tipos de ausência, avisos fiéis dos times e testes portáveis
 - `ff6eadb` Plataforma: servidor local, banco, autenticação e módulos (BETA, dados fictícios)
-- (este pacote) Plataforma: interface web, quiosque, validação, iniciador Windows, testes de navegador e documentação
+- `bc1ee70` Plataforma: interface web, quiosque, validação, iniciador Windows, testes de navegador e documentação
 
 ## Como executar
 
