@@ -1,5 +1,16 @@
 # Changelog — Escala Rotativa 5×2
 
+## 2.35 — 04/12/2026 (branch v2.35-times-ferias — ainda não publicada)
+
+### Times do atendimento, novatas e férias
+- **Time 1 e Time 2:** o almoço é identificado pelo time (Time 1 das 11h às 13h, Time 2 das 13h às 15h; horários configuráveis). Os cargos do atendimento entram nos times (padrão: Gerente, Sub Gerente e Vendedor).
+- **Segundo dia de folga:** nunca duas pessoas do mesmo time no mesmo dia. Férias contam como ausência; se não houver outra saída, o app amplia e explica no aviso.
+- **Novatas:** são consideradas novatas até 6 meses de casa (configurável), pela data de admissão. A novata sempre trabalha com pelo menos uma veterana do time. O painel avisa quando um time concentra novatas, quando um time está sem gerência ou quando alguém do atendimento está sem time.
+- **Férias:** períodos por funcionário. Os dias aparecem como "🏖 Férias" (código V) no calendário, na escala semanal, no relatório e no CSV. A pessoa sai do rodízio e da cobertura, e o ajuste automático considera as férias.
+- **Cadastro:** campos novos Time do almoço, Data de admissão e Férias. A lista da equipe mostra os selos Time, Novata e Férias.
+- **Termo:** "folgas adicionais" passou a ser "segundo dia de folga".
+- **Testes:** 48 verificações, incluindo times, novatas e férias (G1–G4).
+
 ## 2.34 — 03/12/2026
 - Calendário: cada dia mostra a etiqueta "🌴 FOLGA" acima dos nomes, deixando claro que são os folguistas do dia. A legenda foi reforçada no mesmo sentido.
 

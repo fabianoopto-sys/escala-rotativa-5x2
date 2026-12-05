@@ -64,7 +64,7 @@ with sync_playwright() as p:
     st["specialModes"] = {"2026-12-24": "all", "2026-12-26": "none"}
     load_state(page, st)
     check("A0 página carrega sem erros de JS", not errors, "; ".join(errors[:3]))
-    check("A0 versão 2.34 no título", "2.34" in page.title())
+    check("A0 versão 2.35 no título", "2.35" in page.title())
     banner = page.inner_text('#legalBanner')
     check("A0 banner legal mostra 44 h hoje e 42 h em 16/12/2026", "44 h" in banner and "16/12/2026" in banner, banner[:140])
     page.screenshot(path=f"{SHOTS}/desktop_equipe.png", full_page=False)
@@ -219,6 +219,43 @@ with sync_playwright() as p:
     check("F7 gerência nunca folga no mesmo dia e sempre há alguém da gerência", not juntos and not semger, f"juntos={juntos[:2]} sem={semger[:2]}")
     check("F8 aviso explica Vendedor 5→4 só nas semanas de feriado", "mínimo 5 → 4" in n6 and "21/12/2026" in n6)
     check("F  sem erros de JS", not errors, "; ".join(errors[:3]))
+
+    # --- Cenário G: times do atendimento, novatas e férias (equipe de 03/12/2026) ---
+    errors.clear()
+    import datetime as _dt
+    pplG=[("Silvania","Gerente","1","2012-03-01"),("VA","Vendedor","1","2019-05-10"),("VB","Vendedor","1","2021-02-01"),("VC","Vendedor","1","2023-08-15"),("Layane","Vendedor","1","2026-10-04"),
+          ("Paula","Sub Gerente","2","2016-07-01"),("VD","Vendedor","2","2020-01-20"),("VE","Vendedor","2","2024-03-11"),("Nova","Vendedor","2","2026-11-20"),
+          ("Kai","Caixa","",""),("Elvira","Caixa","",""),("Marg","Escritório","",""),("Ton","Ótico","",""),("Ot2","Ótico","",""),("Our1","Ourives","",""),("Our2","Ourives","",""),("Rel","Relojoeiro","","")]
+    def runG(vac):
+        empsG=[]
+        for i,(n,r,t,a) in enumerate(pplG):
+            x=emp(i,n,r,hours=42,brk=96); x.update({"team":t,"admission":a,"vacations":([{"start":"2026-12-14","end":"2026-12-27"}] if vac and n=="VA" else [])}); empsG.append(x)
+        load_state(page, base_state(empsG, minimum={"Gerente":1,"Vendedor":5,"Caixa":1,"Escritório":1,"Ótico":1,"Relojoeiro":0,"Ourives":1,"Sub Gerente":0}, extra={"legalLimit":"42"}))
+        generate(page, "01/12/2026", "31/01/2027")
+        return empsG, get_state(page)
+    def auditG(empsG, sg):
+        info={x["id"]:x for x in empsG}; nov={"e4":"2027-04-04","e8":"2027-05-20"}; bad=[]
+        for w in sg["weeks"].values():
+            base=_dt.date.fromisoformat(w["week"])
+            for d in range(6):
+                date=(base+_dt.timedelta(days=d)).isoformat()
+                if date in ("2026-12-25","2027-01-01"): continue
+                for t in ("1","2"):
+                    mem=[k for k,x in info.items() if x["team"]==t]
+                    if sum(1 for k in mem if w["rows"][k][d]=="F")>1: bad.append((date,t,"2 folgas"))
+                    work=[k for k in mem if w["rows"][k][d]=="T"]
+                    if work and all(k in nov and date<nov[k] for k in work): bad.append((date,t,"só novatas"))
+        return bad
+    eg, sg = runG(False)
+    check("G1 times: dez/26–jan/27 gerado, nunca 2 segundos dias de folga no mesmo time e novata sempre com veterana", len(sg["weeks"])==9 and not auditG(eg,sg), str(auditG(eg,sg)[:2]))
+    eg, sg = runG(True)
+    va=[w for w in sg["weeks"].values() if w["week"] in ("2026-12-14","2026-12-21")]
+    check("G2 férias (VA 14–27/12): semanas geradas, dias marcados V e folgas do time sem coincidir", len(sg["weeks"])==9 and all("".join(w["rows"]["e1"])=="VVVVVVV" for w in va) and not auditG(eg,sg), f"{len(sg['weeks'])} semanas")
+    page.click('[data-tab="month"]'); page.evaluate("monthShown='2026-12';monthView='grid';drawMonth()")
+    check("G3 calendário mostra 🏖 Férias e o aviso do time", page.locator('.cal-vac').count()>0 and "de férias" in page.inner_text('#monthOpenSummary'))
+    page.click('[data-tab="team"]')
+    check("G4 lista da equipe mostra Time, Novata e Férias", "Time 1" in page.inner_text('#rosterBody') and "Novata" in page.inner_text('#rosterBody'))
+    check("G  sem erros de JS", not errors, "; ".join(errors[:3]))
 
     # --- Cenário D: data especial salva na data digitada (regressão 26/12 → 01/12) ---
     errors.clear()
