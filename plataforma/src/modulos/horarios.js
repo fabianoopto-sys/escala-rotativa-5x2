@@ -10,6 +10,71 @@ const D = require('../util/datas');
 const HH = /^([01]\d|2[0-3]):[0-5]\d$/;
 const PADRAO_TIMES = { '1': '11:00-13:00', '2': '13:00-15:00' };
 const min = h => { const [a, b] = String(h).split(':').map(Number); return a * 60 + b; };
+const hhmm = m => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+
+// Jornada padrão das semanas normais (configurável, PROVISÓRIA, condicionada à CCT definitiva). Sem retroatividade:
+// vale só a partir de vigencia_inicio; antes disso continuam o cadastro, a escala e o padrão anterior.
+const JORNADA_PADRAO = { vigencia_inicio: '2026-12-16', entrada: '08:00', saida: '18:00', intervaloMin: 96,
+  equipes: { '1': '11:00-12:36', '2': '12:36-14:12' }, diasSemana: 5, provisorio: true,
+  condicao: 'Previsto a partir de 16/12/2026, condicionado à convenção coletiva (CCT) definitiva.' };
+
+function jornadaPadrao(db) {
+  const c = { ...JORNADA_PADRAO, ...obterConfig(db, 'jornada_padrao', {}) };
+  c.equipes = { ...JORNADA_PADRAO.equipes, ...(obterConfig(db, 'jornada_padrao', {}).equipes || {}) };
+  const diaria = min(c.saida) - min(c.entrada) - c.intervaloMin;
+  return { ...c, jornadaDiariaMin: diaria, jornadaSemanalMin: diaria * c.diasSemana, coberturaEquipes: cobertura(c) };
+}
+
+// Barras derivadas dos dados: quem atende em cada faixa do dia (nunca valores fixos na interface).
+function cobertura(c) {
+  const marcos = new Set([min(c.entrada), min(c.saida)]);
+  const alm = Object.fromEntries(Object.entries(c.equipes).map(([k, v]) => { const [a, b] = v.split('-').map(min); marcos.add(a); marcos.add(b); return [k, [a, b]]; }));
+  const pts = [...marcos].filter(m => m >= min(c.entrada) && m <= min(c.saida)).sort((a, b) => a - b), faixas = [];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [a, b] = [pts[i], pts[i + 1]];
+    const atendem = Object.keys(alm).filter(k => !(a >= alm[k][0] && b <= alm[k][1]));
+    faixas.push({ inicio: hhmm(a), fim: hhmm(b), minutos: b - a, atendem, almoco: Object.keys(alm).filter(k => !atendem.includes(k)) });
+  }
+  return faixas;
+}
+
+function validarJornada(c) {
+  const e = [];
+  for (const k of ['entrada', 'saida']) if (!HH.test(c[k] || '')) e.push(`Horário de ${k} inválido.`);
+  if (!D.valida(c.vigencia_inicio || '')) e.push('Início da vigência inválido.');
+  if (!(Number(c.intervaloMin) >= 30 && Number(c.intervaloMin) <= 180)) e.push('Intervalo deve ficar entre 30 e 180 minutos.');
+  for (const [k, v] of Object.entries(c.equipes || {})) {
+    const [a, b] = String(v).split('-');
+    if (!HH.test(a || '') || !HH.test(b || '') || min(a) >= min(b)) e.push(`Faixa de almoço da Equipe ${k === '1' ? 'A' : 'B'} inválida.`);
+    else if (min(b) - min(a) !== Number(c.intervaloMin)) e.push(`A faixa da Equipe ${k === '1' ? 'A' : 'B'} (${v}) não corresponde ao intervalo de ${c.intervaloMin} min.`);
+    else if (min(a) < min(c.entrada) || min(b) > min(c.saida)) e.push(`A faixa da Equipe ${k === '1' ? 'A' : 'B'} fica fora da jornada.`);
+  }
+  if (e.length) throw erro(400, e.join(' '));
+}
+
+// Cria (uma única vez) as faixas de almoço da jornada padrão em cada loja, com vigência futura e marcadas como provisórias.
+function garantirPadraoJornada(db) {
+  if (obterConfig(db, 'jornada_padrao_aplicada_v1', null)) return;
+  const c = jornadaPadrao(db), lojas = db.prepare('SELECT id FROM estabelecimentos').all();
+  if (!lojas.length) return; // sem lojas ainda (implantação): aplica quando houver
+  for (const est of lojas)
+    for (const [eq, faixa] of Object.entries(c.equipes)) {
+      const [inicio, fim] = faixa.split('-');
+      const ja = db.prepare('SELECT 1 FROM horarios_almoco WHERE estabelecimento_id = ? AND equipe = ? AND funcionario_id IS NULL AND data_especial IS NULL AND dia_semana IS NULL AND vigencia_inicio = ?').get(est.id, eq, c.vigencia_inicio);
+      if (!ja) db.prepare(`INSERT INTO horarios_almoco (id, estabelecimento_id, equipe, inicio, fim, vigencia_inicio, provisorio, observacao, criado_em) VALUES (?,?,?,?,?,?,1,?,?)`)
+        .run(novoId(), est.id, eq, inicio, fim, c.vigencia_inicio, `Jornada padrão das semanas normais (${c.entrada}–${c.saida}, intervalo ${c.intervaloMin} min). ${c.condicao}`, agora());
+    }
+  require('../db').gravarConfig(db, 'jornada_padrao_aplicada_v1', { em: agora() });
+}
+
+// Jornada de uma pessoa numa data: escala do dia > cadastro > padrão provisório (só dentro da vigência).
+function resolverJornada(db, f, data, esc) {
+  if (esc?.entrada && esc?.saida) return { entrada: esc.entrada, saida: esc.saida, origem: 'escala', provisorio: false };
+  if (f.jornada_entrada && f.jornada_saida) return { entrada: f.jornada_entrada, saida: f.jornada_saida, origem: 'cadastro', provisorio: false };
+  const c = jornadaPadrao(db);
+  if (data >= c.vigencia_inicio) return { entrada: c.entrada, saida: c.saida, origem: 'padrao_provisorio', provisorio: true };
+  return null;
+}
 
 function validar(c) {
   if (!HH.test(c.inicio || '') || !HH.test(c.fim || '') || min(c.inicio) >= min(c.fim)) throw erro(400, 'Informe início e fim válidos (HH:MM, início antes do fim).');
@@ -81,4 +146,4 @@ function resolver(db, f, data, { diaEscala } = {}) {
 const ORIGENS = { escala: 'Escala importada', calendario_especial_funcionario: 'Calendário especial (funcionário)', calendario_especial: 'Calendário especial', funcionario: 'Horário do funcionário',
   equipe_dia: 'Equipe e dia da semana', equipe: 'Equipe', loja_dia: 'Loja e dia da semana', loja: 'Loja', padrao_provisorio: 'Padrão provisório (11–13 / 13–15)' };
 
-module.exports = { salvar, encerrar, listar, resolver, validar, ORIGENS, PADRAO_TIMES, min };
+module.exports = { salvar, encerrar, listar, resolver, validar, ORIGENS, PADRAO_TIMES, min, JORNADA_PADRAO, jornadaPadrao, validarJornada, garantirPadraoJornada, resolverJornada, cobertura };

@@ -63,11 +63,14 @@ function consultar(db, fid, inicio, fim, { ignorar = {}, hoje = D.hoje() } = {})
     } else if (esc.situacao !== 'trabalho') conflitos.push(`Escala: ${esc.ocorrencia || esc.situacao}.`);
   }
   // Jornada: escala do dia > cadastro. Sem nenhuma das duas, a informação é insuficiente.
-  const entrada = esc?.entrada || f.jornada_entrada, saida = esc?.saida || f.jornada_saida;
-  fontes.jornada = esc?.entrada ? 'escala' : f.jornada_entrada ? 'cadastro' : null;
+  const jr = H.resolverJornada(db, f, data, esc), entrada = jr?.entrada, saida = jr?.saida;
+  fontes.jornada = jr?.origem || null;
   let insuficiente = false;
   if (!entrada || !saida) { insuficiente = true; avisos.push('Jornada não cadastrada (nem na escala nem no cadastro).'); }
-  else if (ini < min(entrada) || fi > min(saida)) conflitos.push(`Fora da jornada (${entrada}–${saida}).`);
+  else {
+    if (ini < min(entrada) || fi > min(saida)) conflitos.push(`Fora da jornada (${entrada}–${saida}).`);
+    if (jr.provisorio) avisos.push(`Jornada padrão provisória (${entrada}–${saida}), condicionada à CCT: confirme na escala.`);
+  }
   const alm = H.resolver(db, f, data, { diaEscala: esc || null });
   fontes.almoco = alm ? { faixa: `${alm.inicio}–${alm.fim}`, origem: alm.origem, provisorio: alm.provisorio } : null;
   if (alm && sobrepoe(ini, fi, min(alm.inicio), min(alm.fim))) conflitos.push(`Durante o almoço (${alm.inicio}–${alm.fim}, ${H.ORIGENS[alm.origem]}).`);
@@ -124,7 +127,7 @@ function sugerir(db, ids, { aPartirDe, duracaoMin, estabelecimentoId = null, lim
     if (diasFechados.includes(D.diaSemana(dia))) continue;
     // Janela útil do dia: interseção das jornadas (escala do dia > cadastro), sem a primeira e a última hora (parâmetro configurável).
     const jornadas = ids.map(id => { const e = db.prepare('SELECT entrada, saida FROM escala_dias WHERE funcionario_id = ? AND data = ?').get(id, dia), f = db.prepare('SELECT jornada_entrada, jornada_saida FROM funcionarios WHERE id = ?').get(id);
-      return [e?.entrada || f?.jornada_entrada || '08:00', e?.saida || f?.jornada_saida || '18:00'].map(min); });
+      const jp = H.jornadaPadrao(db); return [e?.entrada || f?.jornada_entrada || jp.entrada, e?.saida || f?.jornada_saida || jp.saida].map(min); });
     const de = Math.max(...jornadas.map(j => j[0])) + margem, ate = Math.min(...jornadas.map(j => j[1])) - margem;
     for (let t = de; t + duracaoMin <= ate; t += 15) {
       const ini = `${dia}T${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`, fimMin = t + duracaoMin;

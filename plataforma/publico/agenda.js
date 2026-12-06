@@ -296,12 +296,12 @@ function secaoHorarios(funcs) {
   const corpo = h('div');
   const det = h('details', { class: 'cartao evo-detalhes', ontoggle: async () => { if (!det.open || corpo.childNodes.length) return; await carregar(); } }, h('summary', {}, 'Horários de almoço (configuráveis por loja, equipe, dia, funcionário, vigência e calendário especial)'), corpo);
   const carregar = async () => {
-    const lista = await api('GET', '/api/horarios-almoco');
+    const [lista, jp] = await Promise.all([api('GET', '/api/horarios-almoco'), api('GET', '/api/jornada-padrao')]);
     const fFunc = h('select', {}, opcoes(funcs.map(f => [f.id, f.nome]), funcs[0]?.id)), fData = h('input', { type: 'date', value: isoDia(new Date()) }), res = h('div');
     const consultar = async () => { try { const r = await api('GET', `/api/horarios-almoco/resolver?funcionario_id=${fFunc.value}&data=${fData.value}`);
       trocar(res, r ? h('p', {}, `${r.inicio}–${r.fim} • origem: ${r.origemRotulo}${r.provisorio ? ' • provisório (aguarda validação)' : ''}${r.intervaloMin ? ` • intervalo de ${r.intervaloMin} min` : ''}`) : h('p', { class: 'muted' }, 'Sem equipe nem horário cadastrado para esta pessoa.')); }
       catch (e) { trocar(res, h('div', { class: 'aviso erro' }, erroTexto(e))); } };
-    trocar(corpo, h('p', { class: 'detalhe' }, 'Precedência: escala importada › calendário especial › funcionário › equipe e dia › equipe › loja › padrão provisório (11–13 / 13–15). Os horários reais dependem de validação administrativa; nenhuma regra trabalhista é alterada.'),
+    trocar(corpo, jornadaPadraoView(jp), h('h3', {}, 'Faixas cadastradas'), h('p', { class: 'detalhe' }, 'Precedência: escala importada › calendário especial › funcionário › equipe e dia › equipe › loja › padrão provisório (11–13 / 13–15). Os horários reais dependem de validação administrativa; nenhuma regra trabalhista é alterada.'),
       tabela([{ titulo: 'Abrangência', valor: x => [x.estabelecimento_id ? nomeEst(x.estabelecimento_id) : null, x.equipe ? equipeRotulo(x.equipe) : null, x.dia_semana != null ? DIAS_SEM_LONGO[x.dia_semana] : null, x.funcionario || null, x.data_especial ? `Especial ${br(x.data_especial)}` : null].filter(Boolean).join(' • ') || '—' },
         { titulo: 'Faixa', valor: x => `${x.inicio}–${x.fim}` }, { titulo: 'Vigência', valor: x => `${br(x.vigencia_inicio)} a ${x.vigencia_fim ? br(x.vigencia_fim) : 'em aberto'}` },
         { titulo: 'Situação', valor: x => etiqueta(x.provisorio ? 'Provisório' : 'Validado', x.provisorio ? 'azul' : 'verde') }, { titulo: 'Observação', valor: x => x.observacao || '—' },
@@ -310,6 +310,23 @@ function secaoHorarios(funcs) {
       h('h3', {}, 'Consultar a faixa vigente'), h('div', { class: 'linha-acoes filtros' }, campo('Funcionário', fFunc), campo('Data', fData), h('button', { type: 'button', onclick: consultar }, 'Consultar')), res);
   };
   return det;
+}
+// Jornada padrão das semanas normais: números e barras calculados pelo servidor a partir da configuração (nada fixo na tela).
+const horasMin = m => `${Math.floor(m / 60)}h${m % 60 ? String(m % 60).padStart(2, '0') : ''}`;
+function jornadaPadraoView(jp) {
+  const minutos = hm => { const [a, b] = hm.split(':').map(Number); return a * 60 + b; }, total = minutos(jp.saida) - minutos(jp.entrada);
+  const barra = eq => h('div', { class: 'jp-linha' }, h('span', { class: 'jp-rotulo' }, equipeRotulo(eq)),
+    h('div', { class: 'jp-barra', role: 'img', 'aria-label': `${equipeRotulo(eq)}: ` + jp.coberturaEquipes.map(f => `${f.inicio}–${f.fim} ${f.atendem.includes(eq) ? 'atende' : 'almoço'}`).join('; ') },
+      ...jp.coberturaEquipes.map(f => h('span', { class: 'jp-seg ' + (f.atendem.includes(eq) ? 'jp-atende' : 'jp-almoco'), style: `flex:${f.minutos}`, title: `${f.inicio}–${f.fim}: ${f.atendem.includes(eq) ? 'atendimento' : 'almoço'}` },
+        f.minutos / total >= 0.14 ? `${f.inicio}–${f.fim}` : ''))));
+  const quem = f => f.atendem.length === 2 ? 'Equipes A e B atendem' : f.atendem.length ? `${equipeRotulo(f.atendem[0])} atende (${f.almoco.map(equipeRotulo).join(', ')} em almoço)` : 'Ninguém atende';
+  return h('div', { class: 'cartao jp' },
+    h('h3', {}, 'Jornada padrão das semanas normais ', etiqueta('Provisória', 'azul')),
+    h('p', {}, `${jp.entrada}–${jp.saida} • intervalo de ${jp.intervaloMin} min • jornada diária de ${horasMin(jp.jornadaDiariaMin)} • ${jp.diasSemana} dias = ${horasMin(jp.jornadaSemanalMin)} por semana • vigência a partir de ${br(jp.vigencia_inicio)} (sem retroatividade).`),
+    h('p', { class: 'detalhe' }, jp.condicao + ' A escala validada prevalece; os intervalos nunca são reduzidos automaticamente.'),
+    h('div', { class: 'jp-legenda' }, h('span', {}, h('i', { class: 'jp-seg jp-atende' }), ' Atendimento'), h('span', {}, h('i', { class: 'jp-seg jp-almoco' }), ' Almoço')),
+    barra('1'), barra('2'),
+    h('ul', { class: 'jp-faixas' }, ...jp.coberturaEquipes.map(f => h('li', {}, h('span', { class: 'nowrap' }, `${f.inicio}–${f.fim}`), ` — ${quem(f)}`))));
 }
 function novoHorario(funcs, depois) {
   const est = h('select', {}, opcoes(LOJAS().map(l => [l.id, l.nome]), PM.lojaAtual() || LOJAS()[0]?.id));
