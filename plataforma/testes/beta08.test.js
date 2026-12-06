@@ -137,4 +137,14 @@ test('reset da demonstração: só no modo demo, só demonstracao.db e só se ma
   const d = abrir(path.join(dir, 'demonstracao.db')); require('../src/db').gravarConfig(d, 'ambiente_base', 'demonstracao'); d.close();
   resetarDemonstracao(path.join(dir, 'demonstracao.db'), true);
   assert.ok(!fs.existsSync(path.join(dir, 'demonstracao.db')));
+  // Base legada sem marca: aceita só se todos os usuários forem os de demonstração.
+  const { DatabaseSync } = require('node:sqlite');
+  const legada = (logins) => { const x = abrir(path.join(dir, 'demonstracao.db')); for (const l of logins) x.prepare("INSERT INTO usuarios (id, login, nome, senha_hash, papel, criado_em) VALUES (?,?,?,?,?,?)").run(novoId(), l, l, 'x', 'admin', agora()); x.close();
+    const y = new DatabaseSync(path.join(dir, 'demonstracao.db')); y.prepare("DELETE FROM config WHERE chave = 'ambiente_base'").run(); y.close(); };
+  legada(['admin', 'pessoa.real']);
+  assert.throws(() => resetarDemonstracao(path.join(dir, 'demonstracao.db'), true), /recusado/, 'sem marca e com usuário não demonstrativo: recusado');
+  for (const s of ['', '-wal', '-shm']) fs.rmSync(path.join(dir, 'demonstracao.db') + s, { force: true });
+  legada(['admin', 'carla']);
+  resetarDemonstracao(path.join(dir, 'demonstracao.db'), true);
+  assert.ok(!fs.existsSync(path.join(dir, 'demonstracao.db')));
 });

@@ -84,8 +84,14 @@ function resetarDemonstracao(arquivo, demo) {
   if (!demo || path.basename(arquivo) !== 'demonstracao.db') throw new Error('O reset só é permitido no modo --demo e no arquivo demonstracao.db.');
   if (fs.existsSync(arquivo)) {
     const { DatabaseSync } = require('node:sqlite'), d = new DatabaseSync(arquivo, { readOnly: true });
-    let marca = null; try { marca = JSON.parse(d.prepare("SELECT valor FROM config WHERE chave = 'ambiente_base'").get()?.valor || 'null'); } catch { marca = null; } finally { d.close(); }
-    if (marca !== 'demonstracao') throw new Error('Reset recusado: o arquivo não está marcado como base de demonstração.');
+    let marca = null, soDemo = false;
+    try {
+      marca = JSON.parse(d.prepare("SELECT valor FROM config WHERE chave = 'ambiente_base'").get()?.valor || 'null');
+      // Base legada (anterior à marca de ambiente): aceita só se todos os usuários forem os logins de demonstração.
+      const logins = d.prepare('SELECT login FROM usuarios').all().map(u => u.login), demoLogins = Object.keys(require('./seed/demo').SENHAS_DEMO);
+      soDemo = logins.length > 0 && logins.every(l => demoLogins.includes(l));
+    } catch { marca = null; } finally { d.close(); }
+    if (marca !== 'demonstracao' && !(marca === null && soDemo)) throw new Error('Reset recusado: o arquivo não está marcado como base de demonstração.');
     for (const suf of ['', '-wal', '-shm']) fs.rmSync(arquivo + suf, { force: true });
     console.log('Demonstração reiniciada (dados fictícios recriados).');
   }

@@ -65,14 +65,14 @@ MEDIR = r"""(toque) => {
 TRANSITORIO = """window.__trans = 0; new MutationObserver(rs => { if (!rs.some(r => [...r.addedNodes].some(n => n.nodeType === 1 && (n.matches?.('.tabela-rolagem') || n.querySelector?.('.tabela-rolagem'))))) return;
   for (const t of document.querySelectorAll('.tabela-rolagem')) if (t.offsetParent) window.__trans = Math.max(window.__trans, t.scrollWidth - t.clientWidth); }).observe(document, { childList: true, subtree: true });"""
 TELAS = {"admin": ["painel", "alertas", "funcionarios", "ferias", "competencias", "equipes", "academia", "avaliacoes", "treinamentos", "agenda", "certificados", "comunicacao", "integracoes", "relatorios", "sistema", "academia_estrutura", "agenda?visao=grade",
-                   "evolution", "coletivo", "lideranca", "evolution_config", "desenvolvimento"],
+                   "evolution", "coletivo", "lideranca", "evolution_config", "desenvolvimento", "academia_matriz", "sistema/backup", "implantacao"],
          "gerente1": ["painel", "funcionarios", "ferias", "avaliacoes", "agenda", "evolution", "lideranca", "coletivo", "academia_estrutura", "agenda?visao=grade", "desenvolvimento"], "avaliador": ["painel", "funcionarios", "avaliacoes", "coletivo"], "carla": ["meu", "aprender", "coletivo", "espelho"]}
 # Telas reauditadas com o seletor global numa loja específica (o consolidado é o padrão do administrador).
 TELAS_LOJA = ["painel", "funcionarios", "ferias", "evolution", "agenda"]
 # Diálogos: (tela, texto do botão que abre)
 DIALOGOS = [("funcionarios", "Novo funcionário"), ("ferias", "Programar"), ("academia", "Método de atendimento"), ("academia", "Checklist de observação"),
             ("certificados", "Emitir certificado"), ("certificados", "Livro de registro"), ("sistema", "Novo usuário"), ("agenda", "Nova atividade"), ("treinamentos", "Programar treinamento avulso"),
-            ("academia_estrutura", "Importar estrutura (JSON)"), ("academia_estrutura", "Ver como funcionário"), ("academia_estrutura", "+ Trilha")]
+            ("academia_estrutura", "Importar estrutura (JSON)"), ("academia_estrutura", "Ver como funcionário"), ("academia_estrutura", "+ Trilha"), ("academia_matriz", "Nova regra")]
 DIALOGOS_FUNC = ["Editar cadastro", "Registrar ausência", "Registrar evento", "Registrar nível de competência", "Avaliação prática (checklist)"]
 
 

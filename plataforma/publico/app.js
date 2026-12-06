@@ -1,7 +1,7 @@
 'use strict';
 // Plataforma Mundial — interface administrativa (SPA por hash, sem bibliotecas).
 const { trocar, api, h, br, brHora, toast, erroTexto, dialogo, etiqueta, detalhe, botaoAcao, tabela, campo, opcoes, icone } = PM;
-const VERSAO = '0.7.0-beta';
+const VERSAO = '0.8.0-beta';
 let EU = null, ESTRUTURA = null;
 const raiz = () => document.getElementById('raiz');
 // Equipes de almoço: rótulo visível A/B (valor interno '1'/'2' preservado por compatibilidade com a Escala 5×2).
@@ -41,6 +41,7 @@ const MENU = [
   { id: 'equipes', titulo: 'Equipes de almoço', papeis: ['admin', 'gerente'] },
   { grupo: 'Mundial Academia', dica: 'Conhecimento e desenvolvimento' },
   { id: 'academia_estrutura', titulo: 'Academia Mundial', papeis: ['admin', 'gerente'] },
+  { id: 'academia_matriz', titulo: 'Matriz pedagógica', papeis: ['admin', 'gerente'] },
   { id: 'academia', titulo: 'Biblioteca e questões', papeis: ['admin', 'gerente'] },
   { id: 'avaliacoes', titulo: 'Avaliações', papeis: ['admin', 'gerente', 'avaliador'] },
   { id: 'treinamentos', titulo: 'Central de treinamentos', papeis: ['admin', 'gerente'] },

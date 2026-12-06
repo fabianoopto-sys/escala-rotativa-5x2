@@ -168,6 +168,63 @@ async function verComoFuncionario() {
   carregar();
 }
 
+// ---------- Matriz pedagógica (BETA 0.8, §12) ----------
+// Regras com vigência e justificativa: escola, trilha ou curso × função, loja, função + loja ou pessoa.
+// Precedência: pessoa > função + loja > função > loja > todos; no mesmo alvo, curso > trilha > escola. Nunca apagadas: só encerradas.
+const APLIC_MATRIZ = { obrigatorio: ['Obrigatório', 'laranja'], recomendado: ['Recomendado', 'azul'], opcional: ['Opcional', 'neutro'], nao_aplicavel: ['Não aplicável', 'neutro'] };
+TELAS.academia_matriz = async function () {
+  const admin = EU.usuario.papel === 'admin';
+  const [m, escolas] = await Promise.all([api('GET', '/api/academia/matriz'), api('GET', '/api/academia/escolas')]);
+  const alvo = r => r.funcionario ? `Pessoa: ${r.funcionario}` : [r.funcao ? `Função: ${r.funcao}` : null, r.loja ? `Loja: ${r.loja}` : null].filter(Boolean).join(' + ') || 'Todos';
+  const objeto = r => r.escola ? `Escola: ${r.escola}` : `${r.no_nivel === 'curso' ? 'Curso' : 'Trilha'}: ${r.no_titulo}`;
+  const vigentes = m.regras.filter(r => !r.vigencia_fim), encerradas = m.regras.filter(r => r.vigencia_fim);
+  const colunas = [
+    { titulo: 'Regra', valor: r => h('div', {}, h('strong', {}, objeto(r)), detalhe(alvo(r))) },
+    { titulo: 'Aplicação', tipo: 'status', valor: r => h('div', { class: 'resumo' }, etiqueta(...APLIC_MATRIZ[r.aplicacao]), r.preliminar ? etiqueta('Preliminar', 'neutro') : null) },
+    { titulo: 'Vigência', tipo: 'periodo', valor: r => `${br(r.vigencia_inicio)} a ${r.vigencia_fim ? br(r.vigencia_fim) : 'indeterminado'}` },
+    { titulo: 'Justificativa', valor: r => r.justificativa },
+    ...(admin ? [{ titulo: 'Ação', valor: r => r.vigencia_fim ? '' : botaoAcao('Encerrar', () => encerrarRegra(r)) }] : []),
+  ];
+  return [tituloVisao('Matriz pedagógica'),
+    h('p', { class: 'muted' }, 'Define o que é obrigatório, recomendado, opcional ou não aplicável para cada função, loja ou pessoa. A regra mais específica prevalece: pessoa, depois função + loja, depois função, depois loja, depois todos; no mesmo alvo, curso vale mais que trilha, e trilha mais que escola. Opcional e não aplicável nunca penalizam. Regras não são apagadas: encerre a vigência e crie outra.'),
+    h('div', { class: 'aviso' }, 'As regras marcadas como preliminares foram criadas como ponto de partida e dependem de validação pedagógica. Um segmento que a loja não tem (como decoração na Loja 1) nunca é obrigatório.'),
+    h('div', { class: 'linha-acoes' }, admin ? h('button', { type: 'button', class: 'primario', onclick: () => novaRegra(escolas) }, 'Nova regra') : null,
+      h('button', { type: 'button', onclick: () => verComoFuncionario() }, 'Prévia por funcionário'), h('a', { class: 'botao', href: '#academia_estrutura' }, 'Estrutura da Academia')),
+    !admin ? h('p', { class: 'detalhe' }, 'Somente a administração cria ou encerra regras.') : null,
+    h('section', { class: 'cartao' }, h('h2', {}, `Regras vigentes ou futuras (${vigentes.length})`), vigentes.length ? tabela(colunas, vigentes) : h('p', { class: 'muted' }, 'Nenhuma regra: vale a configuração de cada curso.')),
+    encerradas.length ? h('details', { class: 'cartao' }, h('summary', {}, `Regras encerradas (${encerradas.length})`), tabela(colunas, encerradas)) : null];
+};
+async function novaRegra(escolas) {
+  const funcs = await api('GET', '/api/funcionarios');
+  const sEscola = h('select', { 'aria-label': 'Escola' }, opcoes(escolas.map(e => [e.id, e.nome])));
+  const sObjeto = h('select', { 'aria-label': 'Abrangência' });
+  const desenharObjeto = async () => {
+    const a = await api('GET', `/api/academia/escolas/${sEscola.value}/arvore`), itens = [['', 'A escola inteira']];
+    const ir = (nos, nv) => nos.forEach(n => { if (['trilha', 'curso'].includes(n.nivel)) itens.push([n.id, `${'— '.repeat(nv)}${n.nivel === 'curso' ? 'Curso' : 'Trilha'}: ${n.titulo}`]); ir(n.filhos || [], nv + 1); });
+    ir(a.nos, 0); trocar(sObjeto, ...opcoes(itens, ''));
+  };
+  sEscola.onchange = desenharObjeto; await desenharObjeto();
+  const sFuncao = h('select', { 'aria-label': 'Função' }, opcoes([['', 'Todas as funções'], ...ESTRUTURA.funcoes.map(f => [f.id, f.nome])], ''));
+  const sLoja = h('select', { 'aria-label': 'Loja' }, opcoes([['', 'Todas as lojas'], ...LOJAS().map(l => [l.id, l.nome])], ''));
+  const sPessoa = h('select', { 'aria-label': 'Pessoa' }, opcoes([['', 'Ninguém em particular'], ...funcs.map(f => [f.id, f.nome])], ''));
+  const sAplic = h('select', { 'aria-label': 'Aplicação' }, opcoes(Object.entries(APLIC_MATRIZ).map(([k, v]) => [k, v[0]]), 'recomendado'));
+  const inicio = h('input', { type: 'date', value: new Date().toISOString().slice(0, 10), 'aria-label': 'Início da vigência' });
+  const just = h('textarea', { rows: 3, maxLength: 500, 'aria-label': 'Justificativa', placeholder: 'Por que esta regra existe (mínimo de 10 caracteres)' }), saida = h('div');
+  const d = dialogo('Nova regra da matriz pedagógica', h('div', {}, h('div', { class: 'grade-form' }, campo('Escola', sEscola), campo('Abrangência', sObjeto), campo('Função', sFuncao), campo('Loja', sLoja),
+    campo('Pessoa (regra individual)', sPessoa), campo('Aplicação', sAplic), campo('Início da vigência', inicio)), campo('Justificativa', just),
+    h('p', { class: 'detalhe' }, 'Regra individual vale só para a pessoa: não combine com função ou loja. A regra não poderá ser editada nem apagada, apenas encerrada.'), saida),
+    [h('button', { class: 'primario', onclick: async () => {
+      const corpo = { aplicacao: sAplic.value, vigencia_inicio: inicio.value, justificativa: just.value, funcao_id: sFuncao.value || null, estabelecimento_id: sLoja.value || null, funcionario_id: sPessoa.value || null };
+      if (sObjeto.value) corpo.no_id = sObjeto.value; else corpo.escola_id = sEscola.value;
+      try { await api('POST', '/api/academia/matriz', corpo); d.close(); toast('Regra criada.'); recarregar(); } catch (e) { trocar(saida, h('div', { class: 'aviso erro' }, erroTexto(e))); } } }, 'Criar regra')]);
+}
+function encerrarRegra(r) {
+  const fim = h('input', { type: 'date', value: new Date().toISOString().slice(0, 10), 'aria-label': 'Último dia de vigência' }), saida = h('div');
+  const d = dialogo('Encerrar vigência', h('div', {}, h('p', {}, `${r.escola ? 'Escola ' + r.escola : r.no_titulo} — ${APLIC_MATRIZ[r.aplicacao][0]}`), campo('Último dia de vigência', fim),
+    h('p', { class: 'detalhe' }, 'O encerramento é definitivo e fica registrado na auditoria.'), saida),
+    [h('button', { class: 'primario', onclick: async () => { try { await api('POST', `/api/academia/matriz/${r.id}/encerrar`, { fim: fim.value }); d.close(); toast('Vigência encerrada.'); recarregar(); } catch (e) { trocar(saida, h('div', { class: 'aviso erro' }, erroTexto(e))); } } }, 'Encerrar')]);
+}
+
 // ---------- Minha Academia (funcionário) ----------
 TELAS.aprender = async function () {
   const [e, ev] = await Promise.all([api('GET', '/api/meu/academia'), api('GET', '/api/evolution/meu').catch(() => null)]);
@@ -175,13 +232,13 @@ TELAS.aprender = async function () {
   return [h('h1', {}, 'Minha Academia'), h('p', { class: 'lema-discreto' }, 'MISSÃO MUNDIAL — “Juntos Somos Mais Fortes, Unidos Somos Invencíveis”'), cartaoEspelho(esp), ...experienciaView(e, { ev })];
 };
 const MOD_NOME = { atendimento: 'Atendimento', cultura: 'Cultura', etica: 'Ética', vendas: 'Vendas', tecnico: 'Técnico', erp: 'ERP e processos', posvenda: 'Pós-venda', lideranca: 'Liderança' };
-const APLIC = { obrigatorio: ['Obrigatório para sua função', 'laranja'], recomendado: ['Recomendado para sua função', 'azul'], opcional: ['Opcional', 'neutro'] };
+const APLIC = { obrigatorio: ['Obrigatório para você', 'laranja'], recomendado: ['Recomendado para você', 'azul'], opcional: ['Opcional', 'neutro'] };
 const SIT_CURSO = { nao_iniciado: 'Não iniciado', em_andamento: 'Em andamento', estudo_concluido: 'Estudo concluído' };
 function experienciaView(e, { previa = false, ev = null } = {}) {
   const andamento = e.cursos.filter(c => c.situacao === 'em_andamento'), disponiveis = e.cursos.filter(c => c.situacao !== 'em_andamento');
   const medalhas = ev ? ev.medalhas.filter(m => m.conquistada) : null;
   const cardCurso = c => h('article', { class: 'curso-card' }, h('div', { class: 'detalhe' }, `${c.escola}${c.trilha ? ' • ' + c.trilha.titulo : ''}`), h('h3', {}, c.titulo),
-    h('div', { class: 'resumo' }, etiqueta(...APLIC[c.aplicacao]), etiqueta(SIT_CURSO[c.situacao], c.situacao === 'estudo_concluido' ? 'verde' : c.situacao === 'em_andamento' ? 'azul' : 'neutro')),
+    h('div', { class: 'resumo' }, etiqueta(...APLIC[c.aplicacao]), c.regraMatriz?.preliminar ? etiqueta('Regra preliminar', 'neutro') : null, etiqueta(SIT_CURSO[c.situacao], c.situacao === 'estudo_concluido' ? 'verde' : c.situacao === 'em_andamento' ? 'azul' : 'neutro')),
     barraProgresso(c.progresso, 'var(--ouro-escuro)'), h('div', { class: 'detalhe' }, `${c.aulasConcluidas} de ${c.totalAulas} aula(s) estudada(s)${c.carga_min ? ` • ${c.carga_min} min` : ''}`),
     c.prerequisitos.length ? h('div', { class: 'detalhe' }, `Antes, estude: ${c.prerequisitos.map(p => p.titulo).join(', ')}`) : null,
     h('div', { class: 'acoes' }, h('button', { type: 'button', class: 'primario', onclick: () => abrirCurso(c, previa) }, c.situacao === 'nao_iniciado' ? 'Começar' : 'Continuar')));
