@@ -973,10 +973,15 @@ function acoesStatus(tabela, item, depois) {
   sel.style.minWidth = '120px'; return sel;
 }
 function verQuestao(q) {
+  let exps = q.explicacoes; if (typeof exps === 'string') { try { exps = JSON.parse(exps); } catch { exps = []; } } exps = exps ?? [];
   const alts = q.tipo === 'vf' ? [['Verdadeiro', true], ['Falso', false]] : (q.alternativas || []).map((a, i) => [a, i]);
   dialogo(`${q.codigo} — ${STATUS_Q[q.status]}`, h('div', {}, h('p', {}, h('strong', {}, q.enunciado)),
-    h('ol', { type: 'A' }, alts.map(([t, v]) => h('li', { style: JSON.stringify(v) === JSON.stringify(q.gabarito) ? 'font-weight:700;color:var(--verde)' : '' }, t))),
-    q.justificativa ? h('p', { class: 'muted' }, 'Justificativa: ', q.justificativa) : null, h('p', { class: 'muted' }, `Autor: ${q.autor || '—'} • Revisor: ${q.revisor || '—'} • Versão ${q.versao || 1}`)));
+    q.objetivo ? h('p', { class: 'detalhe' }, 'Objetivo: ', q.objetivo) : null,
+    h('ol', { type: 'A' }, alts.map(([t, v], i) => { const certa = JSON.stringify(v) === JSON.stringify(q.gabarito);
+      return h('li', { style: certa ? 'font-weight:700;color:var(--verde)' : '' }, t, !certa && q.tipo !== 'vf' && exps[i] ? h('div', { class: 'detalhe', style: 'font-weight:400' }, 'Por que não: ', exps[i]) : null); })),
+    q.tipo === 'vf' && typeof exps === 'string' && exps ? h('p', { class: 'detalhe' }, exps) : null,
+    q.justificativa ? h('p', { class: 'muted' }, 'Justificativa: ', q.justificativa) : null, q.referencia ? h('p', { class: 'muted' }, 'Material: ', q.referencia) : null,
+    h('p', { class: 'muted' }, `Autor: ${q.autor || '—'} • Revisor: ${q.revisor || '—'} • Versão ${q.versao || 1}`)));
 }
 async function verMetodo() {
   const m = await api('GET', '/api/academia/metodo');

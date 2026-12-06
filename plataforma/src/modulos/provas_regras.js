@@ -12,6 +12,13 @@ function rng(semente) {
   return () => { h ^= h << 13; h >>>= 0; h ^= h >>> 17; h ^= h << 5; h >>>= 0; return h / 4294967296; };
 }
 function embaralhar(lista, r) { const a = [...lista]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+// Alternativas que não podem ser embaralhadas sem perder o sentido: "todas/nenhuma das anteriores", "ambas" ou sequências
+// numéricas/de datas (ordem crescente ajuda a leitura e não revela a resposta).
+function ordemFixa(alts) {
+  const txt = alts.map(a => String(a).toLowerCase());
+  if (txt.some(a => /(todas|nenhuma) (as|das) (anteriores|alternativas)|ambas|as duas anteriores/.test(a))) return true;
+  return alts.length > 1 && alts.every(a => /^[\d\s\/.,:–-]+(anos?)?$/i.test(String(a).trim()));
+}
 
 /**
  * @param questoes  banco (qualquer status — o filtro de aprovadas é aplicado aqui)
@@ -29,7 +36,9 @@ function gerarProva({ questoes, plano, usadas = new Set(), excluir = new Set(), 
     const alvo = { 1: Math.round(quantidade * distribuicao[1]), 3: Math.round(quantidade * distribuicao[3]) };
     alvo[2] = quantidade - alvo[1] - alvo[3];
     const sel = [];
-    const ordenar = lista => embaralhar(lista, r).sort((a, b) => (usadas.has(a.id) - usadas.has(b.id)));
+    // Preferência: não usadas recentemente por esta pessoa; depois, menor exposição global (usos); empate → ordem aleatória.
+    const faixa = q => Math.floor((q.usos || 0) / 5); // faixas de exposição evitam escolher sempre as mesmas questões
+    const ordenar = lista => embaralhar(lista, r).sort((a, b) => (usadas.has(a.id) - usadas.has(b.id)) || (faixa(a) - faixa(b)));
     for (const d of [2, 1, 3]) sel.push(...ordenar(doComp.filter(q => q.dificuldade === d)).slice(0, alvo[d]));
     if (sel.length < quantidade) sel.push(...ordenar(doComp.filter(q => !sel.includes(q))).slice(0, quantidade - sel.length));
     if (sel.some(q => usadas.has(q.id))) avisos.push({ competencia_id, repetidas: sel.filter(q => usadas.has(q.id)).length });
@@ -40,7 +49,7 @@ function gerarProva({ questoes, plano, usadas = new Set(), excluir = new Set(), 
     const alts = JSON.parse(typeof q.alternativas === 'string' ? q.alternativas : JSON.stringify(q.alternativas || []));
     const gab = typeof q.gabarito === 'string' ? JSON.parse(q.gabarito) : q.gabarito;
     let ordem = alts.map((_, i) => i), gabarito = gab;
-    if (q.tipo === 'multipla' || q.tipo === 'situacional') { ordem = embaralhar(ordem, r); gabarito = ordem.indexOf(gab); }
+    if ((q.tipo === 'multipla' || q.tipo === 'situacional') && !ordemFixa(alts)) { ordem = embaralhar(ordem, r); gabarito = ordem.indexOf(gab); }
     if (q.tipo === 'associacao') { ordem = embaralhar(ordem, r); } // embaralha a coluna da direita
     return { questao_id: q.id, codigo: q.codigo, versao: q.versao, tipo: q.tipo, competencia_id: q.competencia_id, dificuldade: q.dificuldade,
       enunciado: q.enunciado, alternativas: q.tipo === 'associacao' ? alts : ordem.map(i => alts[i]), ordem, gabarito, justificativa: q.justificativa || '', referencia: q.referencia || '' };
@@ -94,4 +103,4 @@ function corrigir(itens, respostas, revisoes = []) {
   return { nota: max ? Math.round(1000 * soma / max) / 10 : null, competencias, detalhes, pendentes };
 }
 
-module.exports = { OBJETIVAS, DIST_PADRAO, rng, embaralhar, gerarProva, gerarEquivalentes, visaoPublica, corrigirItem, corrigir };
+module.exports = { OBJETIVAS, DIST_PADRAO, rng, embaralhar, ordemFixa, gerarProva, gerarEquivalentes, visaoPublica, corrigirItem, corrigir };

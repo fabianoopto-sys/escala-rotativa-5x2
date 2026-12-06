@@ -130,7 +130,12 @@ function criarRotas() {
   r.get('/api/funcionarios/:id', GES, ctx => { escopoFunc(ctx, ctx.params.id); return ctx.db.prepare('SELECT * FROM funcionarios WHERE id = ?').get(ctx.params.id); });
   r.post('/api/funcionarios', GES, ctx => {
     if (ctx.usuario.papel === 'gerente' && ctx.usuario.estabelecimento_id && ctx.corpo.estabelecimento_id !== ctx.usuario.estabelecimento_id) throw erro(403, 'Gerente só cadastra funcionários do próprio estabelecimento.');
-    if (ctx.corpo.id) escopoFunc(ctx, ctx.corpo.id);
+    if (ctx.corpo.id) {
+      escopoFunc(ctx, ctx.corpo.id);
+      // Desligamento e readmissão são eventos funcionais exclusivos da administração (mesma regra do histórico funcional).
+      const atual = ctx.db.prepare('SELECT ativo FROM funcionarios WHERE id = ?').get(ctx.corpo.id);
+      if (ctx.usuario.papel !== 'admin' && atual && ctx.corpo.ativo !== undefined && Boolean(Number(ctx.corpo.ativo)) !== Boolean(atual.ativo)) throw erro(403, 'Somente a administração registra desligamentos e readmissões.');
+    }
     const f = cadastro.salvarFuncionario(ctx.db, ctx.corpo, ctx.usuario.id);
     log(ctx, ctx.corpo.id ? 'funcionario_alterado' : 'funcionario_criado', 'funcionario', f.id); return f;
   });
@@ -166,6 +171,9 @@ function criarRotas() {
     const fe = ctx.db.prepare('SELECT * FROM ferias WHERE id = ?').get(ctx.params.id); if (!fe) throw erro(404, 'Não encontrado.');
     escopoFunc(ctx, fe.funcionario_id);
     const st = ctx.corpo.status;
+    // Revisão administrativa (conferência legal com o escritório contábil) é da administração; cancelada e gozada são finais.
+    if (st === 'revisada' && ctx.usuario.papel !== 'admin') throw erro(403, 'Somente a administração conclui a revisão administrativa.');
+    if (st !== 'revisada' && ['cancelada', 'gozada'].includes(fe.status) && st !== fe.status) throw erro(409, 'Férias canceladas ou gozadas não mudam de situação; programe um novo período.');
     if (st === 'revisada') ctx.db.prepare('UPDATE ferias SET revisao_administrativa = 0, observacao = ?, atualizado_em = ? WHERE id = ?').run(ctx.corpo.observacao || fe.observacao, agora(), fe.id);
     else if (['programada', 'aprovada', 'gozada', 'cancelada'].includes(st)) ctx.db.prepare('UPDATE ferias SET status = ?, atualizado_em = ? WHERE id = ?').run(st, agora(), fe.id);
     else throw erro(400, 'Status inválido.');
@@ -619,7 +627,7 @@ function criarRotas() {
   r.get('/api/equipes/sugestao', GES, ctx => equipes.sugerirTimes(ctx.db, lojaSel(ctx) || ctx.query.estabelecimento_id, /^\d{4}-\d{2}-\d{2}$/.test(ctx.query.data || '') ? { data: ctx.query.data } : {}));
   r.post('/api/equipes/aplicar', GES, ctx => {
     const div = ctx.corpo.divisao || {};
-    transacao(ctx.db, () => { for (const [id, t] of Object.entries(div)) { escopoFunc(ctx, id); if (!['1', '2', ''].includes(t)) throw erro(400, 'Time inválido.'); ctx.db.prepare('UPDATE funcionarios SET time_almoco = ?, atualizado_em = ? WHERE id = ?').run(t, agora(), id); } });
+    transacao(ctx.db, () => { for (const [id, t] of Object.entries(div)) { escopoFunc(ctx, id); if (!['1', '2', ''].includes(t)) throw erro(400, 'Equipe inválida.'); ctx.db.prepare('UPDATE funcionarios SET time_almoco = ?, atualizado_em = ? WHERE id = ?').run(t, agora(), id); } });
     log(ctx, 'times_aprovados', 'equipes', null, { divisao: div, aprovadoPor: ctx.usuario.nome }); return { ok: true };
   });
 

@@ -49,13 +49,8 @@ function carregarBase(db, { aprovarDemo = false } = {}) {
     for (const [nome, ini, fim] of CRITICOS) db.prepare('INSERT INTO periodos_criticos (id, nome, inicio, fim) VALUES (?,?,?,?)').run(novoId(), nome, ini, fim);
     // Banco de questões (rascunho; aprovação simulada só na demonstração).
     const status = aprovarDemo ? 'aprovado' : 'rascunho', revisor = aprovarDemo ? 'Aprovação simulada (somente demonstração)' : null;
-    const ins = db.prepare(`INSERT INTO questoes (id, codigo, modulo, competencia_id, dificuldade, tipo, enunciado, alternativas, gabarito, justificativa, referencia, autor, revisor, status, criado_em, atualizado_em) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
-    const carregar = (lista, modulo, pref) => lista.forEach((q, i) => {
-      const [cod, dif, tipo, enunciado, alts, gab, just] = q;
-      ins.run(novoId(), `${pref}-${String(i + 1).padStart(4, '0')}`, modulo, comp[cod], dif, tipo, enunciado, JSON.stringify(alts), JSON.stringify(gab), just,
-        modulo === 'cultura' ? 'Fatos informados pela empresa (rascunho)' : 'Método Mundial de Atendimento (rascunho) — validar com referências públicas de atendimento (ex.: Sebrae)', 'Gerado como rascunho preliminar', revisor, status, t, t);
-    });
-    carregar(C.questoesAtendimento, 'atendimento', 'AT'); carregar(C.questoesCultura, 'cultura', 'CU');
+    const BQ = require('../src/modulos/banco_questoes');
+    for (const banco of BQ.BANCOS) C[banco.chave].forEach((q, i) => BQ.inserir(db, banco, q, i, { status, revisor, quando: t, comp }));
     for (const q of db.prepare('SELECT * FROM questoes').all()) db.prepare('INSERT INTO questao_versoes (questao_id, versao, snapshot, quando) VALUES (?,?,?,?)').run(q.id, 1, JSON.stringify(q), t);
     // Exemplo de questão aberta (correção humana), sempre em rascunho.
     db.prepare(`INSERT INTO questoes (id, codigo, modulo, competencia_id, dificuldade, tipo, enunciado, justificativa, autor, status, criado_em, atualizado_em) VALUES (?,?,?,?,?,?,?,?,?,'rascunho',?,?)`)

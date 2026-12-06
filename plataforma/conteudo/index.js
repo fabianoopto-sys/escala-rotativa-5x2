@@ -8,20 +8,31 @@
  */
 const atendimento = require('./questoes_atendimento');
 const cultura = require('./questoes_cultura');
+const autoconhecimentoQ = require('./questoes_autoconhecimento');
 
-// Posição do gabarito balanceada (auditoria §14: a alternativa correta estava concentrada em "B").
-// Só a ORDEM muda, de forma determinística: o texto das alternativas, o gabarito e a justificativa ficam iguais.
-// A correta vai para a posição (k × 3 + 1) mod n (k conta só as questões com alternativas) e as erradas mantêm a ordem relativa.
+// Referência ao material didático por competência (curso "Excelência no Atendimento Presencial — O Padrão Mundial de Atender").
+const CURSO_AT = 'Curso Excelência no Atendimento Presencial';
+const REF_COMPETENCIA = {
+  AP01: `${CURSO_AT} › Antes do atendimento`, AP02: `${CURSO_AT} › Comunicação que gera confiança › Cumprimento e recepção`,
+  AP03: `${CURSO_AT} › Comunicação que gera confiança › Escuta ativa e empatia`, AP04: `${CURSO_AT} › Comunicação que gera confiança › Descoberta de necessidades`,
+  AP05: `${CURSO_AT} › Comunicação que gera confiança › Atendimento consultivo e demonstração`, AP06: `${CURSO_AT} › Decisão, negociação e situações difíceis`,
+  AP07: `${CURSO_AT} › Encerramento e relacionamento › Encerramento com clareza`, AP08: `${CURSO_AT} › Encerramento e relacionamento › Pós-venda e compromissos`,
+  AP09: `${CURSO_AT} › Decisão, negociação e situações difíceis › Estudo de caso: reclamação na frente de outros clientes`,
+  AP10: `${CURSO_AT} › Ética, inclusão e privacidade`,
+};
+// Posição do gabarito balanceada (auditoria §14): só a ORDEM das alternativas muda, de forma determinística; textos, resposta,
+// justificativa e explicações acompanham. A correta vai para (k × 3 + 1) mod n (k conta só as questões com alternativas).
+// Nas provas, as alternativas ainda são embaralhadas por prova (provas_regras.js), então nenhuma posição é previsível.
 function balancear(lista) {
   let k = 0;
   return lista.map(q => {
-    const [comp, dif, tipo, enunciado, alts, gab, just] = q;
-    if (tipo === 'vf' || !Array.isArray(alts) || alts.length < 2 || !Number.isInteger(gab)) return q;
-    const alvo = (k++ * 3 + 1) % alts.length, erradas = alts.filter((_, k) => k !== gab);
-    const novas = [...erradas.slice(0, alvo), alts[gab], ...erradas.slice(alvo)];
-    return [comp, dif, tipo, enunciado, novas, alvo, just];
+    if (q.t === 'vf' || !Array.isArray(q.a) || q.a.length < 2 || !Number.isInteger(q.g)) return q;
+    const alvo = (k++ * 3 + 1) % q.a.length, ordem = q.a.map((_, i) => i).filter(i => i !== q.g);
+    ordem.splice(alvo, 0, q.g);
+    return { ...q, a: ordem.map(i => q.a[i]), g: alvo, inc: Array.isArray(q.inc) ? ordem.map(i => q.inc[i] ?? null) : q.inc };
   });
 }
+const normalizar = lista => balancear(lista.map(q => ({ ...q, a: q.a || [], ref: q.ref || REF_COMPETENCIA[q.c] || '' })));
 
 const COMPETENCIAS_ATENDIMENTO = [
   ['AP01', 'Preparação e apresentação profissional', 'Uniforme completo e conservado, higiene, pontualidade, posto preparado e organização.', 1],
@@ -133,4 +144,4 @@ const institucional = {
   secoesPendentes: ['Linha do tempo', 'Fotografias históricas', 'Depoimentos', 'Evolução da marca', 'Missão (aguardando definição oficial)', 'Visão (aguardando definição oficial)', 'Valores (aguardando definição oficial)', 'Compromisso com clientes', 'Visão de futuro'],
 };
 
-module.exports = { COMPETENCIAS_ATENDIMENTO, COMPETENCIAS_CULTURA, metodo, checklistAtendimento, estilos, resumoEstilos, institucional, questoesAtendimento: balancear(atendimento), questoesCultura: balancear(cultura), balancear };
+module.exports = { COMPETENCIAS_ATENDIMENTO, COMPETENCIAS_CULTURA, metodo, checklistAtendimento, estilos, resumoEstilos, institucional, questoesAtendimento: normalizar(atendimento), questoesCultura: normalizar(cultura), questoesAutoconhecimento: normalizar(autoconhecimentoQ), balancear, REF_COMPETENCIA };

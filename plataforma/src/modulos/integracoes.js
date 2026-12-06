@@ -89,7 +89,7 @@ function divergencias(db, { inicio, fim, estabelecimentoId = null }) {
     if (marc.length % 2) out.push({ funcionario: f.nome, data: d, tipo: 'marcacao_impar', texto: 'Número ímpar de marcações: registro pendente na origem.' });
     if (marc.length >= 4 && f.time_almoco && times[f.time_almoco]) {
       const [a, b] = times[f.time_almoco].split('-');
-      if (marc[1] < a || marc[2] > b) out.push({ funcionario: f.nome, data: d, tipo: 'almoco_fora_da_faixa', texto: `Almoço ${marc[1]}–${marc[2]} fora da faixa do Time ${f.time_almoco} (${a}–${b}).` });
+      if (marc[1] < a || marc[2] > b) out.push({ funcionario: f.nome, data: d, tipo: 'almoco_fora_da_faixa', texto: `Almoço ${marc[1]}–${marc[2]} fora da faixa da Equipe ${f.time_almoco === '1' ? 'A' : 'B'} (${a}–${b}).` });
     }
   }
   return out;

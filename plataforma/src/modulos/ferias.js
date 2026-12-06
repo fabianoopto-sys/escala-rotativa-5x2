@@ -41,6 +41,12 @@ function programar(db, ctx, dados, { simular = false } = {}) {
   sincronizarPeriodos(db, f.id);
   const periodo = db.prepare('SELECT * FROM periodos_aquisitivos WHERE id = ? AND funcionario_id = ?').get(dados.periodo_id, f.id);
   if (!periodo) throw erro(400, 'Selecione o período aquisitivo.');
+  if (dados.id) {
+    // Edição: a programação precisa ser desta pessoa e ainda estar em aberto (gozada ou cancelada não se edita).
+    const atual = db.prepare('SELECT funcionario_id, status FROM ferias WHERE id = ?').get(dados.id);
+    if (!atual || atual.funcionario_id !== f.id) throw erro(404, 'Programação de férias não encontrada para este funcionário.');
+    if (['gozada', 'cancelada'].includes(atual.status)) throw erro(409, 'Férias gozadas ou canceladas não podem ser alteradas; programe um novo período.');
+  }
   const cfg = configFerias(db);
   const existentes = db.prepare('SELECT * FROM ferias WHERE funcionario_id = ?').all(f.id);
   const nova = { id: dados.id || null, periodo_id: periodo.id, inicio: dados.inicio, dias: Number(dados.dias), abono_dias: Number(dados.abono_dias || 0),
@@ -53,8 +59,8 @@ function programar(db, ctx, dados, { simular = false } = {}) {
   if (v.erros.length) throw erro(422, 'A programação não atende às regras legais.', { ...v, impacto });
   const id = nova.id || novoId(), t = agora();
   transacao(db, () => {
-    if (nova.id) db.prepare(`UPDATE ferias SET inicio=?, dias=?, abono_dias=?, concordancia_fracionamento=?, aviso_em=?, pagamento_em=?, revisao_administrativa=?, observacao=?, atualizado_em=? WHERE id=?`)
-      .run(nova.inicio, nova.dias, nova.abono_dias, nova.concordancia_fracionamento, nova.aviso_em, nova.pagamento_em || v.calculado.pagarAte, v.revisao.length ? 1 : 0, dados.observacao || null, t, id);
+    if (nova.id) db.prepare(`UPDATE ferias SET periodo_id=?, inicio=?, dias=?, abono_dias=?, concordancia_fracionamento=?, aviso_em=?, pagamento_em=?, revisao_administrativa=?, observacao=?, atualizado_em=? WHERE id=?`)
+      .run(nova.periodo_id, nova.inicio, nova.dias, nova.abono_dias, nova.concordancia_fracionamento, nova.aviso_em, nova.pagamento_em || v.calculado.pagarAte, v.revisao.length ? 1 : 0, dados.observacao || null, t, id);
     else db.prepare(`INSERT INTO ferias (id, funcionario_id, periodo_id, inicio, dias, abono_dias, concordancia_fracionamento, aviso_em, pagamento_em, revisao_administrativa, observacao, criado_em, atualizado_em) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`)
       .run(id, f.id, periodo.id, nova.inicio, nova.dias, nova.abono_dias, nova.concordancia_fracionamento, nova.aviso_em, nova.pagamento_em || v.calculado.pagarAte, v.revisao.length ? 1 : 0, dados.observacao || null, t, t);
   });
@@ -95,7 +101,7 @@ function simularImpacto(db, { funcionarioId, inicio, fim }) {
     const presentes = colegas.filter(c => c.id !== f.id && !ausente(db, c.id, d));
     const avisos = [];
     if (f.gerencia && !presentes.some(c => c.gerencia)) avisos.push('Sem ninguém da gerência presente.');
-    if (f.time_almoco && presentes.filter(c => c.time_almoco === f.time_almoco).length < 2) avisos.push(`Time ${f.time_almoco} com menos de 2 pessoas no almoço.`);
+    if (f.time_almoco && presentes.filter(c => c.time_almoco === f.time_almoco).length < 2) avisos.push(`Equipe ${f.time_almoco === '1' ? 'A' : 'B'} com menos de 2 pessoas no almoço.`);
     for (const comp of meus) if (!presentes.some(c => autonomiaDe.get(c.id)?.has(comp))) avisos.push(`Sem profissional autônomo em "${comp}".`);
     if (f.habilitado_mentoria) {
       const novatos = presentes.filter(c => c.necessita_acompanhamento);
@@ -151,7 +157,8 @@ function importar(db, linhas, { aplicar = false, usuarioId = null } = {}) {
     r.dias = v('dias_ferias') ? Number(v('dias_ferias')) : null; r.abono = v('abono_dias') ? Number(v('abono_dias')) : 0;
     r.status = (v('situacao') || 'programada').toLowerCase();
     if (v('inicio_ferias') && !r.inicioFerias) r.erros.push('Data de início das férias inválida.');
-    if (r.inicioFerias && !(r.dias > 0)) r.erros.push('Informe os dias de férias.');
+    if (r.inicioFerias && !(Number.isInteger(r.dias) && r.dias >= 1 && r.dias <= 30)) r.erros.push('Dias de férias inválidos (inteiro de 1 a 30).');
+    if (!Number.isInteger(r.abono) || r.abono < 0 || r.abono > 10) r.erros.push('Abono inválido (inteiro de 0 a 10).');
     if (!['programada', 'aprovada', 'gozada'].includes(r.status)) r.erros.push('Situação deve ser programada, aprovada ou gozada.');
     if (f.length === 1) {
       r.funcionario_id = f[0].id;
@@ -159,6 +166,11 @@ function importar(db, linhas, { aplicar = false, usuarioId = null } = {}) {
       if (vistos.has(chave)) { r.situacao = 'duplicado'; r.avisos.push('Linha repetida no arquivo.'); }
       vistos.add(chave);
       if (r.inicioFerias && db.prepare("SELECT 1 FROM ferias WHERE funcionario_id = ? AND inicio = ? AND status <> 'cancelada'").get(r.funcionario_id, r.inicioFerias)) { r.situacao = 'duplicado'; r.avisos.push('Férias já cadastradas com o mesmo início.'); }
+      else if (r.inicioFerias && r.dias > 0) {
+        const fimF = D.somarDias(r.inicioFerias, r.dias - 1);
+        const sob = db.prepare("SELECT inicio, dias FROM ferias WHERE funcionario_id = ? AND status <> 'cancelada' AND inicio <= ? AND date(inicio, '+' || (dias - 1) || ' days') >= ?").get(r.funcionario_id, fimF, r.inicioFerias);
+        if (sob) r.erros.push(`Sobrepõe férias já cadastradas (${D.br(sob.inicio)}, ${sob.dias} dias).`);
+      }
       const p = db.prepare('SELECT * FROM periodos_aquisitivos WHERE funcionario_id = ? AND inicio = ?').get(r.funcionario_id, r.inicioPeriodo);
       if (p && p.fim !== r.fimPeriodo) r.avisos.push(`Período já existe com fim ${D.br(p.fim)}: será atualizado pelo relatório contábil.`);
     }

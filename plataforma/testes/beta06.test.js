@@ -141,7 +141,7 @@ test('academia: 9 escolas + modelos, materiais existentes organizados sem perder
   const { db } = base();
   const esc = AE.escolas(db);
   assert.deepEqual(esc.map(e => e.nome), ['Escola de Cultura Mundial', 'Escola de Atendimento', 'Escola de Vendas', 'Escola de Óptica', 'Escola de Joalheria', 'Escola de Relojoaria', 'Escola Mundial Home', 'Escola de Operações', 'Escola de Liderança']);
-  const conts = db.prepare("SELECT COUNT(*) n FROM conteudos WHERE status <> 'arquivado'").get().n, qs = db.prepare("SELECT COUNT(*) n FROM questoes WHERE status <> 'arquivado'").get().n;
+  const conts = db.prepare("SELECT COUNT(*) n FROM conteudos WHERE status <> 'arquivado'").get().n, qs = db.prepare("SELECT COUNT(*) n FROM questoes WHERE status <> 'arquivado' AND modulo <> 'autoconhecimento'").get().n; // autoconhecimento: vinculado pela unidade (questoes_auditoria)
   assert.equal(db.prepare("SELECT COUNT(*) n FROM acad_materiais WHERE tipo = 'conteudo'").get().n, conts);
   assert.equal(db.prepare("SELECT COUNT(*) n FROM acad_materiais WHERE tipo = 'questao'").get().n, qs);
   assert.equal(db.prepare("SELECT COUNT(*) n FROM acad_nos WHERE origem = 'migracao' AND status <> 'rascunho'").get().n, 0, 'organização inicial não aprova nada');

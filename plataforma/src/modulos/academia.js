@@ -33,7 +33,7 @@ function validarQuestao(q) {
 }
 
 function proximoCodigo(db, modulo) {
-  const pref = { atendimento: 'AT', cultura: 'CU', etica: 'ET', vendas: 'VE', tecnico: 'TE', erp: 'ER', posvenda: 'PV', lideranca: 'LI' }[modulo] || 'QQ';
+  const pref = { atendimento: 'AT', cultura: 'CU', etica: 'ET', vendas: 'VE', tecnico: 'TE', erp: 'ER', posvenda: 'PV', lideranca: 'LI', autoconhecimento: 'AU' }[modulo] || 'QQ';
   const ult = db.prepare("SELECT codigo FROM questoes WHERE codigo LIKE ? ORDER BY codigo DESC LIMIT 1").get(pref + '-%');
   return `${pref}-${String((ult ? parseInt(ult.codigo.slice(3), 10) : 0) + 1).padStart(4, '0')}`;
 }

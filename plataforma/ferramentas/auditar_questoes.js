@@ -9,18 +9,28 @@ const palavras = s => new Set(norm(s).split(' ').filter(w => w.length > 3));
 const jaccard = (a, b) => { const A = palavras(a), B = palavras(b); if (!A.size || !B.size) return 0; let i = 0; for (const w of A) if (B.has(w)) i++; return i / (A.size + B.size - i); };
 const ABSOLUTOS = /\b(sempre|nunca|jamais|somente|apenas|qualquer|nenhum|todos?|todas?)\b/;
 
-function auditar(bancos = { atendimento: C.questoesAtendimento, cultura: C.questoesCultura }) {
+function auditar(bancos = { atendimento: C.questoesAtendimento, cultura: C.questoesCultura, autoconhecimento: C.questoesAutoconhecimento }) {
+  const compsValidas = new Set([...C.COMPETENCIAS_ATENDIMENTO, ...C.COMPETENCIAS_CULTURA].map(c => c[0]));
   const erros = [], alertas = [], resumo = {};
   const todas = [];
   for (const [modulo, lista] of Object.entries(bancos)) {
     const posicoes = [0, 0, 0, 0], porComp = {};
     lista.forEach((q, i) => {
-      const [comp, dif, tipo, enunciado, alts, gab, just] = q, id = `${modulo}#${i + 1}`;
+      const { c: comp, d: dif, t: tipo, e: enunciado, a: alts = [], g: gab, j: just } = q, id = `${modulo}#${i + 1}`;
       todas.push({ id, enunciado, comp });
       porComp[comp] = (porComp[comp] || 0) + 1;
       if (![1, 2, 3].includes(dif)) erros.push({ id, problema: 'Dificuldade fora de 1–3' });
       if (!String(just || '').trim()) erros.push({ id, problema: 'Sem justificativa da resposta' });
+      if (!String(q.obj || '').trim()) erros.push({ id, problema: 'Sem objetivo' });
+      if (!String(q.ref || '').trim()) erros.push({ id, problema: 'Sem referência ao material didático' });
+      if (modulo === 'autoconhecimento' ? comp != null : !compsValidas.has(comp)) erros.push({ id, problema: modulo === 'autoconhecimento' ? 'Autoconhecimento não pode ter competência técnica (não é nota)' : 'Competência inexistente' });
       if (String(enunciado).trim().length < 15) erros.push({ id, problema: 'Enunciado curto demais' });
+      if (tipo !== 'vf' && Array.isArray(alts) && Number.isInteger(gab)) {
+        if (!Array.isArray(q.inc) || q.inc.length !== alts.length || alts.some((_, k) => k !== gab && !String(q.inc[k] || '').trim())) erros.push({ id, problema: 'Falta explicação de alguma alternativa incorreta' });
+        const lc = String(alts[gab] || '').length;
+        alts.forEach((a, k) => { if (k !== gab && lc > 20 && a.length < 0.45 * lc) alertas.push({ id, problema: `Alternativa ${k + 1} muito curta perto da correta (pode parecer absurda)`, enunciado }); });
+      }
+      if (tipo === 'vf' && !String(q.inc || '').trim()) erros.push({ id, problema: 'V/F sem explicação da alternativa incorreta' });
       if (tipo === 'vf') {
         if (typeof gab !== 'boolean') erros.push({ id, problema: 'Verdadeiro/falso sem gabarito booleano' });
         if (alts.length) erros.push({ id, problema: 'Verdadeiro/falso com alternativas' });

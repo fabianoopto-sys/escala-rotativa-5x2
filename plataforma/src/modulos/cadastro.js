@@ -21,7 +21,19 @@ function validar(d) {
   return e;
 }
 
+const normNome = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+
 function salvarFuncionario(db, dados, usuarioId = null) {
+  // Atualização parcial: campos não enviados mantêm o valor atual (nunca apagam dados nem reativam um desligado por omissão).
+  if (dados.id) {
+    const atual = db.prepare('SELECT * FROM funcionarios WHERE id = ?').get(dados.id);
+    if (!atual) throw erro(404, 'Funcionário não encontrado.');
+    dados = { ...Object.fromEntries(CAMPOS.map(c => [c, atual[c]])), ...Object.fromEntries(Object.entries(dados).filter(([, v]) => v !== undefined)) };
+  } else if (!dados.confirmar_duplicidade) {
+    // Identificação única: mesmo nome (sem acentos/maiúsculas) na mesma loja, ativo, é provável duplicidade.
+    const iguais = db.prepare('SELECT id, nome, admissao FROM funcionarios WHERE estabelecimento_id = ? AND ativo = 1').all(dados.estabelecimento_id || '').filter(f => normNome(f.nome) === normNome(dados.nome));
+    if (iguais.length) throw erro(409, `Já existe cadastro ativo com o nome "${iguais[0].nome}" nesta loja. Confirme que é outra pessoa para continuar.`, { duplicidade: iguais.map(f => ({ id: f.id, nome: f.nome, admissao: f.admissao })) });
+  }
   const e = validar(dados);
   if (e.length) throw erro(422, 'Cadastro inválido.', { erros: e });
   const est = db.prepare('SELECT empresa_id FROM estabelecimentos WHERE id = ?').get(dados.estabelecimento_id);
@@ -45,7 +57,12 @@ function salvarFuncionario(db, dados, usuarioId = null) {
       H.garantirAdmissao(db);
       db.prepare(`UPDATE funcionarios SET ${CAMPOS.map(c => c + ' = ?').join(', ')}, atualizado_em = ? WHERE id = ?`).run(...vals, t, id);
       const depois = db.prepare('SELECT * FROM funcionarios WHERE id = ?').get(id);
-      if (antes.ativo && !depois.ativo) H.registrarAutomatico(db, id, 'desligamento', { vigencia: D.valida(dados.desligamento) ? dados.desligamento : hoje }, just, usuarioId);
+      if (antes.ativo && !depois.ativo) {
+        const vig = D.valida(dados.desligamento || '') ? dados.desligamento : hoje;
+        const entrada = H.entradaVigente(H.eventosDe(db, id), antes, hoje);
+        if ((entrada && vig < entrada) || vig > D.somarMeses(hoje, 12)) throw erro(422, 'Data de desligamento inválida (antes da entrada vigente ou distante demais).');
+        H.registrarAutomatico(db, id, 'desligamento', { vigencia: vig }, just, usuarioId);
+      }
       else if (!antes.ativo && depois.ativo) H.registrarAutomatico(db, id, 'readmissao', { vigencia: hoje, estabelecimento_id: depois.estabelecimento_id, funcao_id: depois.funcao_id, nivel_carreira: depois.nivel_carreira }, just, usuarioId);
       else if (depois.ativo) {
         if (antes.estabelecimento_id !== depois.estabelecimento_id) H.registrarAutomatico(db, id, 'transferencia', { vigencia: hoje, estabelecimento_id: depois.estabelecimento_id }, just, usuarioId);
@@ -72,23 +89,37 @@ function importarEscala5x2(db, backup, { estabelecimentoId, aplicar = false }) {
   if (!st || !Array.isArray(st.employees)) throw erro(400, 'Arquivo não parece um backup da Escala 5×2.');
   if (!db.prepare('SELECT 1 FROM estabelecimentos WHERE id = ?').get(estabelecimentoId)) throw erro(400, 'Estabelecimento inválido.');
   const est = db.prepare('SELECT empresa_id FROM estabelecimentos WHERE id = ?').get(estabelecimentoId);
+  const contId = new Map(), contNome = new Map();
+  for (const e of st.employees) { contId.set(String(e.id), (contId.get(String(e.id)) || 0) + 1); contNome.set(normNome(e.name), (contNome.get(normNome(e.name)) || 0) + 1); }
+  const daLoja = db.prepare('SELECT id, nome, id_escala_5x2 FROM funcionarios WHERE estabelecimento_id = ?').all(estabelecimentoId);
   const linhas = st.employees.map(e => {
-    const existente = db.prepare('SELECT id FROM funcionarios WHERE id_escala_5x2 = ? OR (lower(nome) = lower(?) AND estabelecimento_id = ?)').get(String(e.id), e.name || '', estabelecimentoId);
-    return { idEscala: String(e.id), nome: e.name, funcao: e.role, time: e.team || '', admissao: e.admission || null, entrada: e.in, saida: e.out, intervalo: e.break, situacao: existente ? 'atualizar' : 'novo', funcionario_id: existente?.id || null };
+    const idE = String(e.id ?? '');
+    if (!idE || !String(e.name || '').trim()) return { idEscala: idE, nome: e.name || '', situacao: 'invalido', motivo: 'Sem identificador ou nome.' };
+    if (contId.get(idE) > 1) return { idEscala: idE, nome: e.name, situacao: 'duplicado', motivo: 'Identificador repetido no arquivo.' };
+    if (contNome.get(normNome(e.name)) > 1) return { idEscala: idE, nome: e.name, situacao: 'duplicado', motivo: 'Nome repetido no arquivo: cadastre manualmente.' };
+    const porId = db.prepare('SELECT id, estabelecimento_id FROM funcionarios WHERE id_escala_5x2 = ?').get(idE);
+    if (porId && porId.estabelecimento_id !== estabelecimentoId) return { idEscala: idE, nome: e.name, situacao: 'divergente', motivo: 'Identificador já vinculado a cadastro de outra loja.' };
+    const existente = porId || daLoja.find(f => normNome(f.nome) === normNome(e.name) && !f.id_escala_5x2);
+    return { idEscala: idE, nome: e.name, funcao: e.role, time: e.team || '', admissao: e.admission || null, entrada: e.in, saida: e.out, intervalo: e.break, situacao: existente ? 'atualizar' : 'novo', funcionario_id: existente?.id || null };
   });
   if (!aplicar) return { previa: true, linhas, semanas: Object.keys(st.weeks || {}).length };
   transacao(db, () => {
-    for (const l of linhas) {
+    const H = require('./historico');
+    for (const l of linhas.filter(x => ['novo', 'atualizar'].includes(x.situacao))) {
       let funcao = db.prepare('SELECT id FROM funcoes WHERE empresa_id = ? AND nome = ?').get(est.empresa_id, l.funcao);
       if (!funcao && l.funcao) { const id = novoId(); db.prepare('INSERT INTO funcoes (id, empresa_id, nome, gerencia) VALUES (?,?,?,?)').run(id, est.empresa_id, l.funcao, /gerent|gerênc|supervis|encarreg|coordena|líder/i.test(l.funcao) ? 1 : 0); funcao = { id }; }
       const t = agora();
       if (l.funcionario_id) db.prepare('UPDATE funcionarios SET id_escala_5x2 = ?, time_almoco = ?, jornada_entrada = ?, jornada_saida = ?, jornada_intervalo_min = ?, atualizado_em = ? WHERE id = ?').run(l.idEscala, ['1', '2'].includes(l.time) ? l.time : '', l.entrada || null, l.saida || null, l.intervalo || null, t, l.funcionario_id);
-      else db.prepare('INSERT INTO funcionarios (id, empresa_id, estabelecimento_id, nome, funcao_id, admissao, time_almoco, jornada_entrada, jornada_saida, jornada_intervalo_min, id_escala_5x2, criado_em, atualizado_em) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)')
-        .run(novoId(), est.empresa_id, estabelecimentoId, l.nome, funcao?.id || null, D.valida(l.admissao) ? l.admissao : null, ['1', '2'].includes(l.time) ? l.time : '', l.entrada || null, l.saida || null, l.intervalo || null, l.idEscala, t, t);
+      else {
+        const nid = novoId(), adm = D.valida(l.admissao || '') ? l.admissao : null;
+        db.prepare('INSERT INTO funcionarios (id, empresa_id, estabelecimento_id, nome, funcao_id, admissao, time_almoco, jornada_entrada, jornada_saida, jornada_intervalo_min, id_escala_5x2, criado_em, atualizado_em) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)')
+          .run(nid, est.empresa_id, estabelecimentoId, l.nome, funcao?.id || null, adm, ['1', '2'].includes(l.time) ? l.time : '', l.entrada || null, l.saida || null, l.intervalo || null, l.idEscala, t, t);
+        H.registrarAutomatico(db, nid, 'admissao', { vigencia: adm || D.hoje(), estabelecimento_id: estabelecimentoId, funcao_id: funcao?.id || null }, 'Admissão registrada pela migração da Escala 5×2', null);
+      }
     }
     gravarConfig(db, 'escala5x2_semanas', st.weeks || {});
   });
-  return { previa: false, linhas: linhas.length, semanas: Object.keys(st.weeks || {}).length };
+  return { previa: false, linhas: linhas.filter(x => ['novo', 'atualizar'].includes(x.situacao)).length, ignoradas: linhas.filter(x => !['novo', 'atualizar'].includes(x.situacao)), semanas: Object.keys(st.weeks || {}).length };
 }
 
 // Passaporte de desenvolvimento: somente os dados do próprio funcionário, sem ranking.
