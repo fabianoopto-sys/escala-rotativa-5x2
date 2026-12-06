@@ -33,6 +33,7 @@ Atualizado em **06/12/2026**. Branch local: **`v2.36-plataforma`**. Nada foi env
 | 19 | BETA 0.7 — **Metodologia Mundial de Autoconhecimento e Desenvolvimento Profissional** (`METODOLOGIA_AUTOCONHECIMENTO.md`), matriz de rastreabilidade (`MATRIZ_RASTREABILIDADE.md`), decisões técnicas, relatório de auditoria. **Não declarada 1.0 RC1** (ver `RELATORIO_AUDITORIA.md`) | ✅ instrumento, pesos e unidade **preliminares** (ver `PENDENCIAS.md` 42–47) |
 | 20 | BETA 0.8 — comando mestre consolidado (§1–48 + Anexo A): jornada padrão, matriz pedagógica, conteúdo preliminar, auditoria de questões, backup/restauração, implantação, segurança, fluxos, HTTPS, carga, instalação | ✅ parâmetros e conteúdo **preliminares** (ver `PENDENCIAS.md` 48–56) |
 | 21 | **1.0 RC1**: comando de conclusão §1–§15 (A1, A2, A3, questões, provas, Marco Zero, chave do backup, Windows Server 2016, lançadores, concorrência, roteiro A–G, matriz) | ✅ ver `RELATORIO_AUDITORIA.md`; pendências 57–66 |
+| 22 | **Congelamento da 1.0 RC1** para homologação (06/12/2026): tag local `plataforma-1.0.0-rc1` em `cd7bff8`; backup cifrado completo da demonstração (chave guardada à parte); central de homologação e pacote de revisão pedagógica fora do repositório (`../HOMOLOGACAO_MUNDIAL_RC1/`); `PENDENCIAS_CONSOLIDADAS_RC1.md`, `DECISOES_ADMINISTRATIVAS_RC1.md` e `INFRAESTRUTURA_COMPARATIVO_RC1.md` | ✅ **sem novas funcionalidades** até a homologação e a aprovação dos conteúdos |
 | 11 | Homologação | ⏳ Depende do Fabiano: testar a BETA, aprovar conteúdo, informar pendências (ver `PENDENCIAS.md`) |
 
 ## Commits locais (não enviados)
@@ -65,7 +66,7 @@ A escala segue no app próprio: a plataforma só **lê** o backup JSON (envio ma
 ## Próximo passo
 
 1. O Fabiano homologa a **1.0 RC1** pelo `ROTEIRO_HOMOLOGACAO.md`, nas partes A (Administrador), B (Gerente), C (Avaliador), D (Funcionário), E (Equipamentos físicos), F (Impressão do certificado) e G (Configuração de produção).
-2. Responde às pendências de `PENDENCIAS.md`, principalmente estas:
+2. Responde às pendências agrupadas em `PENDENCIAS_CONSOLIDADAS_RC1.md` e às decisões D1–D12 de `DECISOES_ADMINISTRATIVAS_RC1.md`. Na lista completa de `PENDENCIAS.md`, as principais são:
    - validação trabalhista: 1, 28, 48, 58 e 65;
    - aprovação pedagógica: 6, 35, 42, 45, 50 e 51;
    - servidor: 53. O Windows Server 2016 não é recomendado;

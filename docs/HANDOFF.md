@@ -30,5 +30,12 @@ Para continuar o trabalho em uma nova sessão. Histórico completo da escala: `.
     - a correção da admissão é bloqueada quando há férias registradas (PENDÊNCIA 65);
     - feriados nacionais renovados todo ano;
     - endereço público configurável em Comunicação.
+- **Congelamento (06/12/2026):**
+  - **Referência:** tag local `plataforma-1.0.0-rc1` (`cd7bff8`).
+  - **Central de homologação e pacote pedagógico:** `../HOMOLOGACAO_MUNDIAL_RC1/`, fora do repositório.
+  - **Chave do backup da demonstração:** guardada à parte, em `../CHAVE_BACKUP_DEMONSTRACAO_RC1/`.
+  - **Restrição:** **nenhuma funcionalidade nova** até a homologação e a aprovação dos conteúdos.
+  - **Devolução das revisões pedagógicas:** devem manter `codigo` e `chave_origem`, porque o importador da Academia sempre insere itens novos, sem deduplicar.
+  - **Para responder:** `PENDENCIAS_CONSOLIDADAS_RC1.md` e `DECISOES_ADMINISTRATIVAS_RC1.md`.
 - **Próximo passo:** o Fabiano homologa pelo `ROTEIRO_HOMOLOGACAO.md` e responde às pendências. Nada vai para a `main` nem para a produção sem a aprovação explícita dele.
 - **Comando mínimo de retomada:** "Leia docs/HANDOFF.md e docs/STATUS.md e trate o retorno da homologação da 1.0 RC1."
