@@ -656,3 +656,15 @@ button.link { background: none; border: 0; padding: .2rem 0; min-height: 44px; c
 }
 .filtros-esp { display: grid; grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); gap: .5rem 1rem; margin-bottom: var(--esp-3, 1rem); align-items: end; }
 .filtros-esp label { margin: 0; }
+
+/* 5o. Jornada padrão (BETA 0.8): barras de cobertura derivadas dos dados */
+.jp-linha { display: grid; grid-template-columns: 5.5rem 1fr; gap: .5rem; align-items: center; margin: .35rem 0; }
+.jp-rotulo { font-weight: 600; }
+.jp-barra { display: flex; gap: 2px; min-height: 30px; }
+.jp-seg { display: flex; align-items: center; justify-content: center; font-size: .78rem; border-radius: 4px; min-width: 4px; white-space: nowrap; overflow: hidden; }
+.jp-atende { background: #dbe7f5; color: #1d3f66; }
+.jp-almoco { background: repeating-linear-gradient(45deg, #f3e3c3, #f3e3c3 6px, #ead3a3 6px, #ead3a3 9px); color: #5a3f0f; }
+.jp-legenda { display: flex; gap: 1rem; flex-wrap: wrap; font-size: .85rem; margin: .25rem 0; }
+.jp-legenda i { display: inline-block; width: 1.4rem; height: .9rem; vertical-align: middle; }
+.jp-faixas { margin: .5rem 0 0; padding-left: 1.1rem; font-size: .9rem; }
+@media (max-width: 480px) { .jp-linha { grid-template-columns: 1fr; gap: .15rem; } }

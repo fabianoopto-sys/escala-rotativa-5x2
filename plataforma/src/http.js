@@ -81,6 +81,7 @@ function criarManipulador({ roteador, raizPublica, https = false, contexto }) {
     const url = new URL(req.url, 'http://local');
     const ctx = { req, res, url, query: Object.fromEntries(url.searchParams), cookies: lerCookies(req), ip: req.socket.remoteAddress, ...contexto };
     try {
+      if (contexto.manutencao) throw erro(503, 'Sistema em manutenção (restauração de backup em andamento). Tente novamente em instantes.');
       const achado = roteador.achar(req.method, url.pathname);
       if (!achado) {
         if (req.method === 'GET' && !url.pathname.startsWith('/api/')) {

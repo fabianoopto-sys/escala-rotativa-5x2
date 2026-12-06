@@ -69,6 +69,14 @@ function gerar(db, hoje = D.hoje()) {
     const n = db.prepare("SELECT COUNT(*) n FROM questoes WHERE competencia_id = ? AND status = 'aprovado'").get(c.id).n;
     if (exigida && n < 4) add({ chave: `banco:${c.id}:${n}`, categoria: 'Academia', cor: 'azul', titulo: `Poucas questões aprovadas: ${c.nome}`, descricao: `${n} questão(ões) aprovada(s). São recomendadas pelo menos 4 para provas equivalentes.`, sugestao: 'Revise e aprove questões do banco preliminar.' });
   }
+  // 6) Backup (só em instalações com banco em disco): nenhum backup, atrasado (> 2 dias) ou última tentativa com falha.
+  const { obterConfig } = require('../db');
+  if (obterConfig(db, 'backup_monitorar', false)) {
+    const ult = obterConfig(db, 'backup_ultimo', null), falha = obterConfig(db, 'backup_falha', null);
+    const dias = ult ? D.diasEntre(ult.em.slice(0, 10), hoje) : null;
+    if (!ult || dias > 2) add({ chave: `backup_atrasado:${hoje}`, categoria: 'Sistema', cor: 'vermelho', titulo: ult ? `Último backup há ${dias} dias` : 'Nenhum backup realizado', descricao: 'O backup integral protege banco, materiais, logo, assinaturas e configurações.', sugestao: 'Abra Usuários e sistema › Backup e restauração e faça um backup agora.' });
+    if (falha && (!ult || falha.em > ult.em)) add({ chave: `backup_falha:${falha.em}`, categoria: 'Sistema', cor: 'vermelho', titulo: 'Falha no backup automático', descricao: String(falha.erro).slice(0, 200), sugestao: 'Verifique espaço em disco e a chave de backup; faça um backup manual.' });
+  }
   return { gerados: ativos.size };
 }
 

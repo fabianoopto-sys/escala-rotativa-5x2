@@ -2,7 +2,7 @@
 // Rotas da API. Papéis: admin • gerente (escopo do estabelecimento) • avaliador • funcionario (só os próprios dados).
 const { Roteador, erro } = require('./http');
 const auth = require('./auth');
-const { agora, novoId, json, obterConfig, gravarConfig, transacao, backup } = require('./db');
+const { agora, novoId, json, obterConfig, gravarConfig, transacao } = require('./db');
 const D = require('./util/datas');
 const PL = require('./util/planilhas');
 const cadastro = require('./modulos/cadastro');
@@ -29,6 +29,7 @@ const conteudoBase = require('../conteudo');
 const AC = require('./modulos/autoconhecimento');
 const ACR = require('./modulos/autoconhecimento_regras');
 const path = require('node:path');
+const fs = require('node:fs');
 
 const ADM = auth.exigir('admin'), GES = auth.exigir('admin', 'gerente'), AVA = auth.exigir('admin', 'gerente', 'avaliador'), TODOS = auth.exigir();
 const FUNC = auth.exigir('funcionario'), QUI = auth.exigirQuiosque();
@@ -406,6 +407,15 @@ function criarRotas() {
   r.get('/api/horarios-almoco', GES, ctx => horarios.listar(ctx.db, lojaSel(ctx)).map(x => ({ ...x, origem: undefined })));
   r.post('/api/horarios-almoco', ADM, ctx => { const x = horarios.salvar(ctx.db, ctx.corpo, ctx.usuario); log(ctx, 'horario_almoco', 'horario_almoco', x.id, { inicio: x.inicio, fim: x.fim, vigencia: x.vigencia_inicio }); return x; });
   r.post('/api/horarios-almoco/:id/encerrar', ADM, ctx => { const x = horarios.encerrar(ctx.db, ctx.params.id, ctx.corpo.fim); log(ctx, 'horario_almoco_encerrado', 'horario_almoco', x.id, { fim: x.vigencia_fim }); return x; });
+  r.get('/api/jornada-padrao', GES, ctx => horarios.jornadaPadrao(ctx.db));
+  r.put('/api/jornada-padrao', ADM, ctx => {
+    const atual = horarios.jornadaPadrao(ctx.db), c = { vigencia_inicio: atual.vigencia_inicio, entrada: atual.entrada, saida: atual.saida, intervaloMin: atual.intervaloMin, equipes: atual.equipes, diasSemana: atual.diasSemana, condicao: atual.condicao };
+    for (const k of ['vigencia_inicio', 'entrada', 'saida', 'condicao']) if (ctx.corpo[k] != null) c[k] = String(ctx.corpo[k]);
+    if (ctx.corpo.intervaloMin != null) c.intervaloMin = Number(ctx.corpo.intervaloMin);
+    if (ctx.corpo.equipes) c.equipes = { '1': String(ctx.corpo.equipes['1'] || c.equipes['1']), '2': String(ctx.corpo.equipes['2'] || c.equipes['2']) };
+    horarios.validarJornada(c); gravarConfig(ctx.db, 'jornada_padrao', { ...c, provisorio: true });
+    log(ctx, 'jornada_padrao', 'config', 'jornada_padrao', c); return horarios.jornadaPadrao(ctx.db);
+  });
   r.get('/api/horarios-almoco/resolver', GES, ctx => { escopoFunc(ctx, ctx.query.funcionario_id); const f = ctx.db.prepare('SELECT * FROM funcionarios WHERE id = ?').get(ctx.query.funcionario_id); if (!f || !D.valida(ctx.query.data || '')) throw erro(400, 'Funcionário e data obrigatórios.'); const a = horarios.resolver(ctx.db, f, ctx.query.data); return a ? { ...a, origemRotulo: horarios.ORIGENS[a.origem] } : null; });
   // Integração de leitura com a Escala 5×2.
   r.get('/api/escala/situacao', GES, ctx => (lojasEscopo(ctx) || ctx.db.prepare('SELECT id FROM estabelecimentos WHERE ativo = 1 ORDER BY nome').all().map(e => e.id)).map(id => ({ estabelecimento_id: id, ...escalaInt.situacao(ctx.db, id) })));
@@ -732,10 +742,47 @@ function criarRotas() {
 
   // ---------- Sistema ----------
   r.get('/api/auditoria', ADM, ctx => ctx.db.prepare('SELECT a.*, u.nome AS usuario FROM auditoria a LEFT JOIN usuarios u ON u.id = a.usuario_id ORDER BY a.id DESC LIMIT 500').all());
+  // Backup INTEGRAL (banco + arquivos, manifesto com hashes, cifrado) e restauração validada — ver src/modulos/backup.js.
+  const BK = require('./modulos/backup');
+  const semDisco = ctx => { if (!ctx.dirDados) throw erro(409, 'Backup indisponível com banco em memória.'); };
+  r.get('/api/sistema/backups', ADM, ctx => {
+    semDisco(ctx); let chave = null;
+    try { const k = BK.obterChave({ dirDados: ctx.dirDados, criar: false }); chave = { impressao: k.impressao, origem: k.origem }; } catch { chave = null; }
+    return { lista: BK.listar(ctx.dirDados, ctx.ambiente), politica: BK.politica(ctx.db), ultimo: obterConfig(ctx.db, 'backup_ultimo', null), falha: obterConfig(ctx.db, 'backup_falha', null), chave, ambiente: ctx.ambiente, esquema: BK.esquemaAtual() };
+  });
   r.post('/api/sistema/backup', ADM, ctx => {
-    if (!ctx.dirDados) throw erro(409, 'Backup indisponível com banco em memória.');
-    const destino = path.join(ctx.dirDados, 'backups', `plataforma_${new Date().toISOString().replace(/[:.]/g, '-')}.db`);
-    backup(ctx.db, destino); log(ctx, 'backup', 'sistema', null, { destino: path.basename(destino) }); return { arquivo: path.basename(destino) };
+    semDisco(ctx); const x = BK.criar(ctx.db, { dirDados: ctx.dirDados, motivo: 'manual', ambiente: ctx.ambiente });
+    log(ctx, 'backup', 'sistema', null, { arquivo: x.arquivo, entradas: x.entradas, avisos: x.avisos.length }); return x;
+  });
+  r.put('/api/sistema/backup/politica', ADM, ctx => {
+    const p = { ...BK.politica(ctx.db), ...ctx.corpo }; p.manterDias = p.manterDias === '' || p.manterDias == null ? null : Number(p.manterDias); p.manterMinimo = Number(p.manterMinimo);
+    BK.validarPolitica(p); gravarConfig(ctx.db, 'backup', { automatico: p.automatico, manterDias: p.manterDias, manterMinimo: p.manterMinimo });
+    log(ctx, 'backup_politica', 'config', 'backup', p); return BK.politica(ctx.db);
+  });
+  r.post('/api/sistema/backups/:nome/validar', ADM, ctx => {
+    semDisco(ctx); const k = BK.obterChave({ dirDados: ctx.dirDados, criar: false });
+    const v = BK.validar(fs.readFileSync(BK.caminhoBackup(ctx.dirDados, ctx.params.nome)), { chave: k.chave, ambiente: ctx.ambiente });
+    log(ctx, 'backup_validado', 'sistema', null, { arquivo: ctx.params.nome, ok: v.ok }); return v;
+  });
+  // Teste de recuperação: restaura numa pasta temporária isolada, confere e apaga a cópia (a base em uso não é tocada).
+  r.post('/api/sistema/backups/:nome/testar', ADM, ctx => {
+    semDisco(ctx); const k = BK.obterChave({ dirDados: ctx.dirDados, criar: false });
+    const tmp = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'pm_teste_restauracao_'));
+    try { const x = BK.restaurarIsolado(fs.readFileSync(BK.caminhoBackup(ctx.dirDados, ctx.params.nome)), path.join(tmp, 'base'), { chave: k.chave });
+      log(ctx, 'backup_teste_restauracao', 'sistema', null, { arquivo: ctx.params.nome, ok: true }); return { ok: true, avisos: x.avisos, resumo: x.resumo, integridade: Object.values(x.integridade)[0] }; }
+    finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+  });
+  r.post('/api/sistema/backups/:nome/restaurar', ADM, ctx => {
+    semDisco(ctx);
+    if (ctx.corpo.confirmacao !== 'RESTAURAR') throw erro(400, 'Digite RESTAURAR para confirmar. A base atual será substituída (um backup preventivo é feito antes).');
+    if (!ctx.restaurarBase) throw erro(409, 'Restauração indisponível neste modo.');
+    const quem = { usuario: ctx.usuario?.login, ip: ctx.ip };
+    let x;
+    try { x = ctx.restaurarBase(ctx.params.nome); }
+    catch (e) { if (e.dbAnterior) auth.registrar(e.dbAnterior, ctx, 'restauracao_falhou', 'sistema', null, { arquivo: ctx.params.nome, erro: e.message, preventivo: e.preventivo }); throw e; }
+    // Registra na base restaurada (a sessão anterior pode não existir nela: será preciso entrar de novo).
+    auth.registrar(x.db, { ...ctx, usuario: null }, 'restauracao', 'sistema', null, { arquivo: ctx.params.nome, preventivo: x.preventivo, por: quem });
+    return { ok: true, preventivo: x.preventivo, resumo: x.resumo, avisos: x.avisos, mensagem: 'Base restaurada. Entre novamente.' };
   });
   return r;
 }

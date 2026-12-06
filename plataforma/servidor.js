@@ -11,18 +11,31 @@ const avaliacao = require('./src/modulos/avaliacao');
 const alertas = require('./src/modulos/alertas');
 
 function iniciar({ porta = 8080, host = '127.0.0.1', arquivoBanco, demo = false, pastaEscala = null, agendador = true, adaptadorMensagens = new comunicacao.SimuladorWhatsApp(), silencioso = false } = {}) {
-  const db = abrir(arquivoBanco);
+  const dirDados = arquivoBanco === ':memory:' ? null : path.dirname(arquivoBanco), ambiente = demo ? 'demonstracao' : 'producao';
+  const BK = require('./src/modulos/backup');
+  // Atualização com migração pendente numa base existente: backup integral ANTES de alterar o esquema.
+  const db = abrir(arquivoBanco, { antesDeMigrar: dirDados ? d => { const r = BK.criar(d, { dirDados, motivo: 'antes_migracao', ambiente, aplicarRetencao: false }); if (!silencioso) console.log(`Backup antes da migração: ${r.arquivo}`); } : null });
   if (demo && !db.prepare('SELECT 1 FROM empresas LIMIT 1').get()) require('./seed/demo').popular(db);
   require('./src/modulos/academia_estrutura').garantirEstrutura(db); // escolas, modelos e organização dos materiais existentes (idempotente)
+  require('./src/modulos/horarios').garantirPadraoJornada(db); // jornada padrão provisória (vigência futura, sem retroatividade)
   { const AC = require('./src/modulos/autoconhecimento'); AC.garantirInstrumento(db); AC.garantirUnidade(db); } // autoconhecimento: instrumento e unidade em RASCUNHO
   if (demo) require('./seed/demo').prepararAcademiaDemo(db);       // somente demonstração (dados fictícios)
   if (demo) require('./seed/demo').prepararAutoconhecimentoDemo(db); // cenários fictícios do Meu Espelho Profissional
-  const dirDados = arquivoBanco === ':memory:' ? null : path.dirname(arquivoBanco);
   const https = process.env.HTTPS === '1';
-  const servidor = http.createServer(criarManipulador({ roteador: criarRotas(), raizPublica: path.join(__dirname, 'publico'), https,
-    contexto: { db, demo, https, dirDados, pastaEscala, adaptadorMensagens, limiteCorpo: 10 * 1024 * 1024 } }));
+  if (dirDados) require('./src/db').gravarConfig(db, 'backup_monitorar', true);
+  const contexto = { db, demo, ambiente, https, dirDados, arquivoBanco, pastaEscala, adaptadorMensagens, limiteCorpo: 10 * 1024 * 1024, manutencao: false };
+  // Restauração da base em uso: modo de manutenção, troca consistente e reabertura (desfeita em caso de falha).
+  contexto.restaurarBase = nome => {
+    contexto.manutencao = true;
+    try { const r = BK.restaurar({ db: contexto.db, arquivoBanco, dirDados, nome, ambiente }); contexto.db = r.db; return r; }
+    catch (e) { if (e.dbAnterior) contexto.db = e.dbAnterior; throw e; }
+    finally { contexto.manutencao = false; }
+  };
+  const servidor = http.createServer(criarManipulador({ roteador: criarRotas(), raizPublica: path.join(__dirname, 'publico'), https, contexto }));
   let timer = null, ultimoDia = null, ultimaPasta = 0;
   const tarefas = async () => {
+    if (contexto.manutencao) return;
+    const db = contexto.db;
     try {
       avaliacao.disponibilizarProvas(db);
       const hoje = require('./src/util/datas').hoje(); // data LOCAL (não UTC): a rotina diária vira o dia à meia-noite local
@@ -32,6 +45,9 @@ function iniciar({ porta = 8080, host = '127.0.0.1', arquivoBanco, demo = false,
         H.garantirAdmissao(db); H.aplicarTodos(db);           // eventos com vigência futura entram em vigor no dia
         E.sincronizarPontos(db); E.fecharPendentes(db, { origem: 'agendador' });   // fechamento mensal automático (idempotente)
         require('./src/modulos/agenda').rotinaDiaria(db);                         // avisos de pendência e plano de estudo (simulados, sem duplicidade)
+        if (dirDados && BK.politica(db).automatico && String(require('./src/db').obterConfig(db, 'backup_ultimo', {}).em || '').slice(0, 10) !== new Date().toISOString().slice(0, 10)) {
+          try { BK.criar(db, { dirDados, motivo: 'diario', ambiente }); } catch (e) { console.error('[backup diário]', e.message); require('./src/db').gravarConfig(db, 'backup_falha', { em: new Date().toISOString(), erro: e.message }); }
+        }
         ultimoDia = hoje;
       }
       // Sincronização semiautomática da escala (somente leitura): detecta versões novas e as deixa PENDENTES de confirmação humana.
@@ -46,7 +62,7 @@ function iniciar({ porta = 8080, host = '127.0.0.1', arquivoBanco, demo = false,
   return new Promise(resolve => servidor.listen(porta, host, () => {
     if (agendador) { tarefas(); timer = setInterval(tarefas, 60e3); timer.unref(); }
     if (!silencioso) console.log(`Plataforma Mundial em http://${host === '0.0.0.0' ? 'localhost' : host}:${servidor.address().port}${demo ? '  (DEMONSTRAÇÃO — dados fictícios)' : ''}`);
-    resolve({ servidor, db, porta: servidor.address().port, parar: () => new Promise(r => { clearInterval(timer); servidor.close(() => { db.close(); r(); }); }) });
+    resolve({ servidor, get db() { return contexto.db; }, contexto, porta: servidor.address().port, parar: () => new Promise(r => { clearInterval(timer); servidor.close(() => { try { contexto.db.close(); } catch { /* já fechado */ } r(); }); }) });
   }));
 }
 

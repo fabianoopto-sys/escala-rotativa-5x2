@@ -551,13 +551,57 @@ const TELAS = {
       h('div', { class: 'linha-acoes' }, h('button', { onclick: () => print() }, 'Imprimir'))];
   },
 
-  async sistema() {
+  async sistema(arg) {
+    if (arg === 'backup') return TELAS['sistema-backup']();
     const [us, aud] = await Promise.all([api('GET', '/api/usuarios'), api('GET', '/api/auditoria')]);
     return [h('h1', {}, 'Usuários e sistema'),
       h('div', { class: 'linha-acoes' }, h('button', { class: 'primario', onclick: novoUsuario }, 'Novo usuário'),
-        h('button', { onclick: async () => { try { const r = await api('POST', '/api/sistema/backup', {}); toast(`Backup criado: ${r.arquivo}`); } catch (e) { toast(erroTexto(e)); } } }, 'Fazer backup agora')),
+        h('a', { class: 'botao', href: '#sistema/backup' }, 'Backup e restauração')),
       h('div', { class: 'cartao' }, h('h2', {}, 'Usuários'), tabela([{ titulo: 'Nome', valor: u => u.nome }, { titulo: 'Login', valor: u => u.login }, { titulo: 'Perfil', valor: u => u.papel }, { titulo: 'Loja', valor: u => u.estabelecimento_id ? nomeEst(u.estabelecimento_id) : 'Todas' }, { titulo: 'Ativo', valor: u => u.ativo ? 'Sim' : 'Não' }], us)),
       h('div', { class: 'cartao' }, h('h2', {}, 'Auditoria (registro imutável)'), tabela([{ titulo: 'Quando', valor: a => brHora(a.quando) }, { titulo: 'Usuário', valor: a => a.usuario || '—' }, { titulo: 'Ação', valor: a => a.acao }, { titulo: 'Entidade', valor: a => a.entidade || '' }], aud.slice(0, 100)))];
+  },
+
+  // Backup integral (banco + arquivos, cifrado) e restauração validada — somente administração.
+  async 'sistema-backup'() {
+    const d = await api('GET', '/api/sistema/backups');
+    const tam = n => n >= 1048576 ? `${(n / 1048576).toFixed(1).replace('.', ',')} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
+    const saida = h('div', { 'aria-live': 'polite' });
+    const relatorio = (titulo, r) => trocar(saida, h('div', { class: 'cartao' }, h('h3', {}, titulo),
+      r.ok === false ? h('div', { class: 'aviso erro' }, (r.erros || []).join(' ')) : h('div', { class: 'aviso ok' }, 'Aprovado: autenticidade, hashes de todos os arquivos, integridade do banco, versão do esquema e contagens conferidas.'),
+      r.resumo ? h('p', { class: 'detalhe' }, `Criado em ${brHora(r.resumo.criadoEm)} • ${r.resumo.arquivosMateriais} arquivo(s) de material • ${r.resumo.registros} registros • esquema ${r.resumo.esquema} • versão ${r.resumo.app}`) : null,
+      r.avisos?.length ? h('ul', {}, ...r.avisos.map(a => h('li', {}, a))) : null));
+    const acao = (rot, fn) => botaoAcao(rot, async () => { try { await fn(); } catch (e) { trocar(saida, h('div', { class: 'aviso erro' }, erroTexto(e))); } });
+    const restaurar = b => {
+      const conf = h('input', { autocomplete: 'off', 'aria-label': 'Digite RESTAURAR' }), msg = h('div');
+      const dl = dialogo('Restaurar backup', h('div', {},
+        h('div', { class: 'aviso' }, `A base atual será substituída pelo backup de ${brHora(b.criadoEm)}. Antes, o sistema faz um backup preventivo e valida o arquivo; se algo falhar, a base atual é mantida. Durante a troca o sistema fica em manutenção e todos precisarão entrar de novo.`),
+        campo('Digite RESTAURAR para confirmar', conf), msg),
+        [h('button', { class: 'perigo', onclick: async () => { try { const r = await api('POST', `/api/sistema/backups/${encodeURIComponent(b.arquivo)}/restaurar`, { confirmacao: conf.value.trim() });
+          dl.close(); alert(`Base restaurada. Backup preventivo: ${r.preventivo}. Entre novamente.`); location.hash = ''; location.reload(); } catch (e) { trocar(msg, h('div', { class: 'aviso erro' }, erroTexto(e))); } } }, 'Restaurar')]);
+    };
+    const pol = d.politica, auto = h('input', { type: 'checkbox', checked: pol.automatico }), dias = h('input', { type: 'number', min: 7, value: pol.manterDias ?? '', placeholder: 'nunca apagar' }), minimo = h('input', { type: 'number', min: 3, value: pol.manterMinimo });
+    return [tituloVisao('Backup e restauração'),
+      h('div', { class: 'aviso' }, 'Backup integral: banco de dados, arquivos dos materiais, logo, assinaturas autorizadas e configurações, com manifesto (versão, tamanhos e SHA-256) e cifra autenticada AES-256-GCM. Ambiente: ', h('strong', {}, d.ambiente === 'demonstracao' ? 'demonstração' : 'produção'), '.'),
+      h('div', { class: 'cartao' }, h('h2', {}, 'Situação'),
+        h('p', {}, d.ultimo ? `Último backup: ${brHora(d.ultimo.em)} (${d.ultimo.motivo === 'manual' ? 'manual' : d.ultimo.motivo === 'diario' ? 'diário' : d.ultimo.motivo.replace('_', ' ')})${d.ultimo.avisos ? ` • ${d.ultimo.avisos} aviso(s)` : ''}.` : 'Nenhum backup realizado ainda.'),
+        d.falha && (!d.ultimo || d.falha.em > d.ultimo.em) ? h('div', { class: 'aviso erro' }, `Falha no backup automático em ${brHora(d.falha.em)}: ${d.falha.erro}`) : null,
+        h('p', {}, d.chave ? ['Chave de cifra: ', h('span', { class: 'codigo' }, d.chave.impressao), ` (${d.chave.origem}).`] : 'A chave de cifra será criada no primeiro backup.'),
+        h('div', { class: 'aviso' }, 'Guarde uma cópia da chave (dados/chaves/backup.key ou a variável MUNDIAL_CHAVE_BACKUP) em local separado dos backups, por exemplo um pendrive guardado no cofre. Sem a chave, nenhum backup pode ser lido.'),
+        h('div', { class: 'linha-acoes' }, acao('Fazer backup agora', async () => { const r = await api('POST', '/api/sistema/backup', {}); toast(`Backup criado: ${r.arquivo}`); recarregar(); }))),
+      h('div', { class: 'cartao' }, h('h2', {}, `Backups disponíveis (${d.lista.length})`),
+        d.lista.length ? tabela([{ titulo: 'Criado em', valor: b => b.erro ? '—' : h('span', { class: 'data' }, brHora(b.criadoEm)) }, { titulo: 'Tipo', valor: b => b.erro ? etiqueta('Ilegível', 'vermelho') : b.motivoRotulo },
+          { titulo: 'Tamanho', valor: b => h('span', { class: 'nowrap' }, tam(b.tamanho)) }, { titulo: 'Conteúdo', valor: b => b.erro ? b.erro : `banco + ${b.entradas - 1} arquivo(s) • esquema ${b.esquema}` },
+          { titulo: 'Ações', valor: b => b.erro ? '' : h('div', { class: 'linha-acoes' },
+            acao('Validar', async () => relatorio(`Validação — ${brHora(b.criadoEm)}`, await api('POST', `/api/sistema/backups/${encodeURIComponent(b.arquivo)}/validar`, {}))),
+            acao('Testar restauração', async () => { const r = await api('POST', `/api/sistema/backups/${encodeURIComponent(b.arquivo)}/testar`, {}); relatorio(`Teste de restauração isolada — ${brHora(b.criadoEm)} (a base em uso não foi tocada)`, r); }),
+            h('button', { type: 'button', class: 'perigo', onclick: () => restaurar(b) }, 'Restaurar')) }], d.lista)
+          : h('p', { class: 'muted' }, 'Nenhum backup nesta instalação.'),
+        h('p', { class: 'detalhe' }, 'Para restaurar um backup guardado fora, copie o arquivo .mbk para a pasta dados/backups. Backups de outro ambiente (demonstração × produção) são recusados.')),
+      saida,
+      h('div', { class: 'cartao' }, h('h2', {}, 'Política'),
+        h('div', { class: 'form-grade' }, h('label', { class: 'linha-check largura-total' }, auto, ' Backup diário automático'), campo('Apagar backups com mais de (dias)', dias), campo('Manter sempre no mínimo', minimo)),
+        h('p', { class: 'detalhe' }, 'Sem um prazo informado, nenhum backup é apagado. Backups também são feitos automaticamente antes de cada atualização do sistema e antes de cada restauração.'),
+        h('div', { class: 'linha-acoes' }, acao('Salvar política', async () => { await api('PUT', '/api/sistema/backup/politica', { automatico: auto.checked, manterDias: dias.value === '' ? null : Number(dias.value), manterMinimo: Number(minimo.value) }); toast('Política salva.'); })))];
   },
 
   async meu() {

@@ -7,13 +7,24 @@ const { DatabaseSync } = require('node:sqlite');
 
 const DIR_MIGRACOES = path.join(__dirname, 'migracoes');
 
-function abrir(arquivo) {
+// antesDeMigrar(db, pendentes): chamado só quando uma base EXISTENTE tem migrações pendentes (ex.: backup preventivo).
+function abrir(arquivo, { antesDeMigrar = null } = {}) {
   if (arquivo !== ':memory:') fs.mkdirSync(path.dirname(arquivo), { recursive: true });
   const db = new DatabaseSync(arquivo);
   db.exec('PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000;');
   if (arquivo !== ':memory:') db.exec('PRAGMA journal_mode=WAL;');
+  if (antesDeMigrar) {
+    const p = pendentes(db);
+    if (p.existente && p.versoes.length) antesDeMigrar(db, p.versoes);
+  }
   migrar(db);
   return db;
+}
+function pendentes(db) {
+  const existe = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = '_migracoes'").get();
+  const feitas = new Set(existe ? db.prepare('SELECT versao FROM _migracoes').all().map(r => r.versao) : []);
+  const versoes = fs.readdirSync(DIR_MIGRACOES).filter(f => /^\d{3}_.+\.sql$/.test(f)).map(f => parseInt(f, 10)).filter(v => !feitas.has(v));
+  return { existente: feitas.size > 0, versoes };
 }
 
 function migrar(db) {
@@ -69,4 +80,4 @@ function backup(db, destino) {
   return destino;
 }
 
-module.exports = { abrir, migrar, transacao, agora, novoId, json, obterConfig, gravarConfig, backup };
+module.exports = { abrir, pendentes, migrar, transacao, agora, novoId, json, obterConfig, gravarConfig, backup };
