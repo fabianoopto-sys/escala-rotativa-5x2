@@ -21,6 +21,7 @@
 - Direito de acesso: exportação dos dados do titular (`/api/funcionarios/:id/exportar`, só administração, auditado).
 - Nenhum dado é enviado a serviços externos de IA ou mensageria nesta etapa.
 - Decisões trabalhistas nunca exclusivamente automatizadas; estilos e autoavaliação não entram em decisões.
+- **Autoconhecimento (BETA 0.7):** autoavaliação, ICP, IAP, feedbacks e reflexões são dados individuais protegidos. Acesso: o próprio funcionário, o gerente da loja (escopo validado no servidor) e a administração; o avaliador não acessa. Cada consulta da liderança ao espelho é registrada na auditoria (`espelho_consultado`). Painéis coletivos sem ranking e com grupos mínimos de 5. Uso exclusivamente pedagógico.
 
 ## Antes de usar com dados reais
 

@@ -44,6 +44,17 @@ Marque OK ou anote o problema (aparelho, tela e o que aconteceu). Se puder, tire
 | 3.3 | avaliador | Aplicar avaliações. | Acessar a Academia, arquivos de materiais ou dados de gestão. | A | |
 | 3.4 | carla (funcionária) | Minha Academia, Passaporte, os próprios dados. | Ver outros funcionários, materiais não aprovados ou cursos de outra função como obrigatórios. | A | |
 
+## 3b. Metodologia de Autoconhecimento (BETA 0.7)
+
+| # | Passos | Já verificado | Resultado |
+|---|---|---|---|
+| 3b.1 | Como admin: Desenvolvimento profissional › Metodologia. Ver o instrumento (aprovado como "Demonstração") e os pesos; salvar uma alteração e conferir a nova versão. | A | |
+| 3b.2 | Como `carla`, no quiosque ou no Meu Espelho Profissional: fazer a autoavaliação inicial. Conferir as 6 opções, o rascunho e que, depois de enviada, não dá para alterar. | A | F (em tablet) |
+| 3b.3 | Como `gerente1`: Desenvolvimento profissional › Abrir espelho (Fábio, Gabi, Bruno). Conferir barras, radar, evolução, destaques e "Preparar feedback" (8 partes editáveis). Registrar um feedback. | A | |
+| 3b.4 | Como `carla`: registrar ciência de um feedback (se houver), uma reflexão e um pedido de esclarecimento. Conferir a medalha e os critérios. | A | |
+| 3b.5 | Conferir que o painel não mostra ranking nem notas individuais de divergência, e que o avaliador não acessa o espelho. | A | |
+| 3b.6 | Ler os textos do instrumento, dos feedbacks e da unidade de conteúdo e anotar ajustes de linguagem. | — | F |
+
 ## 4. Backup e restauração
 
 | # | Passo | Já verificado | Resultado |
@@ -54,4 +65,4 @@ Marque OK ou anote o problema (aparelho, tela e o que aconteceu). Se puder, tire
 
 ## 5. Ao terminar
 
-Envie a lista de itens com problema e as respostas às pendências de `PENDENCIAS.md` (principalmente os itens 26, 28 e 34–41).
+Envie a lista de itens com problema e as respostas às pendências de `PENDENCIAS.md` (principalmente os itens 26, 28, 34–41 e 42–47).

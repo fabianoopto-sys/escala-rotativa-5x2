@@ -30,6 +30,7 @@ Uma plataforma modular, privada e de baixo custo que:
 | Integrações | `integracoes.js`, `util/planilhas.js` |
 | Seletor global de estabelecimento (consolidado / por loja) | `rotas.js` (`lojaSel`, `filtro`), `publico/app.js` (`seletorLoja`, `blocoLoja`) |
 | Histórico funcional e evolução temporal (lotação, fechamentos mensais, gráficos, Marco Zero) | `historico.js`, `evolution.js` (`fecharMes`, `historico`, `marcoZero`), `publico/historico.js` |
+| Metodologia de Autoconhecimento (Meu Espelho Profissional, ICP, IAP, feedback, reflexões, reautoavaliação, painel de desenvolvimento) | `autoconhecimento_regras.js`, `autoconhecimento.js`, `publico/espelho.js`, `conteudo/autoconhecimento.js` — metodologia em `METODOLOGIA_AUTOCONHECIMENTO.md` |
 | Mundial Evolution (IEM, pontos, níveis, medalhas, missões, Missão Mundial, temporadas, liderança, painel coletivo) | `evolution_regras.js`, `evolution.js`, `publico/evolution.js` — metodologia em `GAMIFICACAO.md` |
 
 Identidade: **Mundial Gestão** (organização e eficiência) • **Mundial Academia** (conhecimento e desenvolvimento) • **Mundial Intelligence** (análise gerencial) • **Mundial Evolution** (motivação, conquistas e evolução coletiva) — um cadastro e uma infraestrutura.
@@ -45,6 +46,10 @@ Integração somente leitura com a escala (backup JSON, vínculo seguro, diverg�
 ## BETA 0.6 — estabilização, integração e preparação pedagógica
 
 DSR × segundo dia de folga com classificação humana justificada ("folga não identificada" quando a fonte não distingue); sincronização semiautomática somente leitura da escala (pasta monitorada ou envio, versão, atualização na fonte, período, alterações, divergências, aplicar/descartar com confirmação); grade horária semanal da agenda com detalhe completo e situação atual; ponto de integração futura com o movimento comercial; hierarquia da Academia (9 escolas) com modelos editáveis, migração dos materiais existentes em rascunho, editor com 14 tipos e arquivos privados, versões, revisão e aprovação; importação estruturada; Minha Academia por função integrada ao passaporte; correção da rolagem lateral intermitente; roteiro de homologação. Pendências em `PENDENCIAS.md` 34–41.
+
+## BETA 0.7 — Metodologia Mundial de Autoconhecimento e Desenvolvimento Profissional
+
+Autoavaliação inicial (antes do Marco Zero, imutável, comportamentos observáveis, 3 dimensões, "sem oportunidade" ≠ zero); avaliações independentes; ICP 0–100 com pesos configuráveis e estados parcial/inconclusivo/não avaliado; IAP descritivo com diferenças absolutas; faixas configuráveis; Meu Espelho Profissional (barras, anéis, radar, histórico, destaques, filtros) integrado à Minha Academia e ao Passaporte; feedback educativo determinístico em 8 partes; reflexões curtas; reautoavaliação antes das reavaliações; planos adaptativos; painel gerencial sem ranking; medalha AUTOCONHECIMENTO — CONHECER-SE PARA EVOLUIR (fora do IEM); unidade pedagógica preliminar em rascunho. Matriz em `MATRIZ_RASTREABILIDADE.md`; decisões em `DECISOES_TECNICAS.md`.
 
 ## Restrições permanentes
 

@@ -5,7 +5,7 @@
 1. Fabiano testa a BETA 2.36 da escala → aprovação explícita → merge em `main` (publicação).
 2. Fabiano testa a plataforma em modo demonstração (`iniciar_plataforma.bat`).
 3. Resolver `PENDENCIAS.md` itens 1–7.
-4. Homologar a BETA 0.6 com `docs/ROTEIRO_HOMOLOGACAO.md` (inclui os testes físicos em iPhone/iPad/Galaxy Tab e impressão).
+4. Homologar a BETA 0.7 (inclui a Metodologia de Autoconhecimento: aprovar instrumento, pesos e unidade preliminar) com `docs/ROTEIRO_HOMOLOGACAO.md` (inclui os testes físicos em iPhone/iPad/Galaxy Tab e impressão).
 
 ## Mundial Evolution — próximos passos
 
@@ -27,6 +27,12 @@
 - **Easydots/ERP Five**: implementar adaptadores reais quando houver documentação oficial.
 - **WhatsApp**: API oficial após credenciais, modelos aprovados e autorização.
 - **Testes manuais**: iPhone/Safari, Samsung A9, impressão do certificado.
+
+## Autoconhecimento — próximos passos
+
+- Calibrar pesos e limites após o Marco Zero real; definir o acesso de avaliadores ao espelho.
+- Revisão pedagógica do instrumento e da unidade preliminar; a versão aprovada passa a ser exigida antes da prova diagnóstica.
+- Filtros por curso e período do espelho com mais testes automatizados.
 
 ## Fora do escopo (sem autorização)
 

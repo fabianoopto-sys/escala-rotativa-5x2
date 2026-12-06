@@ -41,6 +41,13 @@ Nada aqui foi inventado no sistema: cada item aparece como campo vazio, alerta o
 41. **Horários de almoço reais e parâmetros da agenda** continuam provisórios; calibração após o Marco Zero.
 21. **Declaração formal de missão** da empresa (o lema da Missão Mundial não a substitui).
 
+42. **Instrumento de autoavaliação (BETA 0.7)**: as 30 perguntas e as escalas são **preliminares**. A administração deve revisar e aprovar em Desenvolvimento profissional › Metodologia. Sem aprovação, nada é exigido. Na demonstração, ele aparece aprovado como "Demonstração".
+43. **Pesos e limites do ICP/IAP**: 30/35/20/15; faixas 10/20; ≥ 3 competências comparáveis; grupo mínimo de 5; metodologia específica para CU01/CU02 (70/30). Calibrar após o Marco Zero.
+44. **Acesso de avaliadores ao espelho**: hoje não têm acesso. Definir em quais casos ("quando necessário") e por quanto tempo.
+45. **Unidade "Autoconhecimento e desenvolvimento contínuo"**: textos, estudos de caso e exercícios preliminares, em rascunho, para aprovação pedagógica.
+46. **Critérios da medalha de autoconhecimento**: 2 reflexões; +5 no ICP ou manutenção ≥ 75. Validar.
+47. **Comando mestre de conclusão**: o texto recebido termina em "## 5. IDENTIDADE". Enviar o restante (seções 5 em diante) para incorporar os critérios de entrega da 1.0 RC1.
+
 ## Integrações
 
 9. **Easydots**: documentação oficial da API e credenciais (hoje: importação por arquivo Excel/CSV com modelo próprio).

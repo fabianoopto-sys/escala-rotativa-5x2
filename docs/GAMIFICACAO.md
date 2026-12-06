@@ -92,6 +92,8 @@ Exemplo: Loja 1 com 8 de 10 (80%) e Loja 2 com 3 de 3 (100%) conquistam a mesma 
 
 ## 9. Medalhas
 
+**AUTOCONHECIMENTO — CONHECER-SE PARA EVOLUIR** (BETA 0.7): conquista individual **fora do IEM** e fora da competição entre lojas. Exige autoavaliação inicial, 2 reflexões, feedback com ciência, acompanhamento do plano, prática registrada após o feedback e evolução (+5 no ICP) ou manutenção da excelência (≥ 75). Nunca é concedida por diferença pequena entre autoavaliação e nota. Detalhes em `METODOLOGIA_AUTOCONHECIMENTO.md`.
+
 Guardião da História (cultura ≥ 80) • Mestre do Atendimento (prática ≥ 90) • Especialista Óptico / em Joias / Mestre do Tempo / Especialista Home (todas as competências técnicas do segmento na meta — **só aparecem para quem tem essas competências ativas na função**) • Aprendiz Contínuo (3 avaliações na temporada) • Multiplicador (2 colaborações) • Superação (ganho ≥ 50%) • Missão Cumprida (loja concluiu missão) • Excelência Coletiva (IEM da loja ≥ 85) • Embaixador Mundial (certificação + cultura ≥ 90 + colaboração).
 
 ## 10. Privacidade

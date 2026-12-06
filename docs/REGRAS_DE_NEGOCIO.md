@@ -68,6 +68,18 @@ Tipos: licença, afastamento, dispensa, banco de horas, treinamento, atestado, o
 - "Marcar como estudada" é progresso declarado: não conclui treinamento, não emite certificado e não gera pontos.
 - Importação estruturada (formato `academia-mundial/1`): prévia obrigatória; tudo entra como rascunho.
 
+## Metodologia de Autoconhecimento (BETA 0.7)
+
+- A autoavaliação inicial vem **antes** da avaliação diagnóstica (Marco Zero) quando o instrumento está aprovado pela administração. É imutável depois de enviada; "sem oportunidade" nunca vira zero; só competências aplicáveis à função.
+- Avaliações independentes: autoavaliação, teórica, situacional, prática e observação da liderança. A liderança só vê a autoavaliação depois de concluir a sua observação.
+- ICP (0–100) = média ponderada das modalidades com evidência (30/35/20/15, configurável). Estados: completo, parcial, inconclusivo, não avaliado. A autoavaliação nunca altera o ICP.
+- IAP = 100 − média das diferenças **absolutas** (só competências comparáveis). É pedagógico: proibido usar para remuneração, promoção, desligamento, disciplina, ranking ou competição entre lojas.
+- Faixas: até 10 próxima; menos de 20 reflexão; 20 ou mais prioridade (configurável). Sem rótulos de personalidade.
+- Feedback em 8 partes, determinístico, editável antes do registro e imutável depois; agenda acompanhamento; ciência do funcionário uma vez.
+- Reautoavaliação antes de reavaliação programada; enquanto pendente, o funcionário não vê resultados posteriores e a prova não começa.
+- Painel gerencial sem ranking e com grupos mínimos de 5; acesso: próprio funcionário, gerente da loja e administração.
+- Medalha de autoconhecimento fora do IEM, por participação e evolução.
+
 ## Academia e avaliações
 
 - Todo conteúdo e questão nasce **rascunho** → revisão → **aprovado somente pela administração**. Questão aprovada editada volta para revisão (com versão).

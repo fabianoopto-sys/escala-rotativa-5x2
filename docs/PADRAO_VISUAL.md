@@ -84,6 +84,19 @@ Cartões automáticos (`.modo-cartao`) quando a **largura do contêiner** fica a
 - **Minha Academia** (`.curso-card`, `.proxima-aula`, `.aula-lista`): aplicação (obrigatório/recomendado/opcional) sempre em texto; barra de progresso com valor.
 - **Tabelas:** nascem em modo cartão conforme a largura da janela e são ajustadas de forma síncrona por `trocar`/`dialogo` (`ajustarTabelas`), nunca só pelo ResizeObserver.
 
+## 8f. Componentes da BETA 0.7 (Meu Espelho Profissional)
+
+- **Séries:**
+  - autopercepção `#2a64a6` e competência demonstrada `#b0782a`, validadas no verificador de paleta (CVD ΔE 22, contraste ≥ 3:1);
+  - sempre com legenda, rótulo e valor em texto;
+  - meta tracejada neutra.
+- **Barras comparativas** (`.esp-barras`): duas barras por competência, meta como linha tracejada no trilho, etiquetas de tipo e de estado do ICP.
+- **Anéis:** ICP e IAP (`anel`). **Radar** só com ≥ 3 competências comparáveis (`.esp-radar`), com os mesmos valores das barras.
+- **Gráfico histórico:** um eixo (0–100), pontos ≥ 9 px com dica, tabela "Ver dados do gráfico", sem preencher datas vazias.
+- **Questionário:** botões de opção `.escala-opcao` com várias linhas (`data-multilinha`) e `aria-pressed`; um cartão por pergunta.
+- **Destaques** em quatro cartões com borda colorida **e** título (pontos fortes, oportunidades, potencial, evidências insuficientes).
+- **Filtros** em grade compacta (`.filtros-esp`). Em modo cartão, títulos de coluna curtos (ex.: "A desenvolver"), pois o rótulo do cartão não quebra.
+
 ## 9. Acessibilidade e toque
 
 Contraste WCAG AA (verificado automaticamente); `:focus-visible` com contorno azul de 3 px; linhas clicáveis acessíveis por teclado (Enter); alvos ≥ 44 px em telas de toque; nada depende só da cor.

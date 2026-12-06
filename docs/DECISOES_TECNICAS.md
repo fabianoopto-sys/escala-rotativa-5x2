@@ -1,0 +1,48 @@
+# DECISÕES TÉCNICAS
+
+Registro curto de decisões que não estão óbvias no código. Formato: decisão, motivo e consequência.
+
+## Plataforma (geral)
+
+- **Node ≥ 22.5 sem dependências** (`node:sqlite`, `node:test`).
+  - Motivo: custo zero, instalação simples no Windows da loja e nenhuma cadeia de suprimentos.
+  - Consequência: gerador próprio de PDF, QR e XLSX.
+- **Migrações SQL numeradas e imutáveis**; triggers garantem os registros imutáveis (auditoria, notas, autoavaliações, feedbacks, reflexões).
+  - Consequência: correções sempre por novo registro.
+- **`transacao` reentrante (SAVEPOINT)** desde a BETA 0.6, para compor módulos sem transações quebradas.
+- **Tabelas viram cartões de forma síncrona** (`ajustarTabelas`) e na criação, conforme `window.innerWidth`.
+  - Motivo: o ResizeObserver age um quadro depois e causava a rolagem lateral intermitente (BETA 0.6).
+- **Datas de exibição em horário local** (`local()` em `br`/`brHora`); datas de negócio via `D.hoje()` local.
+  - Pendente: algumas idades no servidor usam `slice(0,10)` de horário UTC, o que dá até 1 dia de diferença depois das 21 h.
+
+## Metodologia de Autoconhecimento (BETA 0.7)
+
+- **Novo instrumento em tabela própria** (`auto_*`), sem reaproveitar `autoavaliacoes` (que usa UPSERT e permitia alteração retroativa).
+  - A autoavaliação antiga continua funcionando no quiosque enquanto o novo instrumento não for aprovado. Com ele aprovado, o quiosque usa o novo.
+- **Trava antes das provas só com o instrumento aprovado.**
+  - Motivo: a base real não pode exigir um instrumento que ainda está em rascunho.
+  - Na demonstração, o instrumento é aprovado como "Demonstração (dados fictícios)" ao final do seed, depois das provas fictícias.
+- **Normalização linear `(v − 1) × 25`** para todas as escalas de 5 pontos (autoavaliação e níveis observados); checklist 100/50/0.
+  - Motivo: uma única conversão documentada, sem equivalências implícitas.
+- **Equivalência:** só frequência (mesmos comportamentos do checklist) e domínio (mesmos 5 níveis da matriz) são comparáveis; confiança não é.
+  - Motivo: o pedido proíbe converter percepção em competência sem equivalência documentada.
+- **Mapeamento checklist → competência** pelo código do item (`conteudo/index.js`).
+  - As observações novas gravam `competencia_id` no item. As antigas são mapeadas na leitura.
+  - Observações sem identificação de item (dados antigos da demonstração) não entram no ICP por competência.
+- **Sem dupla contagem:** questão situacional conta só no componente situacional; cada observação conta uma vez (prática ou liderança, conforme o tipo).
+- **Evidência vigente:** a mais recente por competência e modalidade. Para o "início", vale a primeira depois da autoavaliação inicial.
+- **Independência:** a autoavaliação fica oculta para a liderança até existir uma observação da gerência concluída depois do último envio. Vale também para a administração, que pode ser a avaliadora.
+- **Reautoavaliação com "corte":** a data em que a reavaliação passou a estar programada. Enquanto pendente, o espelho do funcionário calcula tudo até o dia anterior ao corte.
+  - Motivo: o funcionário não deve ver o novo resultado antes de registrar a percepção atual.
+- **Feedback** em modelo determinístico (sem IA externa). A liderança edita antes de registrar; depois fica imutável, e só a ciência do funcionário pode ser registrada (uma vez, controlada por trigger).
+- **Medalha fora do Evolution competitivo** (não entra em `MEDALHAS`/IEM); é calculada no espelho e exibida no passaporte e na Minha Academia.
+- **Painel sem ranking:** listas individuais em ordem alfabética, sem números de divergência; agregados só com grupos ≥ 5 (`minimoGrupo`).
+- **Avaliador sem acesso ao espelho nesta versão.** O pedido diz "quando necessário": a liberação depende de decisão (PENDENCIAS).
+- **Metodologia específica para CU01/CU02** (teórico 70%, situacional 30%), porque não há observação prática aplicável a conhecimento factual. É preliminar.
+- **Mudança de parâmetros gera nova versão**; o histórico avisa quando feedbacks anteriores usaram outra versão.
+
+## Versão
+
+- A plataforma passou a **0.7.0-beta**. Não foi declarada **1.0 RC1**:
+  - o comando mestre chegou cortado na seção 5, portanto os critérios de entrega não foram recebidos;
+  - os testes físicos e as decisões administrativas da matriz seguem pendentes.
