@@ -4,6 +4,7 @@ Percorre todas as telas e diálogos com cada perfil em notebook, iPad, Galaxy Ta
 - rolagem lateral da página e das tabelas;
 - botões com texto quebrado ou alvo de toque menor que 40 px (telas de toque);
 - datas, horários, valores, percentuais e códigos de certificado quebrados em mais de uma linha;
+- tabela larga no INSTANTE da inserção (antes do ResizeObserver) — causa da rolagem intermitente investigada na BETA 0.6;
 - erros de JavaScript.
 Uso: python -X utf8 testes/plataforma_ux.py [--detalhar]
 Sobe um servidor de demonstração próprio (porta 8792, banco temporário).
@@ -25,6 +26,7 @@ MEDIR = r"""(toque) => {
   const prob = [], doc = document.documentElement, vis = el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden' && (!el.checkVisibility || el.checkVisibility()); }; // checkVisibility: ignora conteúdo de <details> fechado
   const lh = el => { const cs = getComputedStyle(el); return parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.45; };
   const raiz = document.querySelector('dialog[open]') || document.body;
+  if ((window.__trans || 0) > 1) prob.push('tabela larga no instante da inserção (' + window.__trans + 'px)'); window.__trans = 0;
   if (doc.scrollWidth - doc.clientWidth > 1) prob.push('página com rolagem lateral de ' + (doc.scrollWidth - doc.clientWidth) + 'px');
   raiz.querySelectorAll('.tabela-rolagem').forEach(t => { if (vis(t) && t.scrollWidth - t.clientWidth > 1) prob.push('tabela com rolagem lateral de ' + (t.scrollWidth - t.clientWidth) + 'px'); });
   raiz.querySelectorAll('button, a.botao, select, input:not([type=checkbox]):not([type=radio]):not([type=file]):not(.oculto)').forEach(b => {
@@ -59,14 +61,18 @@ MEDIR = r"""(toque) => {
   return [...new Set(prob)];
 }"""
 
-TELAS = {"admin": ["painel", "alertas", "funcionarios", "ferias", "competencias", "equipes", "academia", "avaliacoes", "treinamentos", "agenda", "certificados", "comunicacao", "integracoes", "relatorios", "sistema",
+# Observa, a cada lote de mutações (antes do ResizeObserver), se alguma tabela visível recém-inserida transborda.
+TRANSITORIO = """window.__trans = 0; new MutationObserver(rs => { if (!rs.some(r => [...r.addedNodes].some(n => n.nodeType === 1 && (n.matches?.('.tabela-rolagem') || n.querySelector?.('.tabela-rolagem'))))) return;
+  for (const t of document.querySelectorAll('.tabela-rolagem')) if (t.offsetParent) window.__trans = Math.max(window.__trans, t.scrollWidth - t.clientWidth); }).observe(document, { childList: true, subtree: true });"""
+TELAS = {"admin": ["painel", "alertas", "funcionarios", "ferias", "competencias", "equipes", "academia", "avaliacoes", "treinamentos", "agenda", "certificados", "comunicacao", "integracoes", "relatorios", "sistema", "academia_estrutura", "agenda?visao=grade",
                    "evolution", "coletivo", "lideranca", "evolution_config"],
-         "gerente1": ["painel", "funcionarios", "ferias", "avaliacoes", "agenda", "evolution", "lideranca", "coletivo"], "avaliador": ["painel", "funcionarios", "avaliacoes", "coletivo"], "carla": ["meu", "coletivo"]}
+         "gerente1": ["painel", "funcionarios", "ferias", "avaliacoes", "agenda", "evolution", "lideranca", "coletivo", "academia_estrutura", "agenda?visao=grade"], "avaliador": ["painel", "funcionarios", "avaliacoes", "coletivo"], "carla": ["meu", "aprender", "coletivo"]}
 # Telas reauditadas com o seletor global numa loja específica (o consolidado é o padrão do administrador).
 TELAS_LOJA = ["painel", "funcionarios", "ferias", "evolution", "agenda"]
 # Diálogos: (tela, texto do botão que abre)
 DIALOGOS = [("funcionarios", "Novo funcionário"), ("ferias", "Programar"), ("academia", "Método de atendimento"), ("academia", "Checklist de observação"),
-            ("certificados", "Emitir certificado"), ("certificados", "Livro de registro"), ("sistema", "Novo usuário"), ("agenda", "Nova atividade"), ("treinamentos", "Programar treinamento avulso")]
+            ("certificados", "Emitir certificado"), ("certificados", "Livro de registro"), ("sistema", "Novo usuário"), ("agenda", "Nova atividade"), ("treinamentos", "Programar treinamento avulso"),
+            ("academia_estrutura", "Importar estrutura (JSON)"), ("academia_estrutura", "Ver como funcionário"), ("academia_estrutura", "+ Trilha")]
 DIALOGOS_FUNC = ["Editar cadastro", "Registrar ausência", "Registrar evento", "Registrar nível de competência", "Avaliação prática (checklist)"]
 
 
@@ -95,6 +101,7 @@ def main():
                 for login, telas in TELAS.items():
                     if login != "admin" and nome not in ("notebook", "a9_retrato", "celular"): continue
                     ctx = nav.new_context(viewport={"width": w, "height": h}, has_touch=toque, is_mobile=toque and w < 700)
+                    ctx.add_init_script(TRANSITORIO)
                     pg = ctx.new_page(); pg.on("pageerror", lambda e: erros_js.append(str(e)))
                     pg.goto(BASE + "/"); pg.fill("input[autocomplete=username]", login); pg.fill("input[type=password]", SENHAS[login]); pg.click("button[type=submit]")
                     pg.wait_for_selector("nav.lateral a", state="attached")

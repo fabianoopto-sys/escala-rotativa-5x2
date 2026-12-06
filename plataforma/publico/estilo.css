@@ -547,3 +547,70 @@ button.link { background: none; border: 0; padding: .2rem 0; min-height: 44px; c
   .ag-mini { padding: .1rem; border-left-width: 2px; }
   .param-linha { grid-template-columns: 1fr; }
 }
+
+/* 5m. BETA 0.6 — Grade horária, DSR × segundo dia de folga, sincronização, Academia Mundial e Minha Academia */
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.dia-escala { display: inline-flex; align-items: center; gap: .3rem; font-size: var(--fonte-pp, .8rem); font-weight: 600; padding: .1rem .45rem; border-radius: 999px;
+  border: 1.5px solid var(--linha-forte); background: var(--fundo-neutro); color: var(--tinta); margin: .15rem 0; line-height: 1.3; }
+.dia-escala .marca { width: .7rem; height: .7rem; border-radius: 2px; border: 2px solid currentColor; flex: none; }
+.dia-escala.desc-dsr { background: var(--fundo-azul); border-color: var(--azul); }
+.dia-escala.desc-dsr .marca { background: var(--azul); border-color: var(--azul); }
+.dia-escala.desc-segunda { background: var(--papel); border-style: dashed; border-color: var(--azul); }
+.dia-escala.desc-segunda .marca { border-style: dashed; border-color: var(--azul); }
+.dia-escala.desc-nao-ident { background: var(--fundo-laranja); border-color: var(--laranja); }
+.dia-escala.desc-nao-ident .marca { border-radius: 50%; border-color: var(--laranja); }
+.dia-escala.sit-trabalho { background: var(--papel); }
+.dia-escala.sit-ferias, .dia-escala.sit-ausencia, .dia-escala.sit-feriado { background: var(--fundo-ouro); }
+.dia-escala.sit-revisar { background: var(--fundo-laranja); border-color: var(--laranja); }
+.legenda-descansos { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; margin-top: .5rem; }
+.grade-horaria { display: flex; flex-direction: column; gap: .5rem; }
+.grade-abas { display: none; gap: .25rem; flex-wrap: wrap; }
+.grade-abas button { min-height: 44px; padding: .2rem .55rem; }
+.grade-abas button[aria-selected="true"] { background: var(--tinta); color: var(--papel); border-color: var(--tinta); }
+.grade-corpo { display: grid; grid-template-columns: 2.6rem repeat(7, minmax(0, 1fr)); gap: 0 2px; }
+.grade-cab { min-height: 4.2rem; display: flex; flex-direction: column; align-items: flex-start; gap: .1rem; padding-bottom: .2rem; }
+.grade-col.hoje .grade-cab .ag-dia-link { color: var(--azul); text-decoration: underline; }
+.grade-area { position: relative; border-left: 1px solid var(--linha); }
+.grade-horas .grade-area { border-left: 0; }
+.grade-horas span { position: absolute; right: .25rem; transform: translateY(-50%); font-size: var(--fonte-pp, .75rem); color: var(--suave); }
+.grade-linha { position: absolute; left: 0; right: 0; border-top: 1px dashed var(--linha); }
+.grade-bloco { position: absolute; display: flex; flex-direction: column; align-items: flex-start; overflow: hidden; text-align: left; white-space: normal; gap: 0;
+  padding: .15rem .3rem; font-size: var(--fonte-pp, .78rem); line-height: 1.2; background: var(--papel); border: 1px solid var(--linha-forte); border-left: 4px solid var(--cor-loja);
+  border-radius: var(--raio-p); cursor: pointer; z-index: 1; min-height: 30px; }
+.grade-bloco:hover, .grade-bloco:focus-visible { z-index: 3; border-color: var(--tinta); border-left-color: var(--cor-loja); overflow: visible; box-shadow: var(--sombra); }
+.grade-bloco .ag-hora { font-variant-numeric: tabular-nums; font-weight: 700; } .grade-bloco .ag-tipo { font-weight: 600; }
+.grade-bloco .ag-titulo { overflow-wrap: anywhere; }
+.grade-bloco.cancelado { opacity: .55; } .grade-bloco.cancelado .ag-titulo { text-decoration: line-through; }
+.movimento-nota { margin-top: .4rem; }
+.verificacao-atual { border-top: 1px solid var(--linha); margin-top: .5rem; padding-top: .3rem; }
+@media (max-width: 760px) {
+  .grade-abas { display: flex; }
+  .grade-corpo { grid-template-columns: 2.6rem minmax(0, 1fr); }
+  .grade-col:not(.ativo) { display: none; }
+  .grade-bloco { font-size: var(--fonte-p, .9rem); }
+}
+/* Academia Mundial (estrutura) */
+.acad-layout { display: grid; grid-template-columns: minmax(16rem, 1fr) minmax(0, 1.6fr); gap: var(--esp, 1rem); align-items: start; }
+@media (max-width: 900px) { .acad-layout { grid-template-columns: 1fr; } }
+.acad-arvore, .acad-arvore ul { list-style: none; margin: 0; padding: 0; }
+.acad-arvore ul { padding-left: 1rem; border-left: 1px dashed var(--linha-forte); margin-left: .5rem; }
+.acad-arvore li { margin: .15rem 0; }
+.acad-no { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; width: 100%; text-align: left; white-space: normal; min-height: 44px; padding: .25rem .5rem; background: var(--papel);
+  border: 1px solid var(--linha); border-radius: var(--raio-p); cursor: pointer; }
+.acad-no[aria-current="true"] { border-color: var(--tinta); box-shadow: inset 4px 0 0 var(--ouro); }
+.acad-no .nivel { font-size: var(--fonte-pp, .75rem); text-transform: uppercase; letter-spacing: .03em; color: var(--suave); }
+.acad-no .titulo { font-weight: 600; overflow-wrap: anywhere; }
+.acad-escolas { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: .5rem; }
+.acad-escola { text-align: left; white-space: normal; min-height: 44px; padding: .5rem .7rem; border: 1px solid var(--linha-forte); border-radius: var(--raio); background: var(--papel); cursor: pointer; }
+.acad-escola[aria-pressed="true"] { border-color: var(--tinta); box-shadow: inset 0 -3px 0 var(--ouro); }
+.acad-caminho { font-size: var(--fonte-pp, .8rem); color: var(--suave); overflow-wrap: anywhere; }
+/* Minha Academia */
+.aprender-cursos { display: grid; grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr)); gap: .75rem; }
+.curso-card { display: flex; flex-direction: column; gap: .35rem; padding: .8rem; border: 1px solid var(--linha-forte); border-radius: var(--raio); background: var(--papel); }
+.curso-card h3 { margin: 0; font-size: 1.05rem; overflow-wrap: anywhere; }
+.curso-card .acoes { margin-top: auto; display: flex; flex-wrap: wrap; gap: .4rem; }
+.proxima-aula { border-left: 5px solid var(--ouro); }
+.aula-lista { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: .35rem; }
+.aula-lista li { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; padding: .35rem .5rem; border: 1px solid var(--linha); border-radius: var(--raio-p); }
+.aula-lista li.feita { background: var(--fundo-verde); }
+.aula-lista .aula-titulo { flex: 1 1 12rem; overflow-wrap: anywhere; }

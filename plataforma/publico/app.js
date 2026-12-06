@@ -1,7 +1,7 @@
 'use strict';
 // Plataforma Mundial — interface administrativa (SPA por hash, sem bibliotecas).
 const { trocar, api, h, br, brHora, toast, erroTexto, dialogo, etiqueta, detalhe, botaoAcao, tabela, campo, opcoes, icone } = PM;
-const VERSAO = '0.5.0-beta';
+const VERSAO = '0.6.0-beta';
 let EU = null, ESTRUTURA = null;
 const raiz = () => document.getElementById('raiz');
 // Equipes de almoço: rótulo visível A/B (valor interno '1'/'2' preservado por compatibilidade com a Escala 5×2).
@@ -31,6 +31,7 @@ const STATUS_Q = { rascunho: 'Rascunho', revisao: 'Em revisão', aprovado: 'Apro
 const MENU = [
   { grupo: 'Minha área' },
   { id: 'meu', titulo: 'Meu passaporte', papeis: ['funcionario'] },
+  { id: 'aprender', titulo: 'Minha Academia', papeis: ['funcionario'] },
   { grupo: 'Mundial Gestão', dica: 'Organização e eficiência' },
   { id: 'painel', titulo: 'Painel', papeis: ['admin', 'gerente', 'avaliador'] },
   { id: 'alertas', titulo: 'Central de alertas', papeis: ['admin', 'gerente'] },
@@ -38,6 +39,7 @@ const MENU = [
   { id: 'ferias', titulo: 'Férias e ausências', papeis: ['admin', 'gerente'] },
   { id: 'equipes', titulo: 'Equipes de almoço', papeis: ['admin', 'gerente'] },
   { grupo: 'Mundial Academia', dica: 'Conhecimento e desenvolvimento' },
+  { id: 'academia_estrutura', titulo: 'Academia Mundial', papeis: ['admin', 'gerente'] },
   { id: 'academia', titulo: 'Biblioteca e questões', papeis: ['admin', 'gerente'] },
   { id: 'avaliacoes', titulo: 'Avaliações', papeis: ['admin', 'gerente', 'avaliador'] },
   { id: 'treinamentos', titulo: 'Central de treinamentos', papeis: ['admin', 'gerente'] },
@@ -687,7 +689,7 @@ function comparativoEquipes(comp, data, qual) {
           linha('Autônomos (≥1 essencial)', c.teorica.autonomos, c.efetiva.autonomos), linha('Novatos', c.teorica.novatos, c.efetiva.novatos), linha('Cobertura técnica', c.teorica.cobertura, c.efetiva.cobertura, pct))),
       c.ausentes.length ? h('p', { class: 'detalhe' }, `Ausentes na data: ${c.ausentes.join(', ')}`) : null,
       c.efetiva.descobertas.length ? h('div', { class: 'aviso' }, h('strong', {}, 'Sem autônomo presente: '), c.efetiva.descobertas.join(', ')) : h('div', { class: 'aviso ok' }, 'Todas as competências essenciais com autônomo presente.'),
-      c.efetiva.alertas.map(a => h('div', { class: 'aviso erro' }, a))))));
+      c.efetiva.alertas.map(a => h('div', { class: 'aviso erro alerta-cobertura', role: 'status' }, a))))));
 }
 const MOD_TREINO = { individual: 'Individual', dupla: 'Em dupla', coletivo: 'Coletivo', entre_lojas: 'Entre lojas' };
 const PRIO_TREINO = { critica: 'Crítica', moderada: 'Moderada', pequena: 'Pequena' };

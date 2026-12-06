@@ -31,7 +31,9 @@ const LEMBRETES_PADRAO = {
   treinamento: { ativo: true, diasAntes: [1, 0] }, avaliacao: { ativo: true, diasAntes: [3, 0] }, reavaliacao: { ativo: true, diasAntes: [7, 1] },
   alteracao: { ativo: true }, cancelamento: { ativo: true }, plano: { ativo: true }, pendente: { ativo: true, diasAtraso: 1 }, certificacao: { ativo: true },
 };
-const ESCALA_PADRAO = { validadeDias: 7 }; // importação mais antiga que isso: "desatualizada"
+// Escala (BETA 0.6): validadeDias = prazo SEM CONFIRMAÇÃO da fonte (com a pasta de sincronização, cada verificação renova a confirmação);
+// horizonteDias = quantos dias à frente a escala importada deve cobrir; intervaloMin = frequência de verificação da pasta.
+const ESCALA_PADRAO = { validadeDias: 7, horizonteDias: 14, intervaloMin: 15 };
 
 const com = (padrao, cfg) => ({ ...padrao, ...(cfg || {}) });
 const arred5 = n => Math.max(5, Math.round(n / 5) * 5);

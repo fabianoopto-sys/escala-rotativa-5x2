@@ -11,7 +11,7 @@ const D = require('../util/datas');
 const P = require('./parametros_agenda');
 
 const CODIGOS = { T: 'trabalho', F: 'folga', H: 'feriado', V: 'ferias', L: 'ausencia', A: 'ausencia' };
-const OCORRENCIA = { F: 'Folga (DSR ou segundo dia de folga — não distinguido pela escala)', H: 'Dispensado pelo feriado', V: 'Férias', L: 'Licença / afastamento', A: 'Dispensa autorizada / banco de horas / treinamento externo' };
+const OCORRENCIA = { F: 'Folga não identificada (a escala não distingue DSR do segundo dia de folga)', H: 'Dispensado pelo feriado', V: 'Férias', L: 'Licença / afastamento', A: 'Dispensa autorizada / banco de horas / treinamento externo' };
 const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
 const HH = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -92,12 +92,12 @@ function analisar(db, texto, { estabelecimentoId }) {
 
   const ultima = db.prepare('SELECT hash FROM escala_importacoes WHERE estabelecimento_id = ? ORDER BY importado_em DESC LIMIT 1').get(estabelecimentoId);
   const contagem = Object.fromEntries(['vinculado', 'sugerido', 'sem_correspondencia', 'divergente', 'duplicado', 'invalido'].map(s => [s, pessoas.filter(p => p.situacao === s).length]));
-  return { estabelecimento: est, hash, mesmoArquivo: ultima?.hash === hash, versaoEscala: st.version || st.appVersion || null, periodo, semanas, pessoas, contagem,
+  return { estabelecimento: est, hash, mesmoArquivo: ultima?.hash === hash, versaoEscala: versaoDe(st), atualizadoNaFonte: atualizadoNaFonte(st), periodo, semanas, pessoas, contagem,
     dias: dias.length, divergencias, semEscala, faixasEscala: lunch };
 }
 
 // Aplicação: confirma vínculos escolhidos pelo administrador e substitui os dias do período importado (sincronização idempotente).
-function aplicar(db, texto, { estabelecimentoId, usuarioId = null, vinculos = {} }) {
+function aplicar(db, texto, { estabelecimentoId, usuarioId = null, vinculos = {}, origem = 'Escala 5×2 — backup JSON (envio manual)', sincronizacaoId = null }) {
   return transacao(db, () => {
     const usados = new Set();
     for (const [idEscala, fid] of Object.entries(vinculos || {})) {
@@ -112,13 +112,14 @@ function aplicar(db, texto, { estabelecimentoId, usuarioId = null, vinculos = {}
     const a = analisar(db, texto, { estabelecimentoId }); // depois dos vínculos confirmados
     const id = novoId(), st = lerBackup(texto), dias = [];
     const resumo = { contagem: a.contagem, divergencias: a.divergencias.length, semEscala: a.semEscala.length, semanas: a.semanas, dias: 0, mesmoArquivo: a.mesmoArquivo, vinculosConfirmados: usados.size };
-    db.prepare('INSERT INTO escala_importacoes (id, estabelecimento_id, origem, versao_escala, hash, periodo_inicio, periodo_fim, resumo, importado_por, importado_em) VALUES (?,?,?,?,?,?,?,?,?,?)')
-      .run(id, estabelecimentoId, 'Escala 5×2 — backup JSON', a.versaoEscala, a.hash, a.periodo.inicio, a.periodo.fim, '{}', usuarioId, agora());
+    const quando = agora();
+    db.prepare('INSERT INTO escala_importacoes (id, estabelecimento_id, origem, versao_escala, hash, periodo_inicio, periodo_fim, resumo, importado_por, importado_em, verificado_em, atualizado_na_fonte, sincronizacao_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)')
+      .run(id, estabelecimentoId, origem, a.versaoEscala, a.hash, a.periodo.inicio, a.periodo.fim, '{}', usuarioId, quando, quando, a.atualizadoNaFonte, sincronizacaoId);
     const lista = diasDe(db, st, estabelecimentoId);
     if (a.periodo.inicio) db.prepare('DELETE FROM escala_dias WHERE estabelecimento_id = ? AND data BETWEEN ? AND ?').run(estabelecimentoId, a.periodo.inicio, a.periodo.fim);
-    const ins = db.prepare(`INSERT OR REPLACE INTO escala_dias (funcionario_id, estabelecimento_id, data, situacao, codigo, entrada, saida, intervalo_min, equipe, almoco_inicio, almoco_fim, ocorrencia, importacao_id)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`);
-    for (const d of lista) { ins.run(d.funcionario_id, estabelecimentoId, d.data, d.situacao, d.codigo, d.entrada, d.saida, d.intervalo_min, d.equipe, d.almoco_inicio, d.almoco_fim, d.ocorrencia, id); dias.push(d); }
+    const ins = db.prepare(`INSERT OR REPLACE INTO escala_dias (funcionario_id, estabelecimento_id, data, situacao, codigo, entrada, saida, intervalo_min, equipe, almoco_inicio, almoco_fim, ocorrencia, importacao_id, descanso)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
+    for (const d of lista) { ins.run(d.funcionario_id, estabelecimentoId, d.data, d.situacao, d.codigo, d.entrada, d.saida, d.intervalo_min, d.equipe, d.almoco_inicio, d.almoco_fim, d.ocorrencia, id, d.descanso); dias.push(d); }
     resumo.dias = dias.length;
     db.prepare('UPDATE escala_importacoes SET resumo = ? WHERE id = ?').run(JSON.stringify({ ...resumo, divergenciasLista: a.divergencias.slice(0, 50), pendentes: a.pessoas.filter(p => p.situacao !== 'vinculado').map(p => ({ idEscala: p.idEscala, nome: p.nome, situacao: p.situacao })) }), id);
     return { id, ...resumo, periodo: a.periodo };
@@ -142,7 +143,8 @@ function diasDe(db, st, estabelecimentoId) {
       codigos.forEach((cod, i) => {
         if (!CODIGOS[cod]) return;
         const data = D.somarDias(seg, i), trab = cod === 'T';
-        out.push({ funcionario_id: fid, idEscala: String(idEsc), data, situacao: revisar ? 'revisar' : CODIGOS[cod], codigo: cod,
+        // §1 BETA 0.6: a escala 2.36 não informa qual folga é o DSR → "não identificada" (nunca presumido); a classificação é humana.
+        out.push({ funcionario_id: fid, idEscala: String(idEsc), data, situacao: revisar ? 'revisar' : CODIGOS[cod], codigo: cod, descanso: cod === 'F' ? 'nao_identificada' : null,
           entrada: trab && HH.test(e.in || '') ? e.in : null, saida: trab && HH.test(e.out || '') ? e.out : null, intervalo_min: trab && Number.isFinite(Number(e.break)) ? Number(e.break) : null,
           equipe, almoco_inicio: trab ? faixa[0] : null, almoco_fim: trab ? faixa[1] : null,
           ocorrencia: [revisar ? 'Semana marcada para revisão na escala' : null, OCORRENCIA[cod] || null, especiais[data] ? `Dia especial: ${especiais[data]}` : null].filter(Boolean).join(' • ') || null });
@@ -152,20 +154,16 @@ function diasDe(db, st, estabelecimentoId) {
   return out;
 }
 
-// Situação da integração: data/origem da última atualização e se está desatualizada ou incompleta.
-function situacao(db, estabelecimentoId, hoje = D.hoje()) {
-  const cfg = { ...P.ESCALA_PADRAO, ...obterConfig(db, 'escala', {}) };
-  const u = db.prepare('SELECT * FROM escala_importacoes WHERE estabelecimento_id = ? ORDER BY importado_em DESC LIMIT 1').get(estabelecimentoId);
-  if (!u) return { estado: 'inexistente', rotulo: 'Escala não importada', detalhe: 'Folgas da escala oficial não estão disponíveis: a disponibilidade fica "prevista", nunca confirmada.' };
-  const idade = D.diasEntre(u.importado_em.slice(0, 10), hoje), resumo = json(u.resumo, {});
-  const limites = [];
-  if (idade > cfg.validadeDias) limites.push(`Importada há ${idade} dias (validade configurada: ${cfg.validadeDias}).`);
-  if (u.periodo_fim && u.periodo_fim < hoje) limites.push(`A escala importada termina em ${D.br(u.periodo_fim)}.`);
-  if (resumo.pendentes?.length) limites.push(`${resumo.pendentes.length} pessoa(s) da escala sem vínculo confirmado.`);
-  if (resumo.semEscala) limites.push(`${resumo.semEscala} cadastro(s) da loja sem correspondência na escala.`);
-  return { estado: limites.length ? (idade > cfg.validadeDias || (u.periodo_fim && u.periodo_fim < hoje) ? 'desatualizada' : 'incompleta') : 'atualizada',
-    rotulo: { atualizada: 'Escala atualizada', desatualizada: 'Escala desatualizada', incompleta: 'Escala incompleta' }[limites.length ? (idade > cfg.validadeDias || (u.periodo_fim && u.periodo_fim < hoje) ? 'desatualizada' : 'incompleta') : 'atualizada'],
-    importadoEm: u.importado_em, origem: u.origem, versaoEscala: u.versao_escala, periodo: { inicio: u.periodo_inicio, fim: u.periodo_fim }, idadeDias: idade, limitacoes: limites, resumo };
+// Versão e data de atualização informadas pelo próprio arquivo. A 2.36 não grava versão nem data global:
+// nada é presumido — usa-se o campo, se existir, e a data mais recente de gravação das semanas.
+function versaoDe(st) { return st.version || st.appVersion || st.versao || null; }
+function atualizadoNaFonte(st) {
+  let max = null;
+  for (const w of Object.values(st.weeks || {})) for (const k of ['updatedAt', 'savedAt']) { const v = w?.[k]; if (typeof v === 'string' && /^\d{4}-\d\d-\d\dT/.test(v) && (!max || v > max)) max = v; }
+  return max;
 }
 
-module.exports = { CODIGOS, lerBackup, analisar, aplicar, situacao, diasDe };
+// Situação da integração (BETA 0.6): ver escala_sincronizacao.situacao (não depende só de um prazo fixo).
+function situacao(db, estabelecimentoId, hoje) { return require('./escala_sincronizacao').situacao(db, estabelecimentoId, hoje); }
+
+module.exports = { CODIGOS, OCORRENCIA, lerBackup, analisar, aplicar, situacao, diasDe, versaoDe, atualizadoNaFonte };

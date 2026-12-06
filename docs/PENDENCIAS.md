@@ -23,14 +23,22 @@ Nada aqui foi inventado no sistema: cada item aparece como campo vazio, alerta o
 23. **Comparação por função**: validar o índice padronizado por função (`comparacaoPorFuncao`) como critério do reconhecimento Excelência Mundial e o que fazer com funções exclusivas de uma loja (hoje ficam fora da comparação, sinalizadas).
 24. **Identidade do certificado (BETA 0.5)**: logo, nomes, cargos e imagens de assinatura dos três signatários (Fundador e dois Diretores) são inseridos **pelo administrador, só na base local** (Certificados › Identidade institucional). Nada disso está no repositório; nenhuma assinatura foi criada. Pendente: o administrador cadastrar os dados e as imagens autorizadas e conferir a impressão no papel definitivo.
 25. **Parâmetros provisórios da agenda (BETA 0.5)** — editáveis em Agenda › Parâmetros: durações por formato (micro 5–15, revisão 15–30, individual 20–45, dupla 30–60, coletivo 30–90, especialização 60–240, externa livre; limite absoluto 5–960); reavaliação 15/30/60/180 dias (+7 com prática supervisionada, +7 sem conteúdo aprovado); cobertura (crítica: 2 autônomos e 1 por equipe; essencial: 2; demais: 1; mínimo de 2 pessoas no atendimento; sugestões evitam a 1ª e a última hora da jornada); coletivo (≥3 pessoas e ≥30% de quem precisa da competência, 20% se crítica); lembretes (treinamento 1 e 0 dias antes; avaliação 3 e 0; reavaliação 7 e 1); escala desatualizada após 7 dias. Todos precisam de validação.
-26. **Integração com a escala (BETA 0.5)**: somente leitura, por importação manual do backup JSON da escala 2.36 (Integrações › Escala). Não há sincronização automática nem escrita na escala; a 2.34 oficial não foi tocada. Confirmar se esse fluxo atende ou se deseja exportação periódica.
+26. **Integração com a escala (BETA 0.5/0.6)**: somente leitura. Importação manual aceita provisoriamente; na 0.6 há sincronização **semiautomática**: o servidor confere uma pasta (`--pasta-escala` ou `MUNDIAL_PASTA_ESCALA`) a cada 15 min e registra alterações como **pendentes** — só o administrador aplica ou descarta. Pendente: definir a pasta e o arquivo de backup de cada loja e a rotina de exportação na escala. A 2.34 oficial não foi tocada.
 27. **Horários de almoço**: prioridade escala importada > calendário especial > funcionário > Equipe e dia > Equipe > loja > padrão provisório 11–13 / 13–15 (sinalizado como "Provisório"). Cadastrar os horários reais por loja.
-28. **DSR × segundo dia de folga**: a escala não distingue o DSR do segundo dia de folga; a plataforma registra ambos como "folga". Definir se é necessário distinguir.
+28. **DSR × segundo dia de folga (BETA 0.6)**: a escala não distingue os dois; a plataforma marca toda folga importada como **"folga não identificada"** e pede revisão. A classificação é feita pelo administrador, com justificativa, em Integrações › Escala › Folgas a classificar (no máximo um DSR por semana). Nada é presumido e nenhum cálculo trabalhista mudou. Pendente: confirmar a regra da empresa (qual folga é o DSR) para eventualmente vir já identificada da escala.
 29. **Feriados**: só os dias especiais da escala importada são considerados; feriados sem marcação na escala aparecem como divergência para revisão.
 30. **Impacto na cobertura**: atividade que deixa a loja sem gerente, com menos de 2 pessoas, ou sem autônomo presente em competência crítica/essencial exige aprovação do gerente com justificativa. Validar esses critérios.
 31. **Confirmação humana**: sem escala atualizada ou com almoço provisório, a disponibilidade fica "prevista" e a atividade só é confirmada com verificação humana registrada. Validar quem pode confirmar (hoje: admin e gerente da loja).
 32. **Lembretes**: apenas simulados (fila do simulador de comunicação); nenhum envio real.
 33. **Mentoria entre lojas**: o mentor precisa estar no escopo do usuário que programa; validar regras para mentoria cruzada.
+34. **Mapeamento módulo → escola (provisório)**: os 8 módulos existentes foram colocados nas escolas por aproximação (ex.: atendimento → Escola de Atendimento), numa trilha "Fundamentos — organização inicial (a revisar)", tudo em **rascunho**. Revisar a distribuição.
+35. **Conteúdo pedagógico das 9 escolas**: nenhum conteúdo foi inventado; só estrutura e 3 modelos de curso com campos entre colchetes. Depende da equipe técnica escrever e do administrador aprovar.
+36. **Aprovação pedagógica**: somente o administrador aprova; material não aprovado nunca aparece ao funcionário. Na **demonstração** alguns itens da Escola de Atendimento aparecem aprovados como "Demonstração (dados fictícios)" para ilustrar a tela; na base real tudo começa em rascunho.
+37. **Progresso declarado**: "Marcar como estudada" é declaração do funcionário; não conclui treinamento, não gera certificado nem pontos. Validar se deseja exigir exercício ou confirmação do responsável.
+38. **Aplicabilidade por função**: curso sem funções definidas aparece como opcional para todos; "obrigatório" só para as funções marcadas. Definir as obrigatoriedades reais.
+39. **Arquivos de materiais**: PNG/JPEG/WebP/PDF até 5 MB, guardados na pasta de dados (fora do repositório); vídeos só por link https. Confirmar se atende.
+40. **Movimento comercial na agenda**: apenas ponto de integração preparado ("aguardando documentação oficial do ERP"); nenhuma conexão foi feita.
+41. **Horários de almoço reais e parâmetros da agenda** continuam provisórios; calibração após o Marco Zero.
 21. **Declaração formal de missão** da empresa (o lema da Missão Mundial não a substitui).
 
 ## Integrações
@@ -46,7 +54,7 @@ Nada aqui foi inventado no sistema: cada item aparece como campo vazio, alerta o
 
 ## Testes que não podem ser feitos aqui
 
-14. iPhone/iPad com Safari e tablets Samsung A9 reais.
+14. iPhone/iPad com Safari e tablets Samsung A9 reais (roteiro em `ROTEIRO_HOMOLOGACAO.md`).
 15. Impressão física do certificado em papel especial e do relatório da escala.
 
 ## Privacidade (atenção)

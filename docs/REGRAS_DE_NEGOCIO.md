@@ -50,13 +50,23 @@ Tipos: licença, afastamento, dispensa, banco de horas, treinamento, atestado, o
 
 ## Agenda e disponibilidade (BETA 0.5)
 
-- **Escala:** só leitura do backup importado; nunca cria funcionário; vínculo por id da escala (nome igual é apenas sugestão; repetições = duplicidade, bloqueiam o vínculo). A escala não distingue DSR do segundo dia de folga: ambos são "folga".
+- **Escala:** só leitura do backup importado; nunca cria funcionário; vínculo por id da escala (nome igual é apenas sugestão; repetições = duplicidade, bloqueiam o vínculo). A escala não distingue DSR do segundo dia de folga: toda folga importada é "folga não identificada" (revisão solicitada) até o administrador classificar como DSR ou segundo dia de folga, com justificativa (≥ 10 caracteres), no máximo um DSR por semana; a classificação é registro imutável (nova classificação substitui pela mais recente) e não altera nenhum cálculo trabalhista.
+- **Sincronização (BETA 0.6):** semiautomática e somente leitura. A pasta monitorada (ou envio) gera uma sincronização **pendente** com versão, data de atualização na fonte, período, incluídos/alterados/removidos e divergências; o administrador aplica ou descarta (motivo ≥ 10 caracteres). Situação da escala: inexistente, pendente, desatualizada (há pendência ou o período terminou), verificar (fonte não conferida além do prazo), incompleta (horizonte curto, semanas em revisão, não vinculados) ou atualizada.
 - **Disponibilidade:** "confirmada" só com dia na escala, importação atualizada (≤ 7 dias, provisório) e almoço não provisório; senão "prevista". Folga, férias, feriado, ausência, desligamento ou outra atividade = "conflito"; dia marcado para revisão na escala = "revisão"; sem jornada = "insuficiente". Atividade não confirmada exige verificação humana registrada.
 - **Cobertura:** tirar do atendimento o único gerente, deixar menos de 2 pessoas ou nenhum autônomo presente em competência crítica/essencial = impacto → aguarda aprovação do gerente com justificativa (≥ 10 caracteres).
 - **Durações:** faixa por formato; fora da faixa só com justificativa; nunca fora de 5–960 min.
 - **Reavaliação adaptativa:** 15 (crítica) / 30 (moderada) / 60 (pequena) / 180 (consolidada) dias; +7 com prática supervisionada; +7 sem conteúdo aprovado; prazo por competência quando configurado; resultado sempre aprovado por pessoa.
 - **Lembretes:** simulados, configuráveis por tipo, com chave única (sem duplicidade); cancelamento remove lembretes pendentes e avisa os participantes.
 - Nada é concluído automaticamente: registro só após a data, com texto do responsável.
+
+## Academia Mundial — estrutura (BETA 0.6)
+
+- Hierarquia: Academia → Escola → Trilha → Curso → Módulo → Aula → Atividade → Avaliação → Certificação; 9 escolas fixas (Cultura Mundial, Atendimento, Vendas, Óptica, Joalheria, Relojoaria, Mundial Home, Operações, Liderança).
+- Todo item nasce em **rascunho**; editar um item aprovado cria nova versão e volta para revisão; só o administrador aprova; modelos nunca são aprovados (só clonados).
+- O funcionário só vê o que está aprovado em toda a cadeia, em escola ativa, e aplicável à sua função; obrigatório/recomendado/opcional vem da configuração do curso — curso não aplicável nunca aparece como obrigação.
+- Materiais não aprovados nunca são exibidos ao funcionário; arquivos só são servidos se pertencerem a material aprovado e permitido.
+- "Marcar como estudada" é progresso declarado: não conclui treinamento, não emite certificado e não gera pontos.
+- Importação estruturada (formato `academia-mundial/1`): prévia obrigatória; tudo entra como rascunho.
 
 ## Academia e avaliações
 

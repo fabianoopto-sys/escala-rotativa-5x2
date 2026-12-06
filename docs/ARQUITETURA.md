@@ -13,7 +13,7 @@
 plataforma/
   servidor.js              inicia HTTP + agendador (60 s): libera provas, gera alertas 1×/dia, processa fila
   src/
-    db.js                  abrir/migrar (SQLite WAL), transacao (BEGIN IMMEDIATE), config, backup (VACUUM INTO)
+    db.js                  abrir/migrar (SQLite WAL), transacao (BEGIN IMMEDIATE; reentrante com SAVEPOINT desde a 0.6), config, backup (VACUUM INTO)
     http.js                roteador, cabeçalhos de segurança (CSP), cookies, JSON, estáticos, erros
     auth.js                scrypt, sessões, CSRF, bloqueio, papéis e escopo, auditoria
     rotas.js               ~90 endpoints REST (/api/...)
@@ -23,12 +23,15 @@ plataforma/
                            comunicacao, integracoes, equipes,
                            escala_integracao (leitura do backup JSON da escala), horarios (almoço com precedência),
                            disponibilidade (estados e impacto na cobertura), agenda (visões, atividades, lembretes),
-                           parametros_agenda (regras puras e parâmetros provisórios)
+                           parametros_agenda (regras puras e parâmetros provisórios),
+                           escala_sincronizacao (pasta monitorada, pendências, situação, DSR), academia_estrutura (hierarquia,
+                           versões, aprovação, modelos, importação, Minha Academia), arquivos (PNG/JPEG/WebP/PDF privados),
+                           movimento (ponto de integração futura com o ERP; inativo)
     util/                  datas, qr (QR próprio, verificado com OpenCV), pdf (gerador próprio; imagens PNG/JPEG para logo e assinaturas), planilhas (CSV/XLSX)
   conteudo/                competências, método, checklist, estilos, 100 questões (RASCUNHO)
   seed/base.js             estrutura inicial (empresa, lojas, funções, competências, feriados nacionais, conteúdo)
   seed/demo.js             16 funcionários fictícios + usuários de demonstração
-  publico/                 index.html + app.js (painel), agenda.js (Agenda, Integrações › Escala, Identidade do certificado), avaliacao.html/js (quiosque), validar.html/js, estilo.css
+  publico/                 index.html + app.js (painel), agenda.js (Agenda com grade horária, Integrações › Escala, Identidade do certificado), academia.js (Academia Mundial, Minha Academia), avaliacao.html/js (quiosque), validar.html/js, estilo.css
   testes/                  node --test (unitários + integração HTTP)
 ```
 
@@ -58,6 +61,8 @@ plataforma/
 ## Integração com a escala (BETA 0.5)
 
 Somente leitura. O administrador envia o backup JSON da escala (Integrações › Escala) → `analisar` (prévia: vínculos por `id_escala_5x2`, sugestões por nome, duplicidades, divergências, não vinculados) → `aplicar` (confirma vínculos e grava `escala_dias` do período, registrando a importação em `escala_importacoes`). Nunca cria funcionários nem escreve na escala. Migração `008_integracao_agenda.sql`.
+
+**BETA 0.6** (migração `009_academia_estrutura_dsr.sql`): `escala_dias.descanso` e `escala_descansos` (classificação DSR imutável); `escala_sincronizacoes` (pendente/aplicada/descartada/substituida, com hash, versão, período e resumo; o conteúdo é apagado após a decisão). `servidor.js --pasta-escala <pasta>` (ou `MUNDIAL_PASTA_ESCALA`) faz o agendador conferir a pasta a cada `intervaloMin` (15); o mapeamento arquivo → loja fica em config `escala_sinc`. Academia: `acad_escolas`, `acad_nos` (nível, pai, status, versão, origem), `acad_no_versoes` (imutável), `acad_materiais` (vínculo com `conteudos`/`questoes`), `acad_progresso`, `acad_arquivos` (arquivos em `dados/arquivos/`, nome aleatório, tipo conferido pelo conteúdo, servidos com `nosniff` e CSP `sandbox`). `garantirEstrutura` é idempotente (flags `acad_modelos_v1` e `acad_migracao_v1`).
 
 ## Hospedagem (decisão pendente)
 

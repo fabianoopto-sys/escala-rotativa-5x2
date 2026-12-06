@@ -1,0 +1,225 @@
+'use strict';
+// BETA 0.6 — Academia Mundial: estrutura pedagógica (Escola → Trilha → Curso → Módulo → Aula → Atividade → Avaliação → Certificação),
+// editor de conteúdos com versionamento/revisão/aprovação humana, modelos, importação estruturada e a experiência do funcionário.
+// Nada é aprovado automaticamente; funcionário só vê o que está aprovado em toda a cadeia e aplicável à sua função.
+const ST_ACAD = { rascunho: ['Rascunho', 'neutro'], revisao: ['Em revisão', 'azul'], aprovado: ['Aprovado', 'verde'], arquivado: ['Arquivado', 'neutro'] };
+const FILHOS_PERMITIDOS = { escola: ['trilha'], trilha: ['curso', 'certificacao'], curso: ['modulo', 'avaliacao', 'certificacao'], modulo: ['aula', 'avaliacao'], aula: ['atividade', 'avaliacao'], atividade: [], avaliacao: [], certificacao: [] };
+let ACADP = null;
+const paramsAcad = async () => ACADP || (ACADP = await api('GET', '/api/academia/parametros'));
+const seloAcad = st => etiqueta(...(ST_ACAD[st] || [st, 'neutro']));
+
+TELAS.academia_estrutura = async function () {
+  const P = await paramsAcad();
+  const [escolas, modelosEsc, comp] = await Promise.all([api('GET', '/api/academia/escolas'), api('GET', '/api/academia/escolas?modelos=1'), api('GET', '/api/competencias')]);
+  const fr = filtrosDaRota();
+  let escolaSel = escolas.find(e => e.id === fr.escola)?.id || PREF.get('acad_escola', escolas[0]?.id), noSel = fr.no || null;
+  const arvoreEl = h('div', { class: 'cartao' }), detalheEl = h('div', { class: 'cartao', id: 'acad-detalhe' });
+  const grade = h('div', { class: 'acad-escolas', role: 'group', 'aria-label': 'Escolas' });
+  let vez = 0;
+  const desenharEscolas = () => trocar(grade, escolas.map(e => h('button', { type: 'button', class: 'acad-escola', 'data-multilinha': '', 'aria-pressed': String(e.id === escolaSel), onclick: () => { escolaSel = e.id; noSel = null; PREF.set('acad_escola', e.id); desenharEscolas(); carregar(); } },
+    h('strong', {}, e.nome), h('div', { class: 'detalhe' }, `${e.cursos} curso(s) • ${e.cursos_aprovados} aprovado(s)`))));
+  const carregar = async () => {
+    const minha = ++vez;
+    let a; try { a = await api('GET', `/api/academia/escolas/${escolaSel}/arvore`); } catch (e) { trocar(arvoreEl, h('div', { class: 'aviso erro' }, erroTexto(e))); return; }
+    if (minha !== vez) return; // troca rápida de escola: descarta resposta antiga
+    const item = n => h('li', {}, h('button', { type: 'button', class: 'acad-no', 'data-multilinha': '', 'aria-current': String(n.id === noSel), onclick: () => { noSel = n.id; carregar(); } },
+      h('span', { class: 'nivel' }, P.niveis[n.nivel]), h('span', { class: 'titulo' }, n.titulo), seloAcad(n.status), n.materiais ? h('span', { class: 'detalhe' }, `${n.materiaisAprovados}/${n.materiais} material(is) aprovado(s)`) : null),
+      n.filhos.length ? h('ul', {}, n.filhos.map(item)) : null);
+    trocar(arvoreEl, h('h2', {}, a.escola.nome), h('p', { class: 'detalhe' }, a.escola.descricao || ''),
+      h('div', { class: 'linha-acoes' }, h('button', { type: 'button', onclick: () => novoNo({ nivel: 'escola', escola_id: a.escola.id }, P) }, '+ Trilha'),
+        h('button', { type: 'button', onclick: () => usarModelo(a, modelosEsc) }, 'Criar curso a partir de modelo')),
+      a.nos.length ? h('ul', { class: 'acad-arvore' }, a.nos.map(item)) : h('p', { class: 'muted' }, 'Escola sem trilhas. Crie uma trilha ou importe uma estrutura.'));
+    if (noSel) detalheNo(noSel, P, comp, () => carregar()); else trocar(detalheEl, h('p', { class: 'muted' }, 'Selecione um item da estrutura para ver e editar detalhes, materiais, versões e aprovação.'));
+  };
+  desenharEscolas(); await carregar();
+  return [tituloVisao('Academia Mundial'),
+    h('p', { class: 'lema-discreto' }, 'MISSÃO MUNDIAL — “Juntos Somos Mais Fortes, Unidos Somos Invencíveis”'),
+    h('p', { class: 'muted' }, 'Academia → Escola → Trilha → Curso → Módulo → Aula → Atividade → Avaliação → Certificação. Estrutura editável e versionada. Nada é aprovado automaticamente: somente a administração aprova, e materiais não aprovados nunca aparecem para os funcionários.'),
+    h('div', { class: 'linha-acoes' }, h('button', { type: 'button', onclick: () => importarEstrutura(escolas) }, 'Importar estrutura (JSON)'),
+      h('button', { type: 'button', onclick: () => verComoFuncionario() }, 'Ver como funcionário'), h('a', { class: 'botao', href: '#academia' }, 'Biblioteca e questões')),
+    grade, h('div', { class: 'acad-layout' }, arvoreEl, detalheEl)];
+
+  async function detalheNo(id, P, comp, aoMudar) {
+    let n; try { n = await api('GET', `/api/academia/nos/${id}`); } catch (e) { trocar(detalheEl, h('div', { class: 'aviso erro' }, erroTexto(e))); return; }
+    const admin = EU.usuario.papel === 'admin';
+    const titulo = h('input', { value: n.titulo, maxLength: 200, 'aria-label': 'Título' }), descricao = h('textarea', { rows: 2 }, n.descricao || ''), objetivos = h('textarea', { rows: 2 }, n.objetivos || '');
+    const carga = h('input', { type: 'number', min: 1, value: n.carga_min || '', 'aria-label': 'Carga horária (min)' }), criterios = h('textarea', { rows: 2 }, n.criterios || ''), ordem = h('input', { type: 'number', value: n.ordem, 'aria-label': 'Ordem' });
+    const multi = (rot, lista, marcados) => h('select', { multiple: true, size: Math.min(6, Math.max(3, lista.length)), 'aria-label': rot }, lista.map(([v, t]) => h('option', { value: v, selected: marcados.includes(v) }, t)));
+    const funcoes = multi('Funções aplicáveis', ESTRUTURA.funcoes.map(f => [f.id, f.nome]), n.funcoes), obrig = multi('Obrigatório para', ESTRUTURA.funcoes.map(f => [f.id, f.nome]), n.obrigatoria_para);
+    const comps = multi('Competências', comp.competencias.filter(c => c.ativo !== 0).map(c => [c.id, c.nome]), n.competencias);
+    const valores = s => [...s.selectedOptions].map(o => o.value);
+    const saida = h('div');
+    const salvar = async () => { try { const r = await api('POST', `/api/academia/nos/${id}`, { titulo: titulo.value, descricao: descricao.value, objetivos: objetivos.value, carga_min: carga.value || null, criterios: criterios.value, ordem: ordem.value,
+      funcoes: valores(funcoes), obrigatoria_para: valores(obrig), competencias: valores(comps) }); toast(r.voltouParaRevisao ? 'Nova versão salva: voltou para revisão (aprovação necessária).' : `Versão ${r.versao} salva.`); aoMudar(); } catch (e) { trocar(saida, h('div', { class: 'aviso erro' }, erroTexto(e))); } };
+    const status = novo => async () => { try { const r = await api('POST', `/api/academia/nos/${id}/status`, { status: novo }); toast(['Situação: ' + ST_ACAD[novo][0], ...(r.avisos || [])].join(' • ')); aoMudar(); } catch (e) { toast(erroTexto(e)); } };
+    const TRANS = { rascunho: [['revisao', 'Enviar para revisão']], revisao: [['aprovado', 'Aprovar'], ['rascunho', 'Devolver ao rascunho']], aprovado: [['revisao', 'Reabrir revisão']], arquivado: [['rascunho', 'Restaurar como rascunho']] };
+    const botoesStatus = (TRANS[n.status] || []).filter(([s]) => s !== 'aprovado' || (admin && !n.modelo)).map(([s, t]) => h('button', { type: 'button', class: s === 'aprovado' ? 'primario' : '', onclick: status(s) }, t));
+    if (n.status !== 'arquivado') botoesStatus.push(h('button', { type: 'button', class: 'perigo', onclick: status('arquivado') }, 'Arquivar'));
+    const filhos = FILHOS_PERMITIDOS[n.nivel] || [];
+    trocar(detalheEl, h('p', { class: 'acad-caminho' }, [...n.caminho.map(c => `${P.niveis[c.nivel]}: ${c.titulo}`), `${P.niveis[n.nivel]}`].join(' › ')),
+      h('h2', {}, n.titulo), h('div', { class: 'resumo' }, seloAcad(n.status), etiqueta(`Versão ${n.versao}`), n.modelo ? etiqueta('Modelo', 'azul') : null, etiqueta({ manual: 'Criado manualmente', migracao: 'Organização inicial', importacao: 'Importado', modelo: 'Criado de modelo' }[n.origem] || n.origem),
+        n.revisor && n.status === 'aprovado' ? etiqueta(`Aprovado por ${n.revisor}`, 'verde') : null),
+      !admin ? h('p', { class: 'detalhe' }, 'Gerência edita e envia para revisão; a aprovação é exclusiva da administração.') : null,
+      h('div', { class: 'linha-acoes' }, botoesStatus),
+      h('div', { class: 'grade-form' }, campo('Título', titulo), campo('Descrição', descricao), campo('Objetivos de aprendizagem', objetivos), campo('Carga horária (minutos)', carga),
+        campo('Critérios de aprovação', criterios), campo('Ordem', ordem),
+        ['curso', 'trilha'].includes(n.nivel) ? [campo('Funções aplicáveis (vazio = todas)', funcoes), campo('Obrigatório para', obrig)] : null, campo('Competências relacionadas', comps)),
+      n.nivel === 'curso' ? campoPrerequisitos(n) : null,
+      h('div', { class: 'linha-acoes' }, h('button', { type: 'button', class: 'primario', onclick: salvar }, 'Salvar nova versão'), filhos.map(f => h('button', { type: 'button', onclick: () => novoNo(n, P, f) }, `+ ${P.niveis[f]}`))), saida,
+      h('h3', {}, 'Materiais vinculados'), h('p', { class: 'detalhe' }, 'Cada material mantém sua própria versão e aprovação na biblioteca. Desvincular não apaga o material.'),
+      n.materiais.length ? tabela([{ titulo: 'Material', valor: m => h('div', {}, h('strong', {}, m.titulo || '—'), detalhe(m.tipo === 'conteudo' ? `${P.tiposMaterial[m.tipo_conteudo] || m.tipo_conteudo}${m.minutos ? ` • ${m.minutos} min` : ''} • v${m.versao_conteudo}` : `Questão • v${m.versao_questao}`)) },
+        { titulo: 'Situação', valor: m => seloAcad(m.status) },
+        { titulo: '', valor: m => h('div', { class: 'linha-acoes' }, m.tipo === 'conteudo' ? botaoAcao('Editar', () => editorConteudo({ id: m.ref_id }, n, aoMudar)) : null,
+          botaoAcao('Desvincular', async () => { try { await api('POST', `/api/academia/materiais/${m.id}/remover`, {}); aoMudar(); } catch (e) { toast(erroTexto(e)); } })) }], n.materiais) : h('p', { class: 'muted' }, 'Nenhum material vinculado.'),
+      !n.modelo ? h('div', { class: 'linha-acoes' }, h('button', { type: 'button', onclick: () => editorConteudo(null, n, aoMudar) }, 'Novo material'), h('button', { type: 'button', onclick: () => vincularExistente(n, aoMudar) }, 'Vincular material existente')) : null,
+      h('details', {}, h('summary', {}, `Histórico de versões (${n.versoes.length})`), h('ul', { class: 'lista-simples' }, n.versoes.map(v => h('li', {}, `${brHora(v.quando)} • versão ${v.versao} • ${v.evento.replace('status:', 'situação: ')}`)))));
+  }
+};
+
+function campoPrerequisitos(n) {
+  const sel = h('input', { 'aria-label': 'Pré-requisitos', value: (n.prerequisitos || []).join(', '), placeholder: 'Identificadores de cursos (opcional)' });
+  return h('details', {}, h('summary', {}, `Pré-requisitos (${(n.prerequisitos || []).length})`), h('p', { class: 'detalhe' }, 'Informe os cursos que devem ser estudados antes (identificadores separados por vírgula). O funcionário vê o pré-requisito como orientação; nada é bloqueado automaticamente.'),
+    sel, h('button', { type: 'button', onclick: async () => { try { await api('POST', `/api/academia/nos/${n.id}`, { prerequisitos: sel.value.split(',').map(x => x.trim()).filter(Boolean) }); toast('Pré-requisitos salvos (nova versão).'); recarregar(); } catch (e) { toast(erroTexto(e)); } } }, 'Salvar pré-requisitos'));
+}
+function novoNo(pai, P, nivelFixo) {
+  const niveis = nivelFixo ? [nivelFixo] : FILHOS_PERMITIDOS[pai.nivel] || ['trilha'];
+  const nivel = h('select', { 'aria-label': 'Nível' }, opcoes(niveis.map(n => [n, P.niveis[n]]), niveis[0])), titulo = h('input', { maxLength: 200, 'aria-label': 'Título' }), saida = h('div');
+  const d = dialogo(`Novo item${pai.titulo ? ` em "${pai.titulo}"` : ''}`, h('div', {}, campo('Nível', nivel), campo('Título', titulo), h('p', { class: 'detalhe' }, 'Nasce como rascunho. Use marcadores [entre colchetes] para o que ainda depende da equipe pedagógica.'), saida),
+    [h('button', { class: 'primario', onclick: async () => { try { await api('POST', '/api/academia/nos', { escola_id: pai.escola_id, pai_id: pai.nivel === 'escola' ? null : pai.id, nivel: nivel.value, titulo: titulo.value }); d.close(); recarregar(); }
+      catch (e) { trocar(saida, h('div', { class: 'aviso erro' }, erroTexto(e))); } } }, 'Criar')]);
+}
+async function usarModelo(arv, modelosEsc) {
+  const escModelos = modelosEsc.find(e => e.codigo === 'modelos');
+  const mods = escModelos ? (await api('GET', `/api/academia/escolas/${escModelos.id}/arvore`)).nos.filter(n => n.nivel === 'curso') : [];
+  const trilhas = arv.nos.filter(n => n.nivel === 'trilha');
+  if (!trilhas.length) { toast('Crie primeiro uma trilha nesta escola.'); return; }
+  const modelo = h('select', { 'aria-label': 'Modelo' }, opcoes(mods.map(m => [m.id, m.titulo]))), destino = h('select', { 'aria-label': 'Trilha de destino' }, opcoes(trilhas.map(t => [t.id, t.titulo])));
+  const titulo = h('input', { maxLength: 200, placeholder: '[Título do novo curso]', 'aria-label': 'Título do curso' }), saida = h('div');
+  const d = dialogo('Criar curso a partir de modelo', h('div', {}, campo('Modelo', modelo), campo('Trilha de destino', destino), campo('Título do curso', titulo),
+    h('p', { class: 'detalhe' }, 'Copia apenas a estrutura (módulos, aulas, atividades, avaliações e certificação) com marcadores. Tudo nasce como rascunho.'), saida),
+    [h('button', { class: 'primario', onclick: async () => { try { await api('POST', `/api/academia/modelos/${modelo.value}/usar`, { escola_id: arv.escola.id, pai_id: destino.value, titulo: titulo.value || null }); toast('Curso criado em rascunho.'); d.close(); recarregar(); }
+      catch (e) { trocar(saida, h('div', { class: 'aviso erro' }, erroTexto(e))); } } }, 'Criar curso')]);
+}
+// Editor de material (conteúdo da biblioteca): texto, imagem, vídeo (link), PDF, link, exemplo prático, exercício, estudo de caso, checklist, referência…
+async function editorConteudo(ref, no, aoMudar) {
+  const P = await paramsAcad();
+  const c = ref?.id ? await api('GET', `/api/conteudos/${ref.id}`) : { tipo: 'texto', dificuldade: 1 };
+  const escola = (await api('GET', '/api/academia/escolas')).find(e => e.id === no.escola_id);
+  const modulo = c.modulo || P.moduloPorEscola[escola?.codigo] || 'atendimento';
+  const tipo = h('select', { 'aria-label': 'Tipo de material' }, opcoes(Object.entries(P.tiposMaterial), c.tipo));
+  const titulo = h('input', { value: c.titulo || '', maxLength: 200, 'aria-label': 'Título' }), corpo = h('textarea', { rows: 6 }, c.corpo || ''), url = h('input', { type: 'url', value: c.url || '', placeholder: 'https://…' });
+  const minutos = h('input', { type: 'number', min: 1, value: c.minutos || '', 'aria-label': 'Carga horária (min)' }), dif = h('select', {}, opcoes([[1, 'Básico'], [2, 'Intermediário'], [3, 'Avançado']], c.dificuldade));
+  const objetivos = h('textarea', { rows: 2 }, c.objetivos || ''), referencias = h('textarea', { rows: 2 }, c.referencias || '');
+  const arq = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,application/pdf', 'aria-label': 'Arquivo (imagem ou PDF)' }), previa = h('div', { class: 'previa-img' });
+  let arquivoId = c.arquivo_id || null;
+  if (c.arquivo) trocar(previa, h('a', { href: `/api/academia/arquivos/${c.arquivo.id}`, target: '_blank', rel: 'noopener' }, `${c.arquivo.nome} (${Math.round(c.arquivo.tamanho / 1024)} KB)`));
+  arq.onchange = () => { const f = arq.files[0]; if (!f) return; if (f.size > 5 * 1024 * 1024) { toast('Arquivo acima de 5 MB. Para vídeos, use link https.'); arq.value = ''; return; }
+    const r = new FileReader(); r.onload = async () => { try { const a = await api('POST', '/api/academia/arquivos', { nome: f.name, dataUrl: r.result }); arquivoId = a.id;
+      trocar(previa, a.mime.startsWith('image/') ? h('img', { src: r.result, alt: `Pré-visualização de ${a.nome}` }) : h('span', {}, `${a.nome} enviado.`)); } catch (e) { toast(erroTexto(e)); arq.value = ''; } }; r.readAsDataURL(f); };
+  const saida = h('div');
+  const d = dialogo(ref?.id ? `Editar material (versão ${c.versao})` : `Novo material em "${no.titulo}"`, h('div', {},
+    c.status ? h('div', { class: 'resumo' }, seloAcad(c.status), c.status === 'aprovado' ? h('span', { class: 'detalhe' }, ' Editar gera nova versão e devolve para revisão.') : null) : null,
+    h('div', { class: 'grade-form' }, campo('Tipo', tipo), campo('Título', titulo), campo('Carga horária (minutos)', minutos), campo('Nível', dif)),
+    campo('Texto / instruções / exemplo / enunciado / itens do checklist', corpo), campo('Link (vídeo, PDF externo ou referência — somente https)', url),
+    campo('Arquivo: imagem ou PDF (até 5 MB)', arq), previa, campo('Objetivos de aprendizagem', objetivos), campo('Referências', referencias),
+    h('p', { class: 'detalhe' }, 'Novo material nasce como rascunho. Só aparece para os funcionários depois de aprovado pela administração (e com a aula aprovada).'),
+    (c.versoes || []).length ? h('details', {}, h('summary', {}, `Versões anteriores (${c.versoes.length})`), h('ul', { class: 'lista-simples' }, c.versoes.map(v => h('li', {}, `Versão ${v.versao} • ${brHora(v.quando)}`)))) : null, saida),
+    [h('button', { class: 'primario', onclick: async () => {
+      try {
+        const r = await api('POST', '/api/conteudos', { id: ref?.id, modulo, competencia_id: c.competencia_id || null, tipo: tipo.value, titulo: titulo.value, corpo: corpo.value, url: url.value || null, minutos: minutos.value || null,
+          dificuldade: Number(dif.value), arquivo_id: arquivoId, objetivos: objetivos.value, referencias: referencias.value });
+        if (!ref?.id) await api('POST', `/api/academia/nos/${no.id}/materiais`, { tipo: 'conteudo', ref_id: r.id });
+        toast(r.voltouParaRevisao ? 'Nova versão salva: voltou para revisão.' : 'Material salvo em rascunho.'); d.close(); aoMudar();
+      } catch (e) { trocar(saida, h('div', { class: 'aviso erro' }, erroTexto(e))); }
+    } }, 'Salvar')]);
+}
+async function vincularExistente(no, aoMudar) {
+  const [conts, qs] = await Promise.all([api('GET', '/api/conteudos'), ['avaliacao', 'atividade', 'aula'].includes(no.nivel) ? api('GET', '/api/questoes') : Promise.resolve([])]);
+  const ja = new Set(no.materiais.map(m => m.ref_id)), busca = h('input', { type: 'search', placeholder: 'Filtrar por título ou código', 'aria-label': 'Filtrar materiais' }), lista = h('div'), saida = h('div');
+  const opcoesLista = [...conts.filter(c => !ja.has(c.id)).map(c => ({ tipo: 'conteudo', id: c.id, texto: `${c.titulo}`, st: c.status })), ...qs.filter(q => !ja.has(q.id)).map(q => ({ tipo: 'questao', id: q.id, texto: `${q.codigo} — ${q.enunciado.slice(0, 80)}`, st: q.status }))];
+  const desenhar = () => { const t = busca.value.toLowerCase(); trocar(lista, h('ul', { class: 'lista-simples' }, opcoesLista.filter(o => o.texto.toLowerCase().includes(t)).slice(0, 40).map(o => h('li', {}, o.tipo === 'questao' ? 'Questão: ' : 'Conteúdo: ', o.texto, ' ', seloAcad(o.st), ' ',
+    botaoAcao('Vincular', async () => { try { await api('POST', `/api/academia/nos/${no.id}/materiais`, { tipo: o.tipo, ref_id: o.id }); toast('Vinculado.'); d.close(); aoMudar(); } catch (e) { trocar(saida, h('div', { class: 'aviso erro' }, erroTexto(e))); } }))))); };
+  busca.oninput = desenhar; desenhar();
+  const d = dialogo(`Vincular material em "${no.titulo}"`, h('div', {}, busca, lista, saida));
+}
+async function importarEstrutura(escolas) {
+  const modelo = await api('GET', '/api/academia/importacao/modelo');
+  const texto = h('textarea', { rows: 10, 'aria-label': 'Estrutura em JSON', spellcheck: false }, JSON.stringify(modelo, null, 2)), arq = h('input', { type: 'file', accept: 'application/json,.json', 'aria-label': 'Arquivo JSON' }), saida = h('div');
+  arq.onchange = async () => { if (arq.files[0]) texto.value = await arq.files[0].text(); };
+  const enviar = async aplicar => {
+    let dados; try { dados = JSON.parse(texto.value); } catch { trocar(saida, h('div', { class: 'aviso erro' }, 'JSON inválido.')); return; }
+    try { const r = await api('POST', '/api/academia/importacao', { dados, aplicar });
+      trocar(saida, h('div', { class: `aviso${r.valido ? ' ok' : ' erro'}` }, h('strong', {}, r.aplicado ? 'Importado em rascunho: ' : r.valido ? 'Prévia válida: ' : 'Corrija antes de importar: '),
+        Object.entries(r.contagem).filter(([, n]) => n).map(([k, n]) => `${n} ${k}`).join(', ') || 'nada a importar', r.erros.length ? h('ul', {}, r.erros.map(e => h('li', {}, e))) : null));
+      if (r.aplicado) toast('Estrutura importada como rascunho.');
+    } catch (e) { trocar(saida, h('div', { class: 'aviso erro' }, erroTexto(e))); }
+  };
+  dialogo('Importar estrutura e conteúdos', h('div', {}, h('p', { class: 'muted' }, `Formato "${modelo.formato}". Escolas: ${escolas.map(e => e.codigo).join(', ')}. Tudo entra como RASCUNHO (estrutura, materiais e questões); a aprovação continua humana.`),
+    campo('Arquivo JSON (opcional)', arq), texto, saida),
+    [h('button', { onclick: () => enviar(false) }, 'Validar (prévia)'), h('button', { class: 'primario', onclick: () => enviar(true) }, 'Importar em rascunho'),
+     h('button', { onclick: () => { const b = new Blob([JSON.stringify(modelo, null, 2)], { type: 'application/json' }); const a = h('a', { href: URL.createObjectURL(b), download: 'modelo_importacao_academia.json' }); document.body.append(a); a.click(); a.remove(); } }, 'Baixar modelo')]);
+}
+async function verComoFuncionario() {
+  const funcs = await api('GET', '/api/funcionarios');
+  const sel = h('select', { 'aria-label': 'Funcionário' }, opcoes(funcs.map(f => [f.id, f.nome]))), alvo = h('div');
+  const carregar = async () => { try { const e = await api('GET', `/api/academia/experiencia/${sel.value}`); trocar(alvo, ...experienciaView(e, { previa: true })); } catch (err) { trocar(alvo, h('div', { class: 'aviso erro' }, erroTexto(err))); } };
+  sel.onchange = carregar;
+  dialogo('Ver como funcionário (somente leitura)', h('div', {}, campo('Funcionário', sel), alvo));
+  carregar();
+}
+
+// ---------- Minha Academia (funcionário) ----------
+TELAS.aprender = async function () {
+  const [e, ev] = await Promise.all([api('GET', '/api/meu/academia'), api('GET', '/api/evolution/meu').catch(() => null)]);
+  return [h('h1', {}, 'Minha Academia'), h('p', { class: 'lema-discreto' }, 'MISSÃO MUNDIAL — “Juntos Somos Mais Fortes, Unidos Somos Invencíveis”'), ...experienciaView(e, { ev })];
+};
+const MOD_NOME = { atendimento: 'Atendimento', cultura: 'Cultura', etica: 'Ética', vendas: 'Vendas', tecnico: 'Técnico', erp: 'ERP e processos', posvenda: 'Pós-venda', lideranca: 'Liderança' };
+const APLIC = { obrigatorio: ['Obrigatório para sua função', 'laranja'], recomendado: ['Recomendado para sua função', 'azul'], opcional: ['Opcional', 'neutro'] };
+const SIT_CURSO = { nao_iniciado: 'Não iniciado', em_andamento: 'Em andamento', estudo_concluido: 'Estudo concluído' };
+function experienciaView(e, { previa = false, ev = null } = {}) {
+  const andamento = e.cursos.filter(c => c.situacao === 'em_andamento'), disponiveis = e.cursos.filter(c => c.situacao !== 'em_andamento');
+  const medalhas = ev ? ev.medalhas.filter(m => m.conquistada) : null;
+  const cardCurso = c => h('article', { class: 'curso-card' }, h('div', { class: 'detalhe' }, `${c.escola}${c.trilha ? ' • ' + c.trilha.titulo : ''}`), h('h3', {}, c.titulo),
+    h('div', { class: 'resumo' }, etiqueta(...APLIC[c.aplicacao]), etiqueta(SIT_CURSO[c.situacao], c.situacao === 'estudo_concluido' ? 'verde' : c.situacao === 'em_andamento' ? 'azul' : 'neutro')),
+    barraProgresso(c.progresso, 'var(--ouro-escuro)'), h('div', { class: 'detalhe' }, `${c.aulasConcluidas} de ${c.totalAulas} aula(s) estudada(s)${c.carga_min ? ` • ${c.carga_min} min` : ''}`),
+    c.prerequisitos.length ? h('div', { class: 'detalhe' }, `Antes, estude: ${c.prerequisitos.map(p => p.titulo).join(', ')}`) : null,
+    h('div', { class: 'acoes' }, h('button', { type: 'button', class: 'primario', onclick: () => abrirCurso(c, previa) }, c.situacao === 'nao_iniciado' ? 'Começar' : 'Continuar')));
+  return [
+    h('section', { class: 'cartao trajetoria' }, h('h2', {}, 'Meu desenvolvimento'),
+      h('div', { class: 'grade-atalhos' },
+        h('div', { class: 'kpi-atalho estatico' }, h('span', { class: 'kpi-rotulo' }, 'Minhas escolas'), h('strong', { class: 'kpi' }, e.escolas.length)),
+        h('div', { class: 'kpi-atalho estatico' }, h('span', { class: 'kpi-rotulo' }, 'Cursos em andamento'), h('strong', { class: 'kpi' }, andamento.length)),
+        h('div', { class: 'kpi-atalho estatico' }, h('span', { class: 'kpi-rotulo' }, 'Certificações'), h('strong', { class: 'kpi' }, e.certificados.filter(c => c.status === 'emitido').length)),
+        medalhas ? h('div', { class: 'kpi-atalho estatico' }, h('span', { class: 'kpi-rotulo' }, 'Medalhas'), h('strong', { class: 'kpi' }, medalhas.length)) : null,
+        h('div', { class: 'kpi-atalho estatico' }, h('span', { class: 'kpi-rotulo' }, 'Próxima avaliação'), h('strong', {}, e.proximasAvaliacoes[0] ? (MOD_NOME[e.proximasAvaliacoes[0].modulo] || e.proximasAvaliacoes[0].modulo) : 'Nenhuma'), e.proximasAvaliacoes[0]?.disponivelEm ? detalhe(br(e.proximasAvaliacoes[0].disponivelEm)) : null)),
+      h('p', { class: 'detalhe' }, e.observacao)),
+    e.proximaAula ? h('section', { class: 'cartao proxima-aula' }, h('h2', {}, 'Próxima aula'), h('p', {}, h('strong', {}, e.proximaAula.aula.titulo), ` — ${e.proximaAula.curso}`),
+      h('button', { type: 'button', class: 'primario', onclick: () => abrirCurso(e.cursos.find(c => c.id === e.proximaAula.curso_id), previa) }, 'Estudar agora')) : null,
+    h('section', { class: 'cartao' }, h('h2', {}, 'Minhas escolas e trilhas'),
+      e.escolas.length ? h('ul', { class: 'lista-simples' }, e.escolas.map(s => h('li', {}, h('strong', {}, s.nome), ` — ${s.cursos} curso(s)${s.obrigatorios ? `, ${s.obrigatorios} obrigatório(s) para sua função` : ''}`))) : h('p', { class: 'muted' }, 'Ainda não há cursos aprovados para a sua função. Novos cursos aparecerão aqui quando forem aprovados.'),
+      e.trilhas.length ? h('ul', { class: 'trilhas' }, e.trilhas.map(t => h('li', {}, h('div', { class: 'trilha-topo' }, h('strong', {}, t.titulo), h('span', { class: 'nowrap' }, `${t.concluidos} de ${t.cursos} curso(s)`)), barraProgresso(t.cursos ? Math.round(100 * t.concluidos / t.cursos) : 0, 'var(--ouro-escuro)'), detalhe(t.escola)))) : null),
+    andamento.length ? h('section', { class: 'cartao' }, h('h2', {}, 'Cursos em andamento'), h('div', { class: 'aprender-cursos' }, andamento.map(cardCurso))) : null,
+    h('section', { class: 'cartao' }, h('h2', {}, 'Cursos disponíveis'), disponiveis.length ? h('div', { class: 'aprender-cursos' }, disponiveis.map(cardCurso)) : h('p', { class: 'muted' }, 'Nenhum outro curso disponível no momento.'),
+      h('p', { class: 'detalhe' }, 'Cursos opcionais são convites, não obrigações. Cursos que não se aplicam à sua função não aparecem.')),
+    h('section', { class: 'cartao' }, h('h2', {}, 'Exercícios'), e.exercicios.length ? h('ul', { class: 'lista-simples' }, e.exercicios.map(x => h('li', {}, h('strong', {}, x.titulo), ` — ${x.curso} › ${x.aula}`, x.concluida ? [' ', etiqueta('Feito', 'verde')] : null))) : h('p', { class: 'muted' }, 'Nenhum exercício disponível.')),
+    h('section', { class: 'cartao' }, h('h2', {}, 'Certificações'), e.certificados.length ? tabela([{ titulo: 'Número', tipo: 'codigo', valor: c => c.numero }, { titulo: 'Certificação', valor: c => c.titulo }, { titulo: 'Situação', valor: c => c.status }], e.certificados) : h('p', { class: 'muted' }, 'Nenhuma certificação ainda.')),
+    ev ? h('section', { class: 'cartao' }, h('h2', {}, 'Medalhas e conquistas'), medalhas.length ? h('ul', { class: 'lista-simples' }, medalhas.map(m => h('li', {}, h('strong', {}, m.nome)))) : h('p', { class: 'muted' }, 'Suas medalhas aparecerão aqui.'),
+      h('p', { class: 'detalhe' }, 'Medalhas e níveis do Mundial Evolution. Veja a trajetória completa no '), h('a', { href: '#meu' }, 'Passaporte Profissional')) : null];
+}
+function abrirCurso(c, previa) {
+  const marcar = async (id, status) => { if (previa) { toast('Pré-visualização: o progresso não é registrado.'); return; } try { await api('POST', '/api/meu/academia/progresso', { no_id: id, status }); toast(status === 'concluida' ? 'Estudo registrado. Continue assim!' : 'Bom estudo!'); d.close(); recarregar(); } catch (e) { toast(erroTexto(e)); } };
+  const verMaterial = async m => { if (previa) { toast('Pré-visualização: abra o material pela Academia Mundial.'); return; }
+    try { const x = await api('GET', `/api/meu/conteudos/${m.id}`);
+      dialogo(x.titulo, h('div', {}, x.objetivos ? h('p', {}, h('strong', {}, 'Objetivos: '), x.objetivos) : null, x.corpo ? h('pre', { class: 'corpo' }, x.corpo) : null,
+        x.url ? h('p', {}, h('a', { href: x.url, target: '_blank', rel: 'noopener noreferrer' }, 'Abrir link externo')) : null,
+        x.arquivo ? (x.arquivo.mime.startsWith('image/') ? h('img', { src: `/api/academia/arquivos/${x.arquivo.id}`, alt: x.titulo, style: 'max-width:100%' }) : h('p', {}, h('a', { href: `/api/academia/arquivos/${x.arquivo.id}`, target: '_blank', rel: 'noopener' }, `Abrir ${x.arquivo.nome}`))) : null,
+        x.referencias ? h('p', { class: 'detalhe' }, `Referências: ${x.referencias}`) : null)); } catch (e) { toast(erroTexto(e)); } };
+  const d = dialogo(c.titulo, h('div', {}, c.objetivos ? h('p', {}, h('strong', {}, 'Objetivos: '), c.objetivos) : null, c.criterios ? h('p', { class: 'detalhe' }, `Critérios de aprovação: ${c.criterios}`) : null,
+    h('ol', { class: 'aula-lista' }, c.aulas.map(a => h('li', { class: a.concluida ? 'feita' : '' }, h('span', { class: 'aula-titulo' }, h('strong', {}, a.titulo), a.carga_min ? detalhe(`${a.carga_min} min`) : null),
+      a.materiais.map(m => botaoAcao(`Abrir: ${m.titulo}`, () => verMaterial(m))),
+      a.concluida ? etiqueta('Estudada', 'verde') : botaoAcao('Marcar como estudada', () => marcar(a.id, 'concluida')),
+      a.atividades.length ? h('div', { class: 'detalhe', style: 'flex-basis:100%' }, `Atividades: ${a.atividades.map(x => x.titulo + (x.concluida ? ' (feita)' : '')).join('; ')}`) : null))),
+    c.avaliacoes.length ? h('p', { class: 'detalhe' }, `Avaliações do curso: ${c.avaliacoes.map(v => v.titulo).join('; ')} — aplicadas e corrigidas pela equipe (não automáticas).`) : null,
+    c.certificacao ? h('p', { class: 'detalhe' }, `Certificação: ${c.certificacao.titulo}. Emitida somente pela administração após aprovação.`) : null,
+    h('p', { class: 'detalhe' }, 'Marcar como estudada registra o seu estudo; não conclui treinamentos nem altera seu nível de competência.')));
+}

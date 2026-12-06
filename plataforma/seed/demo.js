@@ -226,4 +226,26 @@ function popularHistoricoIem(db, { hoje, b, adminId }) {
   if (m) evolution.conferirMes(db, m.id, adminId, 'Conferência fictícia: denominadores e cobertura verificados.');
 }
 
-module.exports = { popular, SENHAS_DEMO };
+// BETA 0.6 (somente DEMONSTRAÇÃO, dados fictícios): aprova a trilha de Atendimento organizada a partir da biblioteca de demonstração,
+// para ilustrar a experiência do funcionário. Na base real, nada é aprovado automaticamente.
+function prepararAcademiaDemo(db) {
+  const { obterConfig, gravarConfig } = require('../src/db');
+  if (obterConfig(db, 'acad_demo_v1', null)) return;
+  const AE = require('../src/modulos/academia_estrutura');
+  const esc = db.prepare("SELECT id FROM acad_escolas WHERE codigo = 'atendimento'").get();
+  const revisor = { nome: 'Demonstração (dados fictícios)', papel: 'admin' };
+  const vend = db.prepare("SELECT id FROM funcoes WHERE nome = 'Vendedor'").get();
+  const nos = db.prepare("SELECT * FROM acad_nos WHERE escola_id = ? AND origem = 'migracao' AND nivel IN ('trilha', 'curso', 'modulo', 'aula') ORDER BY CASE nivel WHEN 'trilha' THEN 0 WHEN 'curso' THEN 1 WHEN 'modulo' THEN 2 ELSE 3 END").all(esc.id);
+  for (const n of nos) {
+    if (n.nivel === 'aula' && !db.prepare("SELECT 1 FROM acad_materiais m JOIN conteudos c ON c.id = m.ref_id AND m.tipo = 'conteudo' WHERE m.no_id = ? AND c.status = 'aprovado'").get(n.id)) continue;
+    if (n.nivel === 'curso' && vend) AE.editarNo(db, n.id, { obrigatoria_para: [vend.id], objetivos: 'Aplicar as etapas do método de atendimento (conteúdo de demonstração).' }, revisor);
+    AE.mudarStatus(db, n.id, 'revisao', revisor); AE.mudarStatus(db, n.id, 'aprovado', revisor);
+  }
+  // Progresso fictício da Carla: primeira aula estudada.
+  const carla = db.prepare("SELECT funcionario_id FROM usuarios WHERE login = 'carla'").get();
+  const primeira = db.prepare("SELECT n.id FROM acad_nos n WHERE n.escola_id = ? AND n.nivel = 'aula' AND n.status = 'aprovado' ORDER BY n.ordem LIMIT 1").get(esc.id);
+  if (carla && primeira) AE.registrarProgresso(db, carla.funcionario_id, primeira.id, 'concluida');
+  gravarConfig(db, 'acad_demo_v1', { em: new Date().toISOString() });
+}
+
+module.exports = { popular, prepararAcademiaDemo, SENHAS_DEMO };

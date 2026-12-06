@@ -56,7 +56,7 @@ function ausentesEm(db, estabelecimentoId, data) {
   return new Set(ids.map(x => x.id));
 }
 
-function sugerirTimes(db, estabelecimentoId, { funcoesAtendimento = null, data = new Date().toISOString().slice(0, 10) } = {}) {
+function sugerirTimes(db, estabelecimentoId, { funcoesAtendimento = null, data = require('../util/datas').hoje() } = {}) {
   const funcs = db.prepare('SELECT f.*, fu.nome AS funcao, fu.gerencia FROM funcionarios f LEFT JOIN funcoes fu ON fu.id = f.funcao_id WHERE f.estabelecimento_id = ? AND f.ativo = 1').all(estabelecimentoId);
   const elegiveis = funcs.filter(f => funcoesAtendimento ? funcoesAtendimento.includes(f.funcao_id) : (f.gerencia || /vend|consult|atend/i.test(f.funcao || '')));
   const dados = { requisitos: db.prepare('SELECT * FROM requisitos').all(), individuais: db.prepare('SELECT * FROM requisitos_individuais').all(), registros: db.prepare('SELECT * FROM niveis_demonstrados').all(), competencias: db.prepare('SELECT * FROM competencias WHERE ativo = 1').all() };

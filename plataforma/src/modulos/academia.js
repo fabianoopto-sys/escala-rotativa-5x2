@@ -9,6 +9,10 @@ const MODULOS = {
   posvenda: 'Pós-venda e assistência técnica', lideranca: 'Liderança e mentoria',
 };
 const STATUS = ['rascunho', 'revisao', 'aprovado', 'arquivado'];
+// Tipos de material (BETA 0.6: + exemplo prático, checklist prático, referência; "foto" = imagem).
+const TIPOS_CONTEUDO = ['texto', 'pdf', 'video', 'foto', 'link', 'manual', 'catalogo', 'procedimento', 'estudo_caso', 'exercicio', 'presencial', 'exemplo', 'checklist', 'referencia'];
+const TIPOS_ROTULO = { texto: 'Texto', pdf: 'PDF', video: 'Vídeo', foto: 'Imagem', link: 'Link', manual: 'Manual', catalogo: 'Catálogo', procedimento: 'Procedimento', estudo_caso: 'Estudo de caso',
+  exercicio: 'Exercício', presencial: 'Atividade presencial', exemplo: 'Exemplo prático', checklist: 'Checklist prático', referencia: 'Referência' };
 const TRANSICOES = { rascunho: ['revisao', 'arquivado'], revisao: ['rascunho', 'aprovado', 'arquivado'], aprovado: ['arquivado', 'revisao'], arquivado: ['rascunho'] };
 
 function validarQuestao(q) {
@@ -74,12 +78,14 @@ function mudarStatus(db, tabela, id, novo, usuario) {
 }
 
 function salvarConteudo(db, dados, usuario) {
-  const TIPOS = ['texto', 'pdf', 'video', 'foto', 'link', 'manual', 'catalogo', 'procedimento', 'estudo_caso', 'exercicio', 'presencial'];
+  const TIPOS = TIPOS_CONTEUDO;
   const e = [];
   if (!MODULOS[dados.modulo]) e.push('Módulo inválido.');
   if (!String(dados.titulo || '').trim()) e.push('Título obrigatório.');
   if (!TIPOS.includes(dados.tipo)) e.push('Tipo de conteúdo inválido.');
   if (dados.url && !/^https:\/\//i.test(dados.url)) e.push('Links precisam usar https://.');
+  if (dados.arquivo_id && !db.prepare('SELECT 1 FROM acad_arquivos WHERE id = ?').get(dados.arquivo_id)) e.push('Arquivo não encontrado.');
+  if (dados.minutos != null && dados.minutos !== '' && !(Number.isInteger(Number(dados.minutos)) && Number(dados.minutos) > 0 && Number(dados.minutos) <= 6000)) e.push('Carga horária em minutos inteiros (1 a 6000).');
   if (e.length) throw erro(422, 'Conteúdo inválido.', { erros: e });
   const t = agora();
   return transacao(db, () => {
@@ -87,13 +93,15 @@ function salvarConteudo(db, dados, usuario) {
       const atual = db.prepare('SELECT * FROM conteudos WHERE id = ?').get(dados.id);
       if (!atual) throw erro(404, 'Conteúdo não encontrado.');
       db.prepare('INSERT INTO conteudo_versoes (conteudo_id, versao, snapshot, quando, usuario_id) VALUES (?,?,?,?,?)').run(atual.id, atual.versao, JSON.stringify(atual), t, usuario?.id || null);
-      db.prepare(`UPDATE conteudos SET modulo=?, competencia_id=?, titulo=?, tipo=?, corpo=?, url=?, dificuldade=?, funcoes=?, minutos=?, versao=versao+1, status=CASE WHEN status='aprovado' THEN 'revisao' ELSE status END, atualizado_em=? WHERE id=?`)
-        .run(dados.modulo, dados.competencia_id || null, dados.titulo, dados.tipo, dados.corpo || null, dados.url || null, Number(dados.dificuldade || 1), JSON.stringify(dados.funcoes || []), dados.minutos || null, t, dados.id);
-      return { id: dados.id };
+      db.prepare(`UPDATE conteudos SET modulo=?, competencia_id=?, titulo=?, tipo=?, corpo=?, url=?, dificuldade=?, funcoes=?, minutos=?, arquivo_id=?, objetivos=?, referencias=?, versao=versao+1, status=CASE WHEN status='aprovado' THEN 'revisao' ELSE status END, atualizado_em=? WHERE id=?`)
+        .run(dados.modulo, dados.competencia_id || null, dados.titulo, dados.tipo, dados.corpo || null, dados.url || null, Number(dados.dificuldade || 1), JSON.stringify(dados.funcoes || []), dados.minutos ? Number(dados.minutos) : null,
+          dados.arquivo_id === undefined ? atual.arquivo_id : (dados.arquivo_id || null), dados.objetivos ?? atual.objetivos ?? null, dados.referencias ?? atual.referencias ?? null, t, dados.id);
+      return { id: dados.id, voltouParaRevisao: atual.status === 'aprovado' };
     }
     const id = novoId();
-    db.prepare(`INSERT INTO conteudos (id, modulo, competencia_id, titulo, tipo, corpo, url, dificuldade, funcoes, minutos, autor, status, criado_em, atualizado_em) VALUES (?,?,?,?,?,?,?,?,?,?,?, 'rascunho', ?, ?)`)
-      .run(id, dados.modulo, dados.competencia_id || null, dados.titulo, dados.tipo, dados.corpo || null, dados.url || null, Number(dados.dificuldade || 1), JSON.stringify(dados.funcoes || []), dados.minutos || null, dados.autor || usuario?.nome || 'Sistema', t, t);
+    db.prepare(`INSERT INTO conteudos (id, modulo, competencia_id, titulo, tipo, corpo, url, dificuldade, funcoes, minutos, arquivo_id, objetivos, referencias, autor, status, criado_em, atualizado_em) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'rascunho', ?, ?)`)
+      .run(id, dados.modulo, dados.competencia_id || null, dados.titulo, dados.tipo, dados.corpo || null, dados.url || null, Number(dados.dificuldade || 1), JSON.stringify(dados.funcoes || []), dados.minutos ? Number(dados.minutos) : null,
+        dados.arquivo_id || null, dados.objetivos || null, dados.referencias || null, dados.autor || usuario?.nome || 'Sistema', t, t);
     return { id };
   });
 }
@@ -109,4 +117,4 @@ function listarQuestoes(db, filtros = {}, { comGabarito = false } = {}) {
   });
 }
 
-module.exports = { MODULOS, STATUS, validarQuestao, salvarQuestao, mudarStatus, salvarConteudo, listarQuestoes, proximoCodigo };
+module.exports = { MODULOS, STATUS, TIPOS_CONTEUDO, TIPOS_ROTULO, validarQuestao, salvarQuestao, mudarStatus, salvarConteudo, listarQuestoes, proximoCodigo };

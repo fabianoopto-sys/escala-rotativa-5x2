@@ -26,12 +26,9 @@ function ocupacoes(db, fid, data, ignorar = {}) {
   return out;
 }
 
-function escalaAtualizada(db, estabelecimentoId, data, hoje = D.hoje()) {
-  const cfg = { ...P.ESCALA_PADRAO, ...obterConfig(db, 'escala', {}) };
-  const u = db.prepare('SELECT importado_em, periodo_fim FROM escala_importacoes WHERE estabelecimento_id = ? ORDER BY importado_em DESC LIMIT 1').get(estabelecimentoId);
-  if (!u) return { existe: false, atualizada: false };
-  return { existe: true, atualizada: D.diasEntre(u.importado_em.slice(0, 10), hoje) <= cfg.validadeDias && (!u.periodo_fim || u.periodo_fim >= data), importadoEm: u.importado_em };
-}
+// BETA 0.6: a escala "confirma" um dia quando cobre a data, não há versão pendente na fonte e a fonte foi confirmada recentemente
+// (com a pasta de sincronização, cada verificação sem mudanças renova a confirmação) — não apenas por um prazo fixo desde a importação.
+function escalaAtualizada(db, estabelecimentoId, data, hoje = D.hoje()) { return require('./escala_sincronizacao').confirmaDia(db, estabelecimentoId, data, hoje); }
 
 // inicio/fim: 'AAAA-MM-DDTHH:MM' (mesmo dia).
 function consultar(db, fid, inicio, fim, { ignorar = {}, hoje = D.hoje() } = {}) {
@@ -58,7 +55,12 @@ function consultar(db, fid, inicio, fim, { ignorar = {}, hoje = D.hoje() } = {})
   let revisao = false;
   if (esc) {
     if (esc.situacao === 'revisar') { revisao = true; avisos.push('Semana marcada para revisão na escala.'); }
-    else if (esc.situacao !== 'trabalho') conflitos.push(`Escala: ${esc.ocorrencia || esc.situacao}.`);
+    else if (esc.situacao === 'folga') {
+      // DSR × segundo dia de folga: só a classificação humana distingue; sem ela, "folga não identificada" (nunca presumido).
+      const c = require('./escala_sincronizacao').descansoEfetivo(db, fid, data), ef = c?.descanso || esc.descanso || 'nao_identificada';
+      conflitos.push(`Escala: ${ef === 'dsr' ? 'DSR (descanso semanal remunerado)' : ef === 'segunda_folga' ? 'segundo dia de folga' : 'folga não identificada (DSR ou segundo dia de folga — revisão solicitada)'}.`);
+      fontes.descanso = ef;
+    } else if (esc.situacao !== 'trabalho') conflitos.push(`Escala: ${esc.ocorrencia || esc.situacao}.`);
   }
   // Jornada: escala do dia > cadastro. Sem nenhuma das duas, a informação é insuficiente.
   const entrada = esc?.entrada || f.jornada_entrada, saida = esc?.saida || f.jornada_saida;
@@ -76,7 +78,7 @@ function consultar(db, fid, inicio, fim, { ignorar = {}, hoje = D.hoje() } = {})
   if (revisao) return r('revisao', avisos, { fontes });
   if (insuficiente) return r('insuficiente', avisos, { fontes });
   if (!esc) avisos.unshift(situacaoEsc.existe ? 'Dia fora da escala importada: folgas não confirmadas.' : 'Escala não importada: folgas não confirmadas.');
-  else if (!situacaoEsc.atualizada) avisos.unshift('Escala importada desatualizada.');
+  else if (!situacaoEsc.atualizada) avisos.unshift(`Escala não confirma este dia: ${situacaoEsc.motivo || 'desatualizada'}`);
   const confirmada = esc && situacaoEsc.atualizada && !alm?.provisorio;
   return r(confirmada ? 'confirmada' : 'prevista', avisos.length ? avisos : ['Escala, jornada, almoço, férias, ausências e agenda verificados.'], { fontes });
 }

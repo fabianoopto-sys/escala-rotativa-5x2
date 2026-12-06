@@ -1,0 +1,57 @@
+# ROTEIRO DE HOMOLOGAÇÃO — Plataforma Mundial BETA 0.6
+
+Use a **base de demonstração** (dados fictícios): dê dois cliques em `iniciar_plataforma.bat` e abra `http://localhost:8080`.
+Usuários: `admin / demo-admin-2026`, `gerente1 / demo-gerente-2026`, `avaliador / demo-avaliador-2026`, `carla / demo-func-2026`.
+Para o iPhone, o iPad e o Galaxy Tab, use o endereço do computador na rede local (ex.: `http://192.168.x.x:8080`), com o computador e o aparelho na mesma rede.
+
+**Legenda da coluna "Já verificado":**
+- **A**: automatizado (`testes/rodar_todos.py`).
+- **E**: emulado no Chrome (tamanho, toque e lentidão simulados).
+- **F**: pendente de teste físico; só o Fabiano pode fazer.
+
+Nenhum teste físico foi feito pelo desenvolvimento.
+
+Marque OK ou anote o problema (aparelho, tela e o que aconteceu). Se puder, tire uma foto da tela.
+
+## 1. Aparelhos
+
+| # | Aparelho / navegador | O que conferir | Já verificado | Resultado |
+|---|---|---|---|---|
+| 1.1 | Windows + Chrome (1366 e 1920 px) | Entrar com os 4 usuários. Percorrer todo o menu. Nenhuma rolagem lateral, nenhum texto cortado. | A + E | |
+| 1.2 | iPhone + Safari (retrato e paisagem) | Entrar com `carla`: abrir Minha Academia, Passaporte e Agenda. Com `gerente1`, abrir a ficha de um funcionário e rolar até o fim **várias vezes**, entrando e saindo rápido (caso da rolagem lateral intermitente). | E (Chrome, não Safari) | F |
+| 1.3 | iPad + Safari (retrato e paisagem) | Painel, Agenda › Grade horária, Academia Mundial (árvore e editor), Integrações › Escala. | E (Chrome, não Safari) | F |
+| 1.4 | Galaxy Tab A9 / A9+ (retrato e paisagem) | Os mesmos itens do iPad. Quiosque de avaliação (código de 8 dígitos) com toque. | E (tamanho e toque) | F |
+
+## 2. Fluxos
+
+| # | Fluxo | Passos | Já verificado | Resultado |
+|---|---|---|---|---|
+| 2.1 | Impressão física do certificado | Como admin: Certificados › Identidade institucional, cadastrar logo, signatários e assinaturas (só na base local). Emitir um certificado de teste e imprimir em A4 paisagem no papel definitivo. Conferir margens, cores, QR e validação pública. | A (geração do PDF) | F |
+| 2.2 | Avaliação completa de um funcionário | `gerente1` agenda a avaliação. O funcionário entra no quiosque com o código e responde, com autoavaliação e prova. Conferir o resultado, o plano de estudo e a reavaliação. | A | F (em tablet) |
+| 2.3 | Programação de treinamento | Central de treinamentos › programar. Conferir formato e duração, disponibilidade, conflitos e impacto na cobertura (aprovação justificada). Ver na Agenda (diária, semanal, mensal e grade horária) e abrir o detalhe ("Situação agora"). Registrar só após a data. | A | |
+| 2.4 | Integração da escala: manual | Na escala 2.36, exportar o backup JSON. Como admin: Integrações › Escala › enviar, conferir a prévia (vínculos, sugestões, duplicidades, não vinculados) e aplicar. Conferir a versão, a data de atualização na fonte e o período. | A | |
+| 2.5 | Integração da escala: pasta | Iniciar com `node servidor.js --pasta-escala <pasta>`. Mapear o arquivo de cada loja e clicar em "Verificar agora". Alterar a escala, exportar de novo e conferir a sincronização **pendente** (alterações e divergências). Aplicar uma vez e descartar outra, com motivo. | A | |
+| 2.6 | DSR × segundo dia de folga | Integrações › Escala › Folgas a classificar. Classificar uma folga como DSR e a outra da semana como segundo dia de folga, com justificativa. Conferir os selos na Agenda e no detalhe. Conferir que não aceita dois DSR na mesma semana. | A | |
+| 2.7 | Academia | Academia Mundial: conferir as 9 escolas. Criar trilha, curso, módulo e aula, ou usar um modelo. Editar o material (texto, PDF, imagem, link de vídeo). Enviar para revisão e aprovar (somente admin). Usar "Ver como funcionário". Importar estrutura (JSON) com prévia. | A | |
+| 2.8 | Minha Academia | Como `carla`: conferir que aparecem só cursos aprovados e aplicáveis à função, a próxima aula e o progresso. Marcar uma aula como estudada e conferir que **não** gera certificado nem conclusão. | A | |
+
+## 3. Permissões por perfil
+
+| # | Perfil | Deve conseguir | Não deve conseguir | Já verificado | Resultado |
+|---|---|---|---|---|---|
+| 3.1 | admin | Tudo, inclusive aprovar materiais, classificar folgas, aplicar ou descartar a sincronização e configurar a identidade do certificado. | — | A | |
+| 3.2 | gerente1 | Ver e operar a própria loja; editar a Academia (sem aprovar); ver a situação da escala. | Ver outra loja, aprovar material, classificar DSR, aplicar a sincronização. | A | |
+| 3.3 | avaliador | Aplicar avaliações. | Acessar a Academia, arquivos de materiais ou dados de gestão. | A | |
+| 3.4 | carla (funcionária) | Minha Academia, Passaporte, os próprios dados. | Ver outros funcionários, materiais não aprovados ou cursos de outra função como obrigatórios. | A | |
+
+## 4. Backup e restauração
+
+| # | Passo | Já verificado | Resultado |
+|---|---|---|---|
+| 4.1 | Como admin: Usuários e sistema › "Fazer backup agora". Conferir o arquivo em `plataforma/dados/backups/`. | A | |
+| 4.2 | Restaurar (manual): fechar o servidor e copiar o backup sobre o banco em `plataforma/dados/`. Guarde antes uma cópia do banco atual. Iniciar de novo e conferir os dados. | — (não automatizado; não há botão de restauração) | F |
+| 4.3 | Arquivos de materiais: incluir `plataforma/dados/arquivos/` na cópia de segurança (o backup do banco não leva os arquivos). | — | F |
+
+## 5. Ao terminar
+
+Envie a lista de itens com problema e as respostas às pendências de `PENDENCIAS.md` (principalmente os itens 26, 28 e 34–41).

@@ -115,7 +115,10 @@ test('escala: data e origem da última atualização; desatualizada/incompleta �
   ESC.aplicar(db, backup([emp('e1', f.nome)], { semanas: 3 }), { estabelecimentoId: l2, vinculos: { e1: f.id } });
   const s = ESC.situacao(db, l2);
   assert.ok(s.importadoEm && s.origem); assert.equal(s.estado, 'incompleta'); // outros cadastros da loja sem correspondência
-  db.prepare('UPDATE escala_importacoes SET importado_em = ?').run(`${D.somarDias(D.hoje(), -10)}T10:00:00.000Z`);
+  // BETA 0.6: a idade sozinha não basta — fonte sem confirmação há mais que a validade = "verificar"; período vencido = "desatualizada".
+  db.prepare('UPDATE escala_importacoes SET importado_em = ?, verificado_em = ?').run(`${D.somarDias(D.hoje(), -10)}T10:00:00.000Z`, `${D.somarDias(D.hoje(), -10)}T10:00:00.000Z`);
+  assert.equal(ESC.situacao(db, l2).estado, 'verificar');
+  db.prepare('UPDATE escala_importacoes SET periodo_fim = ?').run(D.somarDias(D.hoje(), -1));
   assert.equal(ESC.situacao(db, l2).estado, 'desatualizada');
 });
 

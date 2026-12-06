@@ -35,7 +35,8 @@ TELAS.agenda = async function () {
   const P = await paramsAgenda();
   const fr = filtrosDaRota();
   const [funcs, situ] = await Promise.all([api('GET', '/api/funcionarios'), api('GET', '/api/escala/situacao')]);
-  let visao = ['dia', 'semana', 'mes'].includes(fr.visao) ? fr.visao : PREF.get('agenda_visao', 'semana');
+  let visao = ['dia', 'semana', 'grade', 'mes'].includes(fr.visao) ? fr.visao : PREF.get('agenda_visao', 'semana');
+  let diaGrade = null; // celular: a grade horária mostra um dia por vez
   let ref = /^\d{4}-\d{2}-\d{2}$/.test(fr.data || '') ? fr.data : isoDia(new Date());
   const sel = (rot, lista, v, vazio) => h('select', { 'aria-label': rot }, opcoes(lista, v || '', vazio));
   const fFunc = sel('Funcionário', funcs.map(f => [f.id, f.nome]), fr.funcionario, 'Todos os funcionários');
@@ -43,9 +44,12 @@ TELAS.agenda = async function () {
   const fTipo = sel('Tipo', Object.entries(P.tipos), fr.tipo, 'Todos os tipos');
   const rotuloPeriodo = h('strong', { class: 'agenda-periodo', 'aria-live': 'polite' });
   const corpo = h('div', { class: 'agenda-corpo' }), pend = h('div');
+  let desenhoVez = 0;
+  const movimentoNota = h('p', { class: 'detalhe movimento-nota' });
+  api('GET', '/api/agenda/movimento').then(m => { movimentoNota.textContent = m.disponivel ? `Movimento comercial: ${m.origem}.` : m.motivo; }).catch(() => {});
   const periodo = () => {
     if (visao === 'dia') return [ref, ref];
-    if (visao === 'semana') { const s = segundaDe(ref); return [s, somaDias(s, 6)]; }
+    if (visao === 'semana' || visao === 'grade') { const s = segundaDe(ref); return [s, somaDias(s, 6)]; }
     const ini = ref.slice(0, 8) + '01', s = segundaDe(ini), fimMes = somaDias(somaDias(ini, 32).slice(0, 8) + '01', -1);
     return [s, somaDias(segundaDe(fimMes), 6)];
   };
@@ -61,20 +65,30 @@ TELAS.agenda = async function () {
     const [ini, fim] = periodo();
     const q = new URLSearchParams({ inicio: ini, fim });
     if (fFunc.value) q.set('funcionario_id', fFunc.value); if (fResp.value) q.set('responsavel_id', fResp.value); if (fTipo.value) q.set('tipo', fTipo.value);
-    let itens;
-    try { itens = await api('GET', '/api/agenda?' + q); } catch (e) { trocar(corpo, h('div', { class: 'aviso erro' }, erroTexto(e))); return; }
+    let itens, escalaDias = [];
+    const vez = ++desenhoVez; // corrida: troca rápida de período/filtro descarta respostas antigas
+    try {
+      [itens, escalaDias] = await Promise.all([api('GET', '/api/agenda?' + q),
+        fFunc.value && visao !== 'mes' ? api('GET', `/api/escala/semana?funcionario_id=${encodeURIComponent(fFunc.value)}&inicio=${ini}&fim=${fim}`).catch(() => []) : Promise.resolve([])]);
+    } catch (e) { if (vez === desenhoVez) trocar(corpo, h('div', { class: 'aviso erro' }, erroTexto(e))); return; }
+    if (vez !== desenhoVez) return;
+    const diaEscala = d => { const x = escalaDias.find(e => e.data === d); return x ? seloDiaEscala(x) : null; };
     const porDia = d => itens.filter(i => i.inicio.slice(0, 10) === d);
     for (const b of seletorVisao.querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.v === visao));
     if (visao === 'dia') {
       rotuloPeriodo.textContent = `${DIAS_SEM_LONGO[diaSem(ref)]}, ${br(ref)}`;
       const lista = porDia(ref);
-      trocar(corpo, lista.length ? h('ol', { class: 'agenda-dia' }, lista.map(i => h('li', {}, chip(i)))) : h('p', { class: 'muted' }, 'Nenhuma atividade neste dia.'));
+      trocar(corpo, diaEscala(ref), lista.length ? h('ol', { class: 'agenda-dia' }, lista.map(i => h('li', {}, chip(i)))) : h('p', { class: 'muted' }, 'Nenhuma atividade neste dia.'));
     } else if (visao === 'semana') {
       rotuloPeriodo.textContent = `Semana de ${br(ini)} a ${br(fim)}`;
       trocar(corpo, h('div', { class: 'agenda-semana' }, Array.from({ length: 7 }, (_, k) => { const d = somaDias(ini, k), l = porDia(d);
         return h('section', { class: `ag-col${d === isoDia(new Date()) ? ' hoje' : ''}`, 'aria-label': `${DIAS_SEM_LONGO[diaSem(d)]} ${br(d)}` },
-          h('h3', {}, h('button', { type: 'button', class: 'ag-dia-link', onclick: () => { visao = 'dia'; ref = d; desenhar(); } }, `${DIAS_SEM[diaSem(d)]} ${d.slice(8)}/${d.slice(5, 7)}`)),
+          h('h3', {}, h('button', { type: 'button', class: 'ag-dia-link', onclick: () => { visao = 'dia'; ref = d; desenhar(); } }, `${DIAS_SEM[diaSem(d)]} ${d.slice(8)}/${d.slice(5, 7)}`)), diaEscala(d),
           l.length ? l.map(chip) : h('p', { class: 'detalhe' }, '—')); })));
+    } else if (visao === 'grade') {
+      rotuloPeriodo.textContent = `Grade horária — ${br(ini)} a ${br(fim)}`;
+      if (!diaGrade || diaGrade < ini || diaGrade > fim) diaGrade = ref >= ini && ref <= fim ? ref : ini;
+      trocar(corpo, gradeHoraria(ini, itens, { diaEscala, diaAtivo: diaGrade, aoEscolherDia: d => { diaGrade = d; desenhar(); }, aoAbrirDia: d => { visao = 'dia'; ref = d; desenhar(); } }), movimentoNota);
     } else {
       rotuloPeriodo.textContent = `${MESES_AG[Number(ref.slice(5, 7)) - 1]} de ${ref.slice(0, 4)}`;
       const dias = []; for (let d = ini; d <= fim; d = somaDias(d, 1)) dias.push(d);
@@ -87,8 +101,8 @@ TELAS.agenda = async function () {
             l.length > 3 ? h('span', { class: 'detalhe' }, `+${l.length - 3}`) : null); })));
     }
   };
-  const mover = n => { ref = visao === 'dia' ? somaDias(ref, n) : visao === 'semana' ? somaDias(ref, 7 * n) : (() => { const d = new Date(ref.slice(0, 8) + '15T12:00:00'); d.setMonth(d.getMonth() + n); return isoDia(d); })(); desenhar(); };
-  const seletorVisao = h('div', { class: 'alternar-modo', role: 'group', 'aria-label': 'Visualização' }, [['dia', 'Diária'], ['semana', 'Semanal'], ['mes', 'Mensal']].map(([v, t]) =>
+  const mover = n => { ref = visao === 'dia' ? somaDias(ref, n) : visao === 'semana' || visao === 'grade' ? somaDias(ref, 7 * n) : (() => { const d = new Date(ref.slice(0, 8) + '15T12:00:00'); d.setMonth(d.getMonth() + n); return isoDia(d); })(); desenhar(); };
+  const seletorVisao = h('div', { class: 'alternar-modo', role: 'group', 'aria-label': 'Visualização' }, [['dia', 'Diária'], ['semana', 'Semanal'], ['grade', 'Grade horária'], ['mes', 'Mensal']].map(([v, t]) =>
     h('button', { type: 'button', dataset: { v }, 'aria-pressed': String(v === visao), onclick: () => { visao = v; desenhar(); } }, t)));
   for (const f of [fFunc, fResp, fTipo]) f.onchange = desenhar;
   const carregarPend = async () => {
@@ -99,7 +113,8 @@ TELAS.agenda = async function () {
   };
   await Promise.all([desenhar(), carregarPend()]);
   const faixaEscala = h('div', { class: 'faixa-escala' }, situ.map(s => h('div', { class: `aviso${s.estado === 'atualizada' ? ' ok' : ''}`, style: `border-left-color:${corLoja(s.estabelecimento_id)}` },
-    h('strong', {}, `${nomeEst(s.estabelecimento_id)}: ${s.rotulo}`), s.importadoEm ? ` — última atualização ${brHora(s.importadoEm)} (${s.origem})` : '',
+    h('strong', {}, `${nomeEst(s.estabelecimento_id)}: ${s.rotulo}`), s.importadoEm ? ` — importada em ${brHora(s.importadoEm)} (${s.origem})${s.verificadoEm && s.verificadoEm !== s.importadoEm ? ` • fonte conferida em ${brHora(s.verificadoEm)}` : ''}` : '',
+    s.modoRotulo ? h('div', { class: 'detalhe' }, s.modoRotulo) : null,
     (s.limitacoes || []).length ? h('div', { class: 'detalhe' }, s.limitacoes.join(' ')) : s.detalhe ? h('div', { class: 'detalhe' }, s.detalhe) : null)));
   return [tituloVisao('Agenda Mundial'),
     h('p', { class: 'muted' }, 'Calendário integrado de desenvolvimento: treinamentos (todos os formatos), mentorias, avaliações, reavaliações, feedbacks e integração. Disponibilidade calculada com jornada, almoço, escala, férias, ausências, feriados, outras atividades e cobertura da loja.'),
@@ -108,9 +123,55 @@ TELAS.agenda = async function () {
       h('button', { type: 'button', onclick: () => mover(1), 'aria-label': 'Próximo período' }, '›'), rotuloPeriodo, seletorVisao),
     h('div', { class: 'linha-acoes filtros' }, campo('Funcionário', fFunc), campo('Responsável', fResp), campo('Tipo', fTipo),
       h('button', { class: 'primario', type: 'button', onclick: () => novaAtividade(funcs) }, 'Nova atividade'), h('a', { class: 'botao', href: '#treinamentos' }, 'Programar treinamento')),
-    h('section', { class: 'cartao' }, corpo, h('p', { class: 'detalhe' }, consolidado() ? 'Visão consolidada: a cor da borda identifica a loja (sigla escrita); o tipo da atividade é sempre indicado em texto.' : 'O tipo da atividade é sempre indicado em texto; a situação aparece em cada item.')),
+    h('section', { class: 'cartao' }, corpo, legendaDescansos(), h('p', { class: 'detalhe' }, consolidado() ? 'Visão consolidada: a cor da borda identifica a loja (sigla escrita); o tipo da atividade é sempre indicado em texto.' : 'O tipo da atividade é sempre indicado em texto; a situação aparece em cada item.')),
     pend, secaoHorarios(funcs), secaoParametros(P), secaoLembretes()];
 };
+
+// ---------- Escala do dia (DSR × segundo dia de folga) ----------
+// Identificação visual distinta e sempre escrita: DSR (contorno cheio), segundo dia de folga (tracejado), não identificada (aviso de revisão).
+const DESC_CLASSE = { dsr: 'desc-dsr', segunda_folga: 'desc-segunda', nao_identificada: 'desc-nao-ident' };
+const DESC_CURTO = { dsr: 'DSR', segunda_folga: 'Segundo dia de folga', nao_identificada: 'Folga não identificada' };
+const SIT_ESCALA = { trabalho: 'Trabalho', feriado: 'Feriado (dispensado)', ferias: 'Férias', ausencia: 'Ausência', revisar: 'Semana em revisão na escala' };
+function seloDiaEscala(x) {
+  if (x.situacao === 'folga') {
+    const ef = x.descanso_efetivo || 'nao_identificada';
+    return h('div', { class: `dia-escala ${DESC_CLASSE[ef]}`, title: ef === 'nao_identificada' ? 'A escala não informa se é DSR ou segundo dia de folga: revisão solicitada.' : (x.descanso_classificacao?.justificativa || '') },
+      h('span', { class: 'marca', 'aria-hidden': 'true' }), DESC_CURTO[ef], ef === 'nao_identificada' ? h('span', { class: 'sr' }, ' (revisão solicitada)') : null);
+  }
+  return h('div', { class: `dia-escala sit-${x.situacao}` }, x.situacao === 'trabalho' && x.entrada ? `Trabalho ${x.entrada}–${x.saida}` : SIT_ESCALA[x.situacao] || x.situacao);
+}
+const legendaDescansos = () => h('div', { class: 'legenda-descansos detalhe' }, 'Escala (ao filtrar um funcionário): ',
+  ['dsr', 'segunda_folga', 'nao_identificada'].map(k => h('span', { class: `dia-escala ${DESC_CLASSE[k]}` }, h('span', { class: 'marca', 'aria-hidden': 'true' }), DESC_CURTO[k])),
+  ' — a escala 2.36 não distingue os descansos; a classificação é feita pela administração (Integrações › Escala).');
+
+// ---------- Grade horária semanal ----------
+const PX_MIN = 0.9;
+function gradeHoraria(ini, itens, { diaEscala, diaAtivo, aoEscolherDia, aoAbrirDia }) {
+  const minDe = iso => Number(iso.slice(11, 13)) * 60 + Number(iso.slice(14, 16));
+  const ativos = itens.filter(i => !['cancelada', 'cancelado'].includes(i.status));
+  const comeco = Math.min(8 * 60, ...ativos.map(i => Math.floor(minDe(i.inicio) / 60) * 60)), fimG = Math.max(20 * 60, ...ativos.map(i => Math.ceil(minDe(i.fim) / 60) * 60));
+  const alturaTotal = (fimG - comeco) * PX_MIN, hoje = isoDia(new Date());
+  const horas = []; for (let m = comeco; m <= fimG; m += 60) horas.push(m);
+  const dias = Array.from({ length: 7 }, (_, k) => somaDias(ini, k));
+  const abas = h('div', { class: 'grade-abas', role: 'tablist', 'aria-label': 'Dia da grade' }, dias.map(d => h('button', { type: 'button', role: 'tab', 'aria-selected': String(d === diaAtivo), onclick: () => aoEscolherDia(d) }, `${DIAS_SEM[diaSem(d)]} ${d.slice(8)}`)));
+  const coluna = d => {
+    const l = itens.filter(i => i.inicio.slice(0, 10) === d).sort((a, b) => a.inicio.localeCompare(b.inicio));
+    // Faixas para atividades simultâneas (lado a lado, sem sobrepor texto).
+    const faixas = []; for (const i of l) { let k = faixas.findIndex(f => f <= i.inicio); if (k < 0) { k = faixas.length; faixas.push(''); } faixas[k] = i.fim; i._faixa = k; }
+    const n = Math.max(1, faixas.length);
+    return h('section', { class: `grade-col${d === diaAtivo ? ' ativo' : ''}${d === hoje ? ' hoje' : ''}`, 'aria-label': `${DIAS_SEM_LONGO[diaSem(d)]} ${br(d)}` },
+      h('div', { class: 'grade-cab' }, h('button', { type: 'button', class: 'ag-dia-link', onclick: () => aoAbrirDia(d) }, `${DIAS_SEM[diaSem(d)]} ${d.slice(8)}/${d.slice(5, 7)}`), diaEscala(d)),
+      h('div', { class: 'grade-area', style: `height:${alturaTotal}px` }, horas.map(m => h('div', { class: 'grade-linha', style: `top:${(m - comeco) * PX_MIN}px` })),
+        l.map(i => { const top = (minDe(i.inicio) - comeco) * PX_MIN, alt = Math.max(30, (minDe(i.fim) - minDe(i.inicio)) * PX_MIN - 2), loja = i.lojas?.[0];
+          return h('button', { type: 'button', class: `grade-bloco status-${i.status}${['cancelada', 'cancelado'].includes(i.status) ? ' cancelado' : ''}`, style: `--cor-loja:${corLoja(loja)};top:${top}px;height:${alt}px;left:calc(${100 * i._faixa / n}% + 2px);width:calc(${100 / n}% - 4px)`,
+            onclick: () => verItemAgenda(i), 'aria-label': `${hhmm(i.inicio)} a ${hhmm(i.fim)}, ${i.tipoRotulo}: ${i.titulo}${loja ? ', ' + nomeEst(loja) : ''}. ${i.statusRotulo}` },
+            h('span', { class: 'ag-hora' }, `${hhmm(i.inicio)}–${hhmm(i.fim)}`), h('span', { class: 'ag-tipo' }, i.tipoRotulo), h('span', { class: 'ag-titulo' }, i.titulo),
+            loja ? h('span', { class: 'ag-meta' }, siglaLoja(lojaPorId(loja) || { nome: '' })) : null); })));
+  };
+  return h('div', { class: 'grade-horaria' }, abas, h('div', { class: 'grade-corpo' },
+    h('div', { class: 'grade-horas', 'aria-hidden': 'true' }, h('div', { class: 'grade-cab' }), h('div', { class: 'grade-area', style: `height:${alturaTotal}px` }, horas.map(m => h('span', { style: `top:${(m - comeco) * PX_MIN}px` }, `${String(m / 60).padStart(2, '0')}h`)))),
+    dias.map(coluna)));
+}
 
 // ---------- Detalhe e ações ----------
 async function verItemAgenda(i) {
@@ -119,6 +180,11 @@ async function verItemAgenda(i) {
   const aberto = i.origem === 'atividade' ? !['realizada', 'cancelada'].includes(det.status) : i.origem === 'treinamento' ? det.status === 'programado' : false;
   const conf = i.origem === 'atividade' ? ['proposta', 'aguardando_aprovacao'].includes(det.status) : i.origem === 'treinamento' && det.status === 'programado' && det.confirmacao !== 'confirmada';
   const participantes = (det.participantes || []).map(p => p.nome).join(', ');
+  // Verificação no momento da consulta: conflitos e impacto podem ter surgido depois do agendamento (ex.: nova versão da escala).
+  const verificacaoAtual = h('div', { class: 'verificacao-atual' }, h('p', { class: 'detalhe' }, 'Verificando conflitos e impacto agora…'));
+  if (aberto && i.origem !== 'agendamento') api('GET', `/api/agenda/verificar/${i.origem}/${i.id}`).then(v => trocar(verificacaoAtual, h('h3', {}, 'Situação agora'),
+    v.conflitos.length ? h('div', { class: 'aviso erro' }, h('strong', {}, 'Conflitos atuais: '), v.conflitos.map(c => `${c.nome}: ${c.motivos.join(' ')}`).join(' | ')) : h('p', {}, etiqueta('Sem conflitos no momento', 'verde')),
+    selosDisponibilidade(v.disponibilidade), avisoImpacto(v.impacto), h('p', { class: 'detalhe' }, `Verificado em ${brHora(v.verificadoEm)}.`))).catch(e => trocar(verificacaoAtual, h('p', { class: 'detalhe' }, erroTexto(e))));
   const botoes = [];
   if (conf) botoes.push(h('button', { class: 'primario', onclick: () => { d.close(); confirmarItem(i, det); } }, det.status === 'aguardando_aprovacao' || det.confirmacao === 'aguardando_aprovacao' ? 'Aprovar impacto' : 'Confirmar'));
   if (aberto && i.origem !== 'agendamento') botoes.push(h('button', { onclick: () => { d.close(); reagendarItem(i, det); } }, 'Reagendar'));
@@ -128,9 +194,12 @@ async function verItemAgenda(i) {
   const d = dialogo(det.titulo, h('div', {},
     h('p', { class: 'muted' }, `${i.tipoRotulo} • ${brHora(det.inicio)}–${hhmm(det.fim)} • ${(i.lojas || []).map(nomeEst).join(', ') || '—'}`),
     h('div', { class: 'resumo' }, etiqueta(i.statusRotulo || det.status, STATUS_AG_COR[det.status]), det.confirmacao && i.origem !== 'agendamento' ? etiqueta(CONF_ROT[det.confirmacao], det.confirmacao === 'confirmada' ? 'verde' : det.confirmacao === 'aguardando_aprovacao' ? 'laranja' : 'azul') : null),
+    h('p', {}, h('strong', {}, 'Duração: '), `${det.duracao_min || Math.round((new Date(det.fim) - new Date(det.inicio)) / 6e4)} min`, det.formatoRotulo ? ` • ${det.formatoRotulo}` : '', det.modalidade ? ` • modalidade ${det.modalidade.replace('_', ' ')}` : ''),
+    det.competencia || det.conteudo ? h('p', {}, h('strong', {}, 'Conteúdo: '), [det.competencia ? `competência ${det.competencia}` : null, det.conteudo ? `material "${det.conteudo}"` : null].filter(Boolean).join(' • ')) : i.origem === 'treinamento' ? h('p', { class: 'detalhe' }, 'Sem material aprovado vinculado.') : null,
     h('p', {}, h('strong', {}, 'Participantes: '), participantes || '—'), det.responsavel || det.mentor ? h('p', {}, h('strong', {}, i.origem === 'treinamento' ? 'Mentor: ' : 'Responsável: '), det.responsavel?.nome || det.mentor) : null,
     det.observacao ? h('p', {}, h('strong', {}, 'Observações: '), det.observacao) : null, det.motivo_cancelamento ? h('p', {}, h('strong', {}, 'Cancelamento: '), det.motivo_cancelamento) : null,
     det.disponibilidade ? h('div', {}, h('h3', {}, 'Disponibilidade no momento do agendamento'), selosDisponibilidade(det.disponibilidade)) : null,
+    aberto && i.origem !== 'agendamento' ? verificacaoAtual : null,
     avisoImpacto(det.impacto), det.impacto_justificativa ? h('p', { class: 'detalhe' }, `Impacto aprovado: ${det.impacto_justificativa}`) : null,
     (det.alteracoes || []).length ? h('div', {}, h('h3', {}, 'Histórico de horários'), h('ul', { class: 'lista-simples' }, det.alteracoes.map(a => h('li', {}, `${brHora(a.quando)}: ${brHora(a.de_inicio)} → ${brHora(a.para_inicio)} — ${a.motivo}`)))) : null,
     i.origem === 'agendamento' ? h('p', { class: 'detalhe' }, 'Agendamento do plano de desenvolvimento (gerenciado pela avaliação/plano).') : null), botoes);
@@ -311,7 +380,7 @@ function secaoLembretes() {
 
 // ---------- Integração com a Escala 5×2 (Integrações) ----------
 const telaIntegracoesBase = TELAS.integracoes;
-TELAS.integracoes = async function () { return [...await telaIntegracoesBase(), await secaoEscala()]; };
+TELAS.integracoes = async function () { return [...await telaIntegracoesBase(), await secaoEscala(), await secaoSincronizacao(), await secaoDescansos()]; };
 async function secaoEscala() {
   const [situ, hist] = await Promise.all([api('GET', '/api/escala/situacao'), api('GET', '/api/escala/importacoes')]);
   const est = h('select', { 'aria-label': 'Estabelecimento' }, opcoes(LOJAS().map(l => [l.id, l.nome]), PM.lojaAtual() || LOJAS()[0]?.id));
@@ -344,10 +413,80 @@ async function secaoEscala() {
   return h('div', { class: 'cartao' }, h('h3', {}, 'Escala 5×2 — integração de leitura e sincronização controlada'),
     h('p', { class: 'muted' }, 'Lê o backup JSON exportado pela Escala 5×2 (jornada, entrada/saída, equipe de almoço, intervalo, folgas, férias, feriados e ausências por dia). A escala oficial e seus dados não são alterados. A escala não distingue o DSR do segundo dia de folga: ambos aparecem como folga.'),
     h('ul', { class: 'lista-simples' }, situ.map(s => h('li', {}, h('strong', {}, nomeEst(s.estabelecimento_id) + ': '), etiqueta(s.rotulo, s.estado === 'atualizada' ? 'verde' : s.estado === 'inexistente' ? 'neutro' : 'laranja'),
-      s.importadoEm ? ` última atualização ${brHora(s.importadoEm)} • ${s.origem}${s.periodo?.inicio ? ` • período ${br(s.periodo.inicio)} a ${br(s.periodo.fim)}` : ''}` : '', (s.limitacoes || []).length ? h('div', { class: 'detalhe' }, s.limitacoes.join(' ')) : null))),
+      s.importadoEm ? ` importada em ${brHora(s.importadoEm)} • ${s.origem}${s.periodo?.inicio ? ` • período ${br(s.periodo.inicio)} a ${br(s.periodo.fim)}` : ''}` : '',
+      s.importadoEm ? h('div', { class: 'detalhe' }, `Versão da escala: ${s.versaoRotulo}. Atualização na fonte: ${s.atualizadoNaFonte ? brHora(s.atualizadoNaFonte) : 'não informada'}. Fonte conferida em ${brHora(s.verificadoEm)}. ${s.modoRotulo}.`) : h('div', { class: 'detalhe' }, s.modoRotulo || ''), (s.limitacoes || []).length ? h('div', { class: 'detalhe' }, s.limitacoes.join(' ')) : null))),
     EU.usuario.papel === 'admin' ? [h('div', { class: 'linha-acoes filtros' }, campo('Estabelecimento', est), campo('Arquivo', arq), h('button', { type: 'button', onclick: analisar }, 'Analisar (prévia)')), saida] : h('p', { class: 'detalhe' }, 'A sincronização é feita pela administração.'),
     hist.length ? h('details', {}, h('summary', {}, `Histórico de sincronizações (${hist.length})`), tabela([{ titulo: 'Quando', valor: x => brHora(x.importado_em) }, { titulo: 'Loja', valor: x => nomeEst(x.estabelecimento_id) },
       { titulo: 'Período', valor: x => x.periodo_inicio ? `${br(x.periodo_inicio)} a ${br(x.periodo_fim)}` : '—' }, { titulo: 'Dias', valor: x => x.resumo.dias ?? '—' }, { titulo: 'Pendências', valor: x => (x.resumo.pendentes || []).length }, { titulo: 'Por', valor: x => x.usuario || '—' }], hist)) : null);
+}
+
+// ---------- BETA 0.6: sincronização semiautomática (leitura) ----------
+const SINC_COR = { pendente: 'laranja', aplicada: 'verde', descartada: 'neutro', substituida: 'neutro' };
+const SINC_ROT = { pendente: 'Aguarda confirmação', aplicada: 'Aplicada', descartada: 'Descartada', substituida: 'Substituída por versão mais nova' };
+async function secaoSincronizacao() {
+  const s = await api('GET', '/api/escala/sincronizacao'), admin = EU.usuario.papel === 'admin';
+  const pend = s.sincronizacoes.filter(x => x.status === 'pendente');
+  const mapa = admin && s.pasta.configurada ? h('div', {}, h('h4', {}, 'Arquivos da pasta e estabelecimento correspondente'),
+    s.pasta.arquivos.length ? h('div', { class: 'param-grade' }, s.pasta.arquivos.map(a => {
+      const sel = h('select', { 'aria-label': `Estabelecimento do arquivo ${a.nome}`, dataset: { arquivo: a.nome } }, opcoes(LOJAS().map(l => [l.id, l.nome]), s.mapeamento[a.nome] || '', 'Não sincronizar'));
+      return h('label', {}, h('span', {}, a.nome, h('span', { class: 'detalhe' }, ` • alterado em ${brHora(a.modificado_em)}`)), sel); })) : h('p', { class: 'muted' }, 'Nenhum arquivo JSON na pasta.'),
+    h('div', { class: 'linha-acoes' }, h('button', { type: 'button', onclick: async ev => {
+      const arquivos = {}; for (const sel of ev.target.closest('div').parentElement.querySelectorAll('select[data-arquivo]')) if (sel.value) arquivos[sel.dataset.arquivo] = sel.value;
+      try { await api('PUT', '/api/escala/sincronizacao/mapeamento', { arquivos }); toast('Correspondência salva.'); recarregar(); } catch (e) { toast(erroTexto(e)); } } }, 'Salvar correspondência'),
+      h('button', { type: 'button', class: 'primario', onclick: async () => { try { const v = await api('POST', '/api/escala/sincronizacao/verificar', {});
+        const ROT = { sem_alteracao: 'sem alterações (fonte confirmada)', pendente: 'versão já pendente', nova_pendencia: 'nova versão detectada — aguarda confirmação', descartada_antes: 'versão descartada antes', erro: 'erro' };
+        toast(v.resultados.length ? v.resultados.map(r => `${r.arquivo}: ${ROT[r.resultado]}${r.erro ? ` (${r.erro})` : ''}`).join(' | ') : 'Nenhum arquivo associado a um estabelecimento.'); recarregar(); } catch (e) { toast(erroTexto(e)); } } }, 'Verificar agora'))) : null;
+  return h('div', { class: 'cartao' }, h('h3', {}, 'Escala 5×2 — sincronização semiautomática'),
+    h('p', { class: 'muted' }, s.observacao),
+    h('div', { class: `aviso${s.pasta.configurada ? ' ok' : ''}` }, s.pasta.configurada ? 'Pasta de sincronização configurada no servidor: versões novas são detectadas automaticamente e ficam pendentes de confirmação.' : s.pasta.motivo,
+      s.ultimaVerificacao ? h('div', { class: 'detalhe' }, `Última verificação: ${brHora(s.ultimaVerificacao.em)}.`) : null),
+    mapa,
+    h('h4', {}, `Versões aguardando confirmação (${pend.length})`),
+    pend.length ? h('ul', { class: 'lista-simples' }, pend.map(x => h('li', {}, h('strong', {}, nomeEst(x.estabelecimento_id)), ` — detectada em ${brHora(x.detectado_em)}${x.arquivo ? ` (${x.arquivo})` : ''} • `,
+      `${x.resumo.alteracoes?.incluidos || 0} inclusão(ões), ${x.resumo.alteracoes?.alterados || 0} alteração(ões), ${x.resumo.alteracoes?.removidos || 0} remoção(ões) • ${x.resumo.divergencias || 0} divergência(s)`,
+      admin ? [' ', botaoAcao('Revisar e confirmar', () => revisarSincronizacao(x.id))] : null))) : h('p', { class: 'muted' }, 'Nenhuma versão pendente.'),
+    s.sincronizacoes.length ? h('details', {}, h('summary', {}, `Histórico de versões detectadas (${s.sincronizacoes.length})`), tabela([{ titulo: 'Detectada em', valor: x => brHora(x.detectado_em) }, { titulo: 'Loja', valor: x => nomeEst(x.estabelecimento_id) },
+      { titulo: 'Origem', valor: x => x.origem === 'pasta' ? `Pasta (${x.arquivo})` : 'Envio manual' }, { titulo: 'Situação', valor: x => etiqueta(SINC_ROT[x.status], SINC_COR[x.status]) }, { titulo: 'Motivo', valor: x => x.motivo || '—' }], s.sincronizacoes)) : null);
+}
+async function revisarSincronizacao(id) {
+  let x; try { x = await api('GET', `/api/escala/sincronizacoes/${id}`); } catch (e) { toast(erroTexto(e)); return; }
+  const a = x.analise, alt = x.alteracoes, vinc = {}, saida = h('div'), motivo = h('textarea', { rows: 2, placeholder: 'Motivo do descarte (obrigatório para descartar).' });
+  const funcs = (await api('GET', '/api/funcionarios', undefined, { loja: x.estabelecimento_id })).filter(f => f.estabelecimento_id === x.estabelecimento_id);
+  const semVinculo = a.pessoas.filter(p => ['sugerido', 'sem_correspondencia'].includes(p.situacao));
+  const d = dialogo(`Confirmar versão da escala — ${nomeEst(x.estabelecimento_id)}`, h('div', {},
+    h('p', { class: 'muted' }, `Versão: ${a.versaoEscala || 'não informada no arquivo'} • atualização na fonte: ${a.atualizadoNaFonte ? brHora(a.atualizadoNaFonte) : 'não informada'} • período ${a.periodo.inicio ? `${br(a.periodo.inicio)} a ${br(a.periodo.fim)}` : '—'}`),
+    h('div', { class: 'resumo' }, etiqueta(`${alt.incluidos} inclusão(ões)`, 'azul'), etiqueta(`${alt.alterados} alteração(ões)`, alt.alterados ? 'laranja' : 'neutro'), etiqueta(`${alt.removidos} remoção(ões)`, alt.removidos ? 'laranja' : 'neutro'),
+      etiqueta(`${a.divergencias.length} divergência(s)`, a.divergencias.length ? 'laranja' : 'verde'), etiqueta(`${semVinculo.length} sem vínculo`, semVinculo.length ? 'laranja' : 'verde')),
+    alt.exemplos.length ? h('details', { open: true }, h('summary', {}, 'Alterações (amostra)'), h('ul', { class: 'lista-simples' }, alt.exemplos.map(e => h('li', {}, `${e.funcionario || '—'} • ${br(e.data)}: ${e.texto}`)))) : null,
+    a.divergencias.length ? h('details', {}, h('summary', {}, 'Divergências'), h('ul', { class: 'lista-simples' }, a.divergencias.map(v => h('li', {}, (v.funcionario ? v.funcionario + ': ' : '') + v.texto)))) : null,
+    semVinculo.length ? h('div', {}, h('h4', {}, 'Funcionários da escala sem vínculo'), semVinculo.map(p => h('label', { class: 'linha-check' }, `${p.nome} (id ${p.idEscala}) → `,
+      h('select', { 'aria-label': `Cadastro para ${p.nome}`, onchange: e => { vinc[p.idEscala] = e.target.value || undefined; } }, opcoes(funcs.filter(f => !f.id_escala_5x2).map(f => [f.id, f.nome]), '', 'Não vincular agora'))))) : null,
+    a.semEscala.length ? h('p', { class: 'detalhe' }, `Cadastros da loja sem correspondência na escala: ${a.semEscala.map(p => p.nome).join(', ')}.`) : null,
+    campo('Descartar esta versão', motivo), saida),
+    [h('button', { class: 'primario', onclick: async () => { try { const r = await api('POST', `/api/escala/sincronizacoes/${id}/aplicar`, { vinculos: vinc }); toast(`Versão aplicada: ${r.dias} dia(s).`); d.close(); recarregar(); } catch (e) { trocar(saida, h('div', { class: 'aviso erro' }, erroTexto(e))); } } }, 'Confirmar e aplicar'),
+     h('button', { class: 'perigo', onclick: async () => { try { await api('POST', `/api/escala/sincronizacoes/${id}/descartar`, { motivo: motivo.value }); toast('Versão descartada.'); d.close(); recarregar(); } catch (e) { trocar(saida, h('div', { class: 'aviso erro' }, erroTexto(e))); } } }, 'Descartar')]);
+}
+
+// ---------- BETA 0.6: DSR × segundo dia de folga (classificação humana) ----------
+async function secaoDescansos() {
+  const lojas = await api('GET', '/api/escala/descansos'), admin = EU.usuario.papel === 'admin';
+  return h('div', { class: 'cartao' }, h('h3', {}, 'Descansos: DSR × segundo dia de folga'),
+    h('p', { class: 'muted' }, 'A escala 2.36 registra as duas folgas da semana sem dizer qual é o DSR. A plataforma não presume: cada folga fica como "não identificada" até a administração classificar, com justificativa (ex.: conferência com o escritório contábil). Nenhum cálculo trabalhista é alterado.'),
+    legendaDescansos(),
+    lojas.map(l => h('div', {}, h('h4', {}, `${nomeEst(l.estabelecimento_id)} — ${br(l.inicio)} a ${br(l.fim)}`),
+      h('div', { class: 'resumo' }, etiqueta(`DSR: ${l.total.dsr}`, 'azul'), etiqueta(`Segundo dia de folga: ${l.total.segunda_folga}`, 'azul'), etiqueta(`Não identificadas: ${l.total.nao_identificada}`, l.total.nao_identificada ? 'laranja' : 'verde')),
+      l.pendentes.length ? h('details', {}, h('summary', {}, `Folgas a classificar (${l.pendentes.length})`), tabela([{ titulo: 'Funcionário', valor: x => x.nome }, { titulo: 'Data', valor: x => `${DIAS_SEM[diaSem(x.data)]} ${br(x.data)}` }, { titulo: 'Semana', valor: x => `de ${br(x.semana)}` },
+        { titulo: '', valor: x => admin ? botaoAcao('Classificar', () => classificarDescanso(x)) : '' }], l.pendentes.slice(0, 40))) : h('p', { class: 'muted' }, l.total.dsr + l.total.segunda_folga ? 'Todas as folgas do período estão classificadas.' : 'Sem folgas importadas no período.'),
+      l.pendentes.length > 40 ? h('p', { class: 'detalhe' }, `Mostrando 40 de ${l.pendentes.length}.`) : null)));
+}
+function classificarDescanso(x) {
+  const tipo = h('select', { 'aria-label': 'Classificação' }, opcoes([['dsr', 'DSR (descanso semanal remunerado)'], ['segunda_folga', 'Segundo dia de folga'], ['nao_identificada', 'Manter não identificada']], 'dsr'));
+  const just = h('textarea', { rows: 2, placeholder: 'Ex.: conferido com o escritório contábil em dd/mm.' }), comp = h('input', { type: 'checkbox' }), saida = h('div');
+  const d = dialogo(`Classificar folga — ${x.nome}, ${br(x.data)}`, h('div', {}, campo('Classificação', tipo), campo('Justificativa (obrigatória)', just),
+    h('label', { class: 'linha-check' }, comp, ' Classificar também a outra folga desta semana com o descanso complementar (somente se houver exatamente uma)'),
+    h('p', { class: 'detalhe' }, 'A classificação fica registrada com autor e data, e não pode ser apagada; para corrigir, registre uma nova.'), saida),
+    [h('button', { class: 'primario', onclick: async () => { try { const r = await api('POST', '/api/escala/descansos', { funcionario_id: x.funcionario_id, data: x.data, descanso: tipo.value, justificativa: just.value, complementar: comp.checked });
+      toast(`Classificado: ${r.classificados.map(c => `${br(c.data)} ${DESC_CURTO[c.descanso]}`).join(', ')}${r.avisos.length ? ' • ' + r.avisos.join(' ') : ''}`); d.close(); recarregar(); } catch (e) { trocar(saida, h('div', { class: 'aviso erro' }, erroTexto(e))); } } }, 'Registrar')]);
 }
 
 // ---------- Identidade institucional dos certificados (administração; base local privada) ----------

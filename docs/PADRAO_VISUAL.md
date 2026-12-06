@@ -76,6 +76,14 @@ Cartões automáticos (`.modo-cartao`) quando a **largura do contêiner** fica a
 - **Parâmetros provisórios** (`.param-grade`) sempre com selo "Provisório".
 - **Identidade do certificado:** prévias de imagem (`.previa-img`) só para o administrador; signatário sem dados aparece como "(a configurar)".
 
+## 8e. Componentes da BETA 0.6
+
+- **Dia da escala** (`.dia-escala`): DSR (`desc-dsr`), segundo dia de folga (`desc-segunda`) e folga não identificada (`desc-nao-ident`, tracejado) — sempre com texto, legenda `.legenda-descansos`.
+- **Grade horária** (`.grade-horaria`): colunas por dia, blocos posicionados pelo horário com a cor da loja e texto; sobreposições em faixas; até 760 px mostra um dia por vez com abas.
+- **Academia** (`.acad-*`): cartões de escola e itens da árvore são botões de várias linhas e levam `data-multilinha` (a auditoria aceita a quebra); selos de status com texto (Rascunho, Em revisão, Aprovado, Arquivado).
+- **Minha Academia** (`.curso-card`, `.proxima-aula`, `.aula-lista`): aplicação (obrigatório/recomendado/opcional) sempre em texto; barra de progresso com valor.
+- **Tabelas:** nascem em modo cartão conforme a largura da janela e são ajustadas de forma síncrona por `trocar`/`dialogo` (`ajustarTabelas`), nunca só pelo ResizeObserver.
+
 ## 9. Acessibilidade e toque
 
 Contraste WCAG AA (verificado automaticamente); `:focus-visible` com contorno azul de 3 px; linhas clicáveis acessíveis por teclado (Enter); alvos ≥ 44 px em telas de toque; nada depende só da cor.
@@ -84,4 +92,4 @@ Contraste WCAG AA (verificado automaticamente); `:focus-visible` com contorno az
 
 Notebook 1366×768 e 1280×800 • iPad 820×1180 / 1180×820 • Galaxy Tab A9 ~600×1000 (e paisagem) • A9+ ~800×1280 (e paisagem) • celular 390×844 • 320 px mínimo • 901 px • monitor 1920 px. Telas também auditadas com uma loja selecionada no seletor global.
 
-`python -X utf8 testes/plataforma_ux.py [--detalhar]` percorre todas as telas e diálogos por perfil nesses aparelhos e reprova: rolagem lateral, botão quebrado, alvo de toque < 40 px, data/código/valor quebrado, contraste < AA, erro de JavaScript. Faz parte de `testes/rodar_todos.py`.
+`python -X utf8 testes/plataforma_ux.py [--detalhar]` percorre todas as telas e diálogos por perfil nesses aparelhos e reprova: rolagem lateral, botão quebrado, alvo de toque < 40 px, data/código/valor quebrado, contraste < AA, erro de JavaScript e (BETA 0.6) tabela mais larga que a tela no instante da inserção. Faz parte de `testes/rodar_todos.py`.

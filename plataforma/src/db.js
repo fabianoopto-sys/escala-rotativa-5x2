@@ -32,16 +32,21 @@ function migrar(db) {
 }
 
 // Transação exclusiva: garante, por exemplo, numeração de certificados sem duplicidade.
+const profundidade = new WeakMap();
 function transacao(db, fn) {
-  db.exec('BEGIN IMMEDIATE');
+  // Reentrante: dentro de outra transação usa SAVEPOINT (desfaz só a parte interna em caso de erro).
+  const nivel = profundidade.get(db) || 0;
+  const sp = `sp_${nivel}`;
+  db.exec(nivel ? `SAVEPOINT ${sp}` : 'BEGIN IMMEDIATE');
+  profundidade.set(db, nivel + 1);
   try {
     const r = fn();
-    db.exec('COMMIT');
+    db.exec(nivel ? `RELEASE ${sp}` : 'COMMIT');
     return r;
   } catch (e) {
-    try { db.exec('ROLLBACK'); } catch { /* já desfeita */ }
+    try { db.exec(nivel ? `ROLLBACK TO ${sp}; RELEASE ${sp}` : 'ROLLBACK'); } catch { /* já desfeita */ }
     throw e;
-  }
+  } finally { profundidade.set(db, nivel); }
 }
 
 function agora() { return new Date().toISOString(); }

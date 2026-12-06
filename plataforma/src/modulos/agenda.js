@@ -140,6 +140,16 @@ function obterAtividade(db, id) {
   return { ...a, participantes: pessoasAtiv(db, id), disponibilidade: json(a.disponibilidade, null), impacto: json(a.impacto, null), tipoRotulo: TIPOS[a.tipo], statusRotulo: STATUS[a.status],
     alteracoes: db.prepare("SELECT * FROM agenda_alteracoes WHERE origem = 'atividade' AND ref_id = ? ORDER BY id").all(id) };
 }
+// BETA 0.6: reverificação no momento da consulta (a escala, férias ou outras atividades podem ter mudado desde o agendamento).
+function verificarAgora(db, origem, id) {
+  if (!['atividade', 'treinamento'].includes(origem)) throw erro(400, 'Origem inválida.');
+  const { item, ids } = envolvidos(db, origem, id);
+  const DISP = require('./disponibilidade');
+  const disp = DISP.consultarVarios(db, ids, item.inicio, item.fim, { ignorar: { [origem]: id } });
+  const lojas = [...new Set(ids.map(x => db.prepare('SELECT estabelecimento_id FROM funcionarios WHERE id = ?').get(x)?.estabelecimento_id).filter(Boolean))];
+  const impacto = lojas.map(l => ({ loja: l, ...DISP.impactoCobertura(db, l, item.inicio, item.fim, ids) }));
+  return { verificadoEm: new Date().toISOString(), disponibilidade: disp, impacto, conflitos: disp.pessoas.filter(p => p.estado === 'conflito').map(p => ({ nome: p.nome, motivos: p.motivos })) };
+}
 function envolvidos(db, origem, id) {
   if (origem === 'atividade') { const a = obterAtividade(db, id); return { item: a, ids: [...a.participantes.map(p => p.id), ...(a.responsavel_id ? [a.responsavel_id] : [])] }; }
   const t = db.prepare('SELECT * FROM treinamentos WHERE id = ?').get(id); if (!t) throw erro(404, 'Treinamento não encontrado.');
@@ -269,4 +279,4 @@ function rotinaDiaria(db, hoje = D.hoje()) {
   return n;
 }
 
-module.exports = { TIPOS, ATIVIDADES, STATUS, listar, criar, obterAtividade, editar, reagendar, confirmar, cancelar, registrar, pendencias, rotinaDiaria, lembretes, cancelarLembretes, avisar, somarMin };
+module.exports = { verificarAgora, TIPOS, ATIVIDADES, STATUS, listar, criar, obterAtividade, editar, reagendar, confirmar, cancelar, registrar, pendencias, rotinaDiaria, lembretes, cancelarLembretes, avisar, somarMin };

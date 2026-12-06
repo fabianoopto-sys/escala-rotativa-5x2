@@ -5,6 +5,7 @@
 1. Fabiano testa a BETA 2.36 da escala → aprovação explícita → merge em `main` (publicação).
 2. Fabiano testa a plataforma em modo demonstração (`iniciar_plataforma.bat`).
 3. Resolver `PENDENCIAS.md` itens 1–7.
+4. Homologar a BETA 0.6 com `docs/ROTEIRO_HOMOLOGACAO.md` (inclui os testes físicos em iPhone/iPad/Galaxy Tab e impressão).
 
 ## Mundial Evolution — próximos passos
 
@@ -19,8 +20,9 @@
 ## Próximos incrementos
 
 - **Base real**: criar a base de produção (sem `--demo`), usuário admin real, importar funcionários do backup da escala e o relatório de férias.
+- **Academia**: escrever o conteúdo das 9 escolas a partir dos modelos, revisar o mapeamento provisório dos módulos e aprovar (somente o administrador).
 - **Conteúdo**: revisão e aprovação das 100 questões; novas questões para os demais segmentos (ótica, lentes, relógios, joias etc.) com a equipe técnica.
-- **Integração escala ↔ plataforma**: a leitura da escala (backup JSON) foi entregue na BETA 0.5; falta exportar férias e ausências aprovadas na plataforma para a escala (arquivo), mantendo a escala independente.
+- **Integração escala ↔ plataforma**: a leitura da escala (backup JSON) foi entregue na BETA 0.5 e a sincronização semiautomática por pasta na 0.6 (falta definir a pasta e a rotina de exportação); falta exportar férias e ausências aprovadas na plataforma para a escala (arquivo), mantendo a escala independente.
 - **Rede local**: HTTPS e acesso pelos tablets da loja.
 - **Easydots/ERP Five**: implementar adaptadores reais quando houver documentação oficial.
 - **WhatsApp**: API oficial após credenciais, modelos aprovados e autorização.

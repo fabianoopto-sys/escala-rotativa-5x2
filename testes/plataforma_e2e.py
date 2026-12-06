@@ -53,7 +53,7 @@ def percorrer(pg, perfil):
     for i in ids:
         pg.goto(f"{BASE}/#{i}")
         pg.wait_for_function("() => !document.querySelector('#conteudo p.muted') || document.querySelector('#conteudo').children.length > 1 || !/Carregando/.test(document.querySelector('#conteudo').textContent)", timeout=8000)
-        erro = pg.query_selector("#conteudo .aviso.erro")
+        erro = pg.query_selector("#conteudo .aviso.erro:not(.alerta-cobertura)")  # alertas de cobertura são dados, não erro de tela
         checar(erro is None, f"[{perfil}] tela {i} sem erro" + (f" ({erro.inner_text()[:120]})" if erro else ""))
     return ids
 
@@ -328,9 +328,45 @@ def main():
             checar("Provisório" in pg.inner_text(".agenda-corpo ~ *, body"), "agenda: horários de almoço com situação provisória")
             checar(pg.locator(".param-grade .param-linha").count() >= 7, "agenda: parâmetros provisórios editáveis")
             pg.goto(f"{BASE}/#integracoes"); pg.wait_for_selector("text=integração de leitura")
-            checar("última atualização" in pg.inner_text("body"), "integrações: escala com data e origem da última atualização")
+            txt = pg.inner_text("body")
+            checar("importada em" in txt and "Versão da escala" in txt and "Fonte conferida" in txt, "integrações: escala com data, origem, versão e conferência da fonte")
+            # BETA 0.6: sincronização semiautomática (sem pasta na demonstração) e DSR × segundo dia de folga.
+            checar("sincronização semiautomática" in txt and "Pasta de sincronização não configurada" in txt, "integrações: sincronização semiautomática sem presumir automação")
+            checar(pg.locator(".legenda-descansos .desc-dsr").count() >= 1 and pg.locator(".legenda-descansos .desc-segunda").count() >= 1 and "Não identificadas" in txt, "integrações: DSR, segundo dia de folga e não identificadas distintos")
+            pg.locator("summary:has-text('Folgas a classificar')").first.click(); pg.locator("button:has-text('Classificar')").first.click(); pg.wait_for_selector("dialog[open]")
+            pg.fill("dialog[open] textarea", "Conferido com o escritório contábil (teste)."); pg.click("dialog[open] button:has-text('Registrar')"); pg.wait_for_timeout(1500)
+            checar(pg.locator("dialog[open]").count() == 0 and "DSR: 1" in pg.inner_text("body"), "integrações: classificação humana de DSR registrada")
             pg.goto(f"{BASE}/#certificados"); pg.wait_for_selector(".grade-signatarios")
             checar(pg.locator(".grade-signatarios fieldset").count() == 3, "certificados: três signatários configuráveis")
+            # BETA 0.6: grade horária semanal com detalhes; escala com descanso ao filtrar funcionário.
+            pg.goto(f"{BASE}/#agenda"); pg.wait_for_selector(".agenda-barra")
+            pg.click(".agenda-barra .alternar-modo button:has-text('Grade horária')"); pg.wait_for_selector(".grade-horaria")
+            checar(pg.locator(".grade-horaria .grade-col").count() == 7, "agenda: grade horária com 7 dias")
+            for _ in range(5):
+                if pg.locator(".grade-bloco").count(): break
+                pg.click(".agenda-barra button[aria-label='Próximo período']"); pg.wait_for_timeout(700)
+            if pg.locator(".grade-bloco").count():
+                pg.locator(".grade-bloco").first.click(); pg.wait_for_selector("dialog[open]")
+                pg.wait_for_function("() => !/Verificando conflitos/.test(document.querySelector('dialog[open]')?.textContent || '')", timeout=10000)
+                t = pg.inner_text("dialog[open]")
+                checar("Duração" in t and "Participantes" in t and ("Situação agora" in t or "Verificado" in t or "realizad" in t.lower()), "agenda: detalhe com duração, participantes e verificação atual")
+                pg.keyboard.press("Escape")
+            else: checar(False, "agenda: grade com atividades nas próximas semanas")
+            funcs = pg.eval_on_selector("select[aria-label='Funcionário']", "s => [...s.options].map(o => o.value).filter(Boolean)")
+            pg.click(".agenda-barra button:has-text('Hoje')"); pg.wait_for_timeout(500)
+            pg.select_option("select[aria-label='Funcionário']", funcs[0]); pg.wait_for_timeout(1500)
+            checar(pg.locator(".agenda-corpo .dia-escala").count() >= 1, "agenda: escala do funcionário (trabalho/DSR/segundo dia de folga/não identificada) na grade")
+            # BETA 0.6: Academia Mundial (estrutura, editor, versões, modelos e importação).
+            pg.goto(f"{BASE}/#academia_estrutura"); pg.wait_for_selector(".acad-escolas")
+            checar(pg.locator(".acad-escola").count() == 9, "academia: nove escolas")
+            pg.click(".acad-escola:has-text('Escola de Atendimento')"); pg.wait_for_selector(".acad-arvore")
+            pg.locator(".acad-no:has-text('Excelência')").first.click(); pg.wait_for_selector("#acad-detalhe h2")
+            t = pg.inner_text("#acad-detalhe")
+            checar("Materiais vinculados" in t and "Histórico de versões" in t and "Objetivos de aprendizagem" in t, "academia: editor com materiais, objetivos e versões")
+            pg.click("button:has-text('Importar estrutura (JSON)')"); pg.wait_for_selector("dialog[open] textarea")
+            pg.click("dialog[open] button:has-text('Validar (prévia)')"); pg.wait_for_selector("dialog[open] .aviso")
+            checar("Prévia válida" in pg.inner_text("dialog[open]"), "academia: importação estruturada com prévia")
+            pg.keyboard.press("Escape")
             ctx.close()
             ctx = nav.new_context(viewport={"width": 820, "height": 1180}); pg = ctx.new_page()
             entrar(pg, "gerente1"); pg.goto(f"{BASE}/#painel"); pg.wait_for_selector("#seletor-loja")
@@ -342,6 +378,17 @@ def main():
             checar(pg.locator(".evo-individual .nivel").count() == 1, "passaporte com nível e medalhas do Evolution")
             checar(pg.locator(".trajetoria .trilhas li").count() >= 1 and pg.locator(".lema-discreto").count() == 1, "passaporte: trajetória, trilhas e lema")
             checar(pg.locator(".proxima-conquista").count() <= 1, "passaporte: próxima conquista em destaque")
+            # BETA 0.6: Minha Academia.
+            pg.goto(f"{BASE}/#aprender"); pg.wait_for_selector(".curso-card")
+            t = pg.inner_text("#conteudo")
+            checar(all(x in t for x in ["Minhas escolas", "Cursos em andamento", "Próxima aula", "Exercícios", "Certificações", "Medalhas"]), "minha academia: escolas, cursos, próxima aula, exercícios, certificações e medalhas")
+            checar("Obrigatório para sua função" in t and "autodeclarado" in t, "minha academia: aplicação à função e progresso autodeclarado")
+            pg.locator(".curso-card button.primario").first.click(); pg.wait_for_selector("dialog[open] .aula-lista")
+            antes = pg.locator("dialog[open] .aula-lista li.feita").count()
+            pg.locator("dialog[open] button:has-text('Marcar como estudada')").first.click(); pg.wait_for_timeout(1500)
+            pg.locator(".curso-card button.primario").first.click(); pg.wait_for_selector("dialog[open] .aula-lista")
+            checar(pg.locator("dialog[open] .aula-lista li.feita").count() == antes + 1, "minha academia: registrar estudo de uma aula")
+            pg.keyboard.press("Escape")
             ctx.close()
 
             checar(not erros_console, "sem erros de JavaScript" + (f": {erros_console[:3]}" if erros_console else ""))

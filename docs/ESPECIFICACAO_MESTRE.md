@@ -42,6 +42,10 @@ Nomenclatura Equipe; painel na ordem cabeçalho → seletor → Missão Mundial 
 
 Integração somente leitura com a escala (backup JSON, vínculo seguro, divergências, data/origem da última atualização); horários de almoço configuráveis (loja, Equipe A/B, dia, funcionário, vigência, calendário especial; escala prevalece); Agenda Inteligente Mundial (diária/semanal/mensal; por loja, funcionário, responsável e tipo; cores das lojas com texto); atividades de mentoria, avaliação, reavaliação, feedback e integração; disponibilidade efetiva (confirmada/prevista/insuficiente/conflito/revisão) sem confirmação automática quando faltam dados; impacto na cobertura com aprovação gerencial justificada; formatos e durações sugeridos com exceção justificada; reavaliação adaptativa; cobertura/concentração com 5 estados; coletivos por proporção e criticidade; combinação de necessidades; lembretes simulados configuráveis; identidade do certificado (logo, 3 signatários, assinaturas, modelo e impressão) apenas na base local. Parâmetros provisórios em `PENDENCIAS.md` 24–33.
 
+## BETA 0.6 — estabilização, integração e preparação pedagógica
+
+DSR × segundo dia de folga com classificação humana justificada ("folga não identificada" quando a fonte não distingue); sincronização semiautomática somente leitura da escala (pasta monitorada ou envio, versão, atualização na fonte, período, alterações, divergências, aplicar/descartar com confirmação); grade horária semanal da agenda com detalhe completo e situação atual; ponto de integração futura com o movimento comercial; hierarquia da Academia (9 escolas) com modelos editáveis, migração dos materiais existentes em rascunho, editor com 14 tipos e arquivos privados, versões, revisão e aprovação; importação estruturada; Minha Academia por função integrada ao passaporte; correção da rolagem lateral intermitente; roteiro de homologação. Pendências em `PENDENCIAS.md` 34–41.
+
 ## Restrições permanentes
 
 - Português em tudo; termo **"segundo dia de folga"**.

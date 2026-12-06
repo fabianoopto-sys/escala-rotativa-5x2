@@ -265,6 +265,33 @@ function criarRotas() {
   r.get('/api/conteudos', GES, ctx => ctx.db.prepare(`SELECT * FROM conteudos ${ctx.query.modulo ? 'WHERE modulo = ?' : ''} ORDER BY modulo, titulo`).all(...(ctx.query.modulo ? [ctx.query.modulo] : [])));
   r.post('/api/conteudos', GES, ctx => { const res = academia.salvarConteudo(ctx.db, ctx.corpo, ctx.usuario); log(ctx, 'conteudo_salvo', 'conteudo', res.id); return res; });
   r.post('/api/conteudos/:id/status', GES, ctx => { const res = academia.mudarStatus(ctx.db, 'conteudos', ctx.params.id, ctx.corpo.status, ctx.usuario); log(ctx, 'conteudo_status', 'conteudo', ctx.params.id, res); return res; });
+  // ---------- BETA 0.6: estrutura pedagógica, editor, importação e arquivos ----------
+  const AE = require('./modulos/academia_estrutura'), ARQ = require('./modulos/arquivos');
+  r.get('/api/academia/escolas', GES, ctx => AE.escolas(ctx.db, { incluirModelos: ctx.query.modelos === '1' }));
+  r.get('/api/academia/escolas/:id/arvore', GES, ctx => AE.arvore(ctx.db, ctx.params.id, { incluirArquivados: ctx.query.arquivados !== '0' }));
+  r.get('/api/academia/parametros', GES, () => ({ niveis: AE.NIVEIS, pais: AE.PAIS, tiposMaterial: academia.TIPOS_ROTULO, moduloPorEscola: AE.ESCOLA_PARA_MODULO, formatoImportacao: AE.FORMATO_IMPORTACAO }));
+  r.get('/api/academia/nos/:id', GES, ctx => AE.detalheNo(ctx.db, ctx.params.id));
+  r.post('/api/academia/nos', GES, ctx => { const res = AE.criarNo(ctx.db, ctx.corpo, ctx.usuario); log(ctx, 'acad_no_criado', 'acad_no', res.id, { nivel: ctx.corpo.nivel }); return res; });
+  r.post('/api/academia/nos/:id', GES, ctx => { const res = AE.editarNo(ctx.db, ctx.params.id, ctx.corpo, ctx.usuario); log(ctx, 'acad_no_editado', 'acad_no', ctx.params.id, { versao: res.versao }); return res; });
+  r.post('/api/academia/nos/:id/status', GES, ctx => { const res = AE.mudarStatus(ctx.db, ctx.params.id, ctx.corpo.status, ctx.usuario); log(ctx, 'acad_no_status', 'acad_no', ctx.params.id, { status: res.status }); return res; });
+  r.post('/api/academia/nos/:id/materiais', GES, ctx => { const res = AE.vincular(ctx.db, ctx.params.id, ctx.corpo); log(ctx, 'acad_material_vinculado', 'acad_no', ctx.params.id, { tipo: ctx.corpo.tipo }); return res; });
+  r.post('/api/academia/materiais/:id/remover', GES, ctx => { const res = AE.desvincular(ctx.db, ctx.params.id); log(ctx, 'acad_material_desvinculado', 'acad_no', res.no_id, {}); return res; });
+  r.post('/api/academia/modelos/:id/usar', GES, ctx => { const res = AE.clonarModelo(ctx.db, ctx.params.id, ctx.corpo, ctx.usuario); log(ctx, 'acad_modelo_usado', 'acad_no', res.id, { modelo: ctx.params.id }); return res; });
+  r.get('/api/academia/importacao/modelo', GES, () => AE.modeloImportacao());
+  r.post('/api/academia/importacao', GES, ctx => { const res = AE.importar(ctx.db, ctx.corpo.dados, { aplicar: ctx.corpo.aplicar === true, usuario: ctx.usuario }); if (res.aplicado) log(ctx, 'acad_importacao', 'academia', null, res.contagem); return res; });
+  r.get('/api/academia/experiencia/:fid', GES, ctx => { escopoFunc(ctx, ctx.params.fid); return AE.experiencia(ctx.db, ctx.params.fid); });
+  r.get('/api/conteudos/:id', GES, ctx => { const c = ctx.db.prepare('SELECT * FROM conteudos WHERE id = ?').get(ctx.params.id); if (!c) throw erro(404, 'Conteúdo não encontrado.');
+    return { ...c, arquivo: c.arquivo_id ? ctx.db.prepare('SELECT id, nome, mime, tamanho FROM acad_arquivos WHERE id = ?').get(c.arquivo_id) : null,
+      versoes: ctx.db.prepare('SELECT versao, quando FROM conteudo_versoes WHERE conteudo_id = ? ORDER BY versao DESC LIMIT 20').all(c.id) }; });
+  r.post('/api/academia/arquivos', GES, ctx => { const a = ARQ.salvar(ctx.db, ctx.corpo, { dirDados: ctx.dirDados, usuario: ctx.usuario }); log(ctx, 'acad_arquivo_enviado', 'acad_arquivo', a.id, { mime: a.mime, tamanho: a.tamanho }); return a; });
+  r.get('/api/academia/arquivos/:id', TODOS, ctx => {
+    // Funcionário: só arquivo de material APROVADO e disponível para ele. Gestão: qualquer arquivo (pré-visualização para revisão).
+    if (ctx.usuario.papel === 'funcionario') {
+      const cs = ctx.db.prepare("SELECT id FROM conteudos WHERE arquivo_id = ? AND status = 'aprovado'").all(ctx.params.id);
+      if (!cs.some(c => AE.materialPermitido(ctx.db, ctx.usuario.funcionario_id, c.id))) throw erro(404, 'Arquivo não disponível.');
+    } else if (ctx.usuario.papel === 'avaliador') throw erro(403, 'Sem acesso.');
+    ARQ.enviar(ctx, ARQ.ler(ctx.db, ctx.params.id, { dirDados: ctx.dirDados }));
+  });
   r.get('/api/academia/checklist-atendimento', TODOS, () => conteudoBase.checklistAtendimento);
   r.get('/api/academia/metodo', TODOS, () => conteudoBase.metodo);
   r.get('/api/estilos/questionario', TODOS, () => conteudoBase.estilos);
@@ -326,6 +353,12 @@ function criarRotas() {
   const RE_INI = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/;
   r.post('/api/treinamentos/:id/reagendar', GES, ctx => { escopoTreino(ctx); const t = agenda.reagendar(ctx.db, ctx.usuario, 'treinamento', ctx.params.id, ctx.corpo); log(ctx, 'treinamento_reagendado', 'treinamento', t.id, { inicio: t.inicio, motivo: ctx.corpo.motivo }); return t; });
   r.post('/api/treinamentos/:id/confirmar', GES, ctx => { escopoTreino(ctx); const t = agenda.confirmar(ctx.db, ctx.usuario, 'treinamento', ctx.params.id, ctx.corpo); log(ctx, 'treinamento_confirmado', 'treinamento', t.id, { impactoAprovado: !!ctx.corpo.aprovar_impacto }); return t; });
+  r.get('/api/agenda/verificar/:origem/:id', GES, ctx => {
+    const v = agenda.verificarAgora(ctx.db, ctx.params.origem, ctx.params.id);
+    if (ctx.usuario.papel !== 'admin') { const ok = v.disponibilidade.pessoas.some(p => { try { escopoFunc(ctx, p.funcionario_id); return true; } catch { return false; } }); if (!ok) throw erro(403, 'Sem acesso a esta atividade.'); }
+    return v;
+  });
+  r.get('/api/agenda/movimento', GES, ctx => require('./modulos/movimento').obter(ctx.db, lojaSel(ctx), ctx.query.inicio, ctx.query.fim));
   r.get('/api/agenda', GES, ctx => {
     if (ctx.query.funcionario_id) escopoFunc(ctx, ctx.query.funcionario_id);
     return agenda.listar(ctx.db, { inicio: ctx.query.inicio, fim: ctx.query.fim, lojas: lojasEscopo(ctx), funcionarioId: ctx.query.funcionario_id || null, responsavelId: ctx.query.responsavel_id || null, tipo: ctx.query.tipo || null });
@@ -375,8 +408,32 @@ function criarRotas() {
   r.get('/api/escala/situacao', GES, ctx => (lojasEscopo(ctx) || ctx.db.prepare('SELECT id FROM estabelecimentos WHERE ativo = 1 ORDER BY nome').all().map(e => e.id)).map(id => ({ estabelecimento_id: id, ...escalaInt.situacao(ctx.db, id) })));
   r.post('/api/escala/analisar', ADM, ctx => { const a = escalaInt.analisar(ctx.db, String(ctx.corpo.conteudo || ''), { estabelecimentoId: ctx.corpo.estabelecimento_id }); return a; });
   r.post('/api/escala/aplicar', ADM, ctx => { const res = escalaInt.aplicar(ctx.db, String(ctx.corpo.conteudo || ''), { estabelecimentoId: ctx.corpo.estabelecimento_id, usuarioId: ctx.usuario.id, vinculos: ctx.corpo.vinculos || {} }); log(ctx, 'escala_sincronizada', 'escala', res.id, { dias: res.dias, vinculos: res.vinculosConfirmados, periodo: res.periodo }); return res; });
-  r.get('/api/escala/importacoes', GES, ctx => { const f = filtro(ctx, 'i.estabelecimento_id'); return ctx.db.prepare(`SELECT i.id, i.estabelecimento_id, i.origem, i.versao_escala, i.periodo_inicio, i.periodo_fim, i.resumo, i.importado_em, u.nome AS usuario FROM escala_importacoes i LEFT JOIN usuarios u ON u.id = i.importado_por WHERE ${f.sql} ORDER BY i.importado_em DESC LIMIT 50`).all(...f.args).map(i => ({ ...i, resumo: json(i.resumo, {}) })); });
-  r.get('/api/escala/dias', GES, ctx => { escopoFunc(ctx, ctx.query.funcionario_id); return ctx.db.prepare('SELECT * FROM escala_dias WHERE funcionario_id = ? AND data BETWEEN ? AND ? ORDER BY data').all(ctx.query.funcionario_id, ctx.query.inicio || '0000', ctx.query.fim || '9999'); });
+  r.get('/api/escala/importacoes', GES, ctx => { const f = filtro(ctx, 'i.estabelecimento_id'); return ctx.db.prepare(`SELECT i.id, i.estabelecimento_id, i.origem, i.versao_escala, i.periodo_inicio, i.periodo_fim, i.resumo, i.importado_em, i.verificado_em, i.atualizado_na_fonte, u.nome AS usuario FROM escala_importacoes i LEFT JOIN usuarios u ON u.id = i.importado_por WHERE ${f.sql} ORDER BY i.importado_em DESC LIMIT 50`).all(...f.args).map(i => ({ ...i, resumo: json(i.resumo, {}) })); });
+  r.get('/api/escala/dias', GES, ctx => { escopoFunc(ctx, ctx.query.funcionario_id); return require('./modulos/escala_sincronizacao').anotarDescansos(ctx.db, ctx.db.prepare('SELECT * FROM escala_dias WHERE funcionario_id = ? AND data BETWEEN ? AND ? ORDER BY data').all(ctx.query.funcionario_id, ctx.query.inicio || '0000', ctx.query.fim || '9999')); });
+  // ---------- BETA 0.6: sincronização semiautomática (leitura) e DSR × segundo dia de folga ----------
+  const ES = require('./modulos/escala_sincronizacao');
+  r.get('/api/escala/sincronizacao', GES, ctx => {
+    const lojas = lojasEscopo(ctx), info = ES.pastaInfo(ctx.pastaEscala), admin = ctx.usuario.papel === 'admin';
+    return { pasta: { configurada: info.configurada, motivo: info.motivo || null, arquivos: admin ? (info.arquivos || []) : undefined }, mapeamento: admin ? ES.mapeamento(ctx.db).arquivos : undefined,
+      ultimaVerificacao: obterConfig(ctx.db, 'escala_sinc_ultima', null), sincronizacoes: ES.listar(ctx.db, lojas), automaticaDisponivel: false,
+      observacao: 'Sincronização semiautomática: a plataforma detecta versões novas na pasta e aguarda confirmação humana. Não há sincronização automática nem escrita na escala.' };
+  });
+  r.put('/api/escala/sincronizacao/mapeamento', ADM, ctx => { const m = ES.salvarMapeamento(ctx.db, ctx.corpo.arquivos); log(ctx, 'escala_sinc_mapeamento', 'config', 'escala_sinc', { arquivos: Object.keys(m.arquivos).length }); return m; });
+  r.post('/api/escala/sincronizacao/verificar', ADM, ctx => { const v = ES.verificarPasta(ctx.db, ctx.pastaEscala); log(ctx, 'escala_sinc_verificada', 'escala', null, { resultados: v.resultados.map(x => x.resultado) }); return v; });
+  r.post('/api/escala/sincronizacao/enviar', ADM, ctx => { const x = ES.registrarPendente(ctx.db, { estabelecimentoId: ctx.corpo.estabelecimento_id, origem: 'envio', arquivo: String(ctx.corpo.arquivo || '').slice(0, 120) || null, texto: String(ctx.corpo.conteudo || '') }); log(ctx, 'escala_sinc_pendente', 'escala', x.id, {}); return x; });
+  r.get('/api/escala/sincronizacoes/:id', ADM, ctx => ES.detalhe(ctx.db, ctx.params.id));
+  r.post('/api/escala/sincronizacoes/:id/aplicar', ADM, ctx => { const res = ES.aplicarPendente(ctx.db, ctx.params.id, { usuarioId: ctx.usuario.id, vinculos: ctx.corpo.vinculos || {} }); log(ctx, 'escala_sincronizada', 'escala', res.id, { dias: res.dias, sincronizacao: ctx.params.id }); return res; });
+  r.post('/api/escala/sincronizacoes/:id/descartar', ADM, ctx => { const res = ES.descartar(ctx.db, ctx.params.id, { usuarioId: ctx.usuario.id, motivo: ctx.corpo.motivo }); log(ctx, 'escala_sinc_descartada', 'escala', ctx.params.id, {}); return res; });
+  r.get('/api/escala/semana', GES, ctx => {
+    // Dias da escala (com descanso classificado) para a agenda: por loja (escopo) ou por funcionário.
+    const ini = D.valida(ctx.query.inicio || '') ? ctx.query.inicio : D.hoje(), fim = D.valida(ctx.query.fim || '') ? ctx.query.fim : D.somarDias(ini, 6);
+    if (D.diasEntre(ini, fim) > 42 || fim < ini) throw erro(400, 'Período máximo de 42 dias.');
+    if (ctx.query.funcionario_id) { escopoFunc(ctx, ctx.query.funcionario_id); return ES.anotarDescansos(ctx.db, ctx.db.prepare('SELECT d.*, f.nome FROM escala_dias d JOIN funcionarios f ON f.id = d.funcionario_id WHERE d.funcionario_id = ? AND d.data BETWEEN ? AND ? ORDER BY d.data').all(ctx.query.funcionario_id, ini, fim)); }
+    const f = filtro(ctx, 'd.estabelecimento_id');
+    return ES.anotarDescansos(ctx.db, ctx.db.prepare(`SELECT d.*, f.nome FROM escala_dias d JOIN funcionarios f ON f.id = d.funcionario_id WHERE ${f.sql} AND d.data BETWEEN ? AND ? ORDER BY f.nome, d.data`).all(...f.args, ini, fim));
+  });
+  r.get('/api/escala/descansos', GES, ctx => (lojasEscopo(ctx) || ctx.db.prepare('SELECT id FROM estabelecimentos WHERE ativo = 1 ORDER BY nome').all().map(e => e.id)).map(id => ({ estabelecimento_id: id, ...ES.pendenciasDescanso(ctx.db, id, { inicio: D.valida(ctx.query.inicio || '') ? ctx.query.inicio : D.hoje() }) })));
+  r.post('/api/escala/descansos', ADM, ctx => { escopoFunc(ctx, ctx.corpo.funcionario_id); const res = ES.classificar(ctx.db, ctx.corpo, ctx.usuario); log(ctx, 'descanso_classificado', 'funcionario', ctx.corpo.funcionario_id, { data: ctx.corpo.data, descanso: ctx.corpo.descanso, complementar: !!ctx.corpo.complementar }); return res; });
   r.get('/api/agendamentos', GES, ctx => { const f = filtro(ctx); return ctx.db.prepare(`SELECT a.*, f.nome FROM agendamentos a JOIN funcionarios f ON f.id = a.funcionario_id WHERE ${f.sql} ORDER BY a.inicio DESC LIMIT 300`).all(...f.args); });
   r.get('/api/funcionarios/:id/carreira', GES, ctx => {
     escopoFunc(ctx, ctx.params.id);
@@ -437,7 +494,11 @@ function criarRotas() {
     const id = novoId(); ctx.db.prepare('INSERT INTO solicitacoes_revisao (id, funcionario_id, prova_id, texto, criada_em) VALUES (?,?,?,?,?)').run(id, ctx.usuario.funcionario_id, ctx.corpo.prova_id || null, String(ctx.corpo.texto).slice(0, 2000), agora());
     log(ctx, 'revisao_solicitada', 'funcionario', ctx.usuario.funcionario_id); return { id };
   });
-  r.get('/api/meu/conteudos/:id', FUNC, ctx => { const c = ctx.db.prepare("SELECT id, titulo, tipo, corpo, url, minutos FROM conteudos WHERE id = ? AND status = 'aprovado'").get(ctx.params.id); if (!c) throw erro(404, 'Conteúdo não disponível.'); return c; });
+  r.get('/api/meu/conteudos/:id', FUNC, ctx => { const c = ctx.db.prepare("SELECT id, titulo, tipo, corpo, url, minutos, arquivo_id, objetivos, referencias FROM conteudos WHERE id = ? AND status = 'aprovado'").get(ctx.params.id); if (!c) throw erro(404, 'Conteúdo não disponível.');
+    return { ...c, arquivo: c.arquivo_id ? ctx.db.prepare('SELECT id, nome, mime FROM acad_arquivos WHERE id = ?').get(c.arquivo_id) : null }; });
+  // BETA 0.6: Minha Academia (somente aprovado e aplicável à função) e progresso de estudo autodeclarado.
+  r.get('/api/meu/academia', FUNC, ctx => require('./modulos/academia_estrutura').experiencia(ctx.db, ctx.usuario.funcionario_id));
+  r.post('/api/meu/academia/progresso', FUNC, ctx => require('./modulos/academia_estrutura').registrarProgresso(ctx.db, ctx.usuario.funcionario_id, ctx.corpo.no_id, ctx.corpo.status));
   r.get('/api/meu/certificados/:numero/pdf', FUNC, ctx => {
     const c = certificados.obter(ctx.db, ctx.params.numero);
     if (c.funcionario_id !== ctx.usuario.funcionario_id) throw erro(403, 'Sem acesso a este certificado.');
