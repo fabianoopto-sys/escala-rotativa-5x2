@@ -7,7 +7,7 @@ Atualizado em **06/12/2026**. Branch local: **`v2.36-plataforma`**. Nada foi env
 | Frente | Situação | Testes |
 |---|---|---|
 | Escala 5×2 — versão **2.36** (`index.html`) | Pronta para avaliação via BETA (`BETA_Escala_5x2_v2.36.html`, não versionado) | e2e 48/48 • v236 29/29 • check_auto, check_teams, repro_dez, sizes, beta_check aprovados |
-| Plataforma Mundial — **BETA 0.8.0** (`plataforma/`) | Funcional em modo demonstração (dados fictícios). Na 0.8 (comando mestre consolidado): **jornada padrão provisória** (08h–18h, 96 min, a partir de 16/12/2026), **backup integral cifrado e restauração validada com reversão**, **assistente de implantação** e separação demonstração × produção, **auditoria de segurança automatizada**, fluxos ponta a ponta, **HTTPS nativo opcional**, teste de carga, `INSTALACAO.md`, **matriz pedagógica editável**, curso **"Excelência no Atendimento Presencial — O Padrão Mundial de Atender"** e estruturas das sete escolas em rascunho, auditoria do banco de questões (gabarito balanceado). Desde a 0.7: Metodologia de Autoconhecimento; desde antes: quatro pilares, Evolution, histórico, Central de treinamentos, Agenda, integração com a escala, Academia. **Não declarada 1.0 RC1** (`RELATORIO_AUDITORIA.md` §5) | Node: 145/145 • Navegador: 203/203 • UX: 681 verificações em 12 aparelhos, 0 problemas • Edge: 34/34 |
+| Plataforma Mundial — **1.0 RC1** (`1.0.0-rc1`, `plataforma/`) | **Versão candidata para homologação. Não autoriza a produção.** Funciona em modo demonstração, com dados fictícios. Ciclo RC1: auditorias A1 (escala, cadastro, histórico, férias), A2 (5 navegadores) e A3 (revisão independente em 5 rodadas, sem achado Crítico ou Alto em aberto); banco de questões reescrito e versionado; procedimento da chave do backup; lançadores robustos; carga com escritas concorrentes; investigação do Windows Server 2016; roteiro único A–G. Inclui tudo da BETA 0.8 (jornada padrão, backup cifrado, implantação, matriz pedagógica, conteúdo preliminar) e das versões anteriores | Node: 183/183 • Navegador: 203/203 e UX 681/0 (12 aparelhos) em cada um: Chromium, Chrome, Edge, Firefox e WebKit |
 
 ## Fases do pedido
 
@@ -32,6 +32,7 @@ Atualizado em **06/12/2026**. Branch local: **`v2.36-plataforma`**. Nada foi env
 | 18 | BETA 0.6 — **DSR × segundo dia de folga** (classificação só humana, com justificativa; sem dado = "folga não identificada" + revisão), **sincronização semiautomática somente leitura** (pasta monitorada ou envio; versão, atualização na fonte, período, alterações e divergências; aplicar/descartar com confirmação; situação além da regra fixa de 7 dias), **grade horária semanal** da agenda e detalhe com situação atual, ponto de integração futura com movimento comercial (sem ERP), **Academia → Escola → Trilha → Curso → Módulo → Aula → Atividade → Avaliação → Certificação** com 9 escolas, modelos editáveis, materiais existentes organizados (rascunho) preservando versões, **editor** (14 tipos, arquivos PNG/JPEG/WebP/PDF privados, versões, revisão e aprovação só do administrador), importação estruturada (JSON), **Minha Academia** filtrada por função, investigação e correção da **rolagem lateral intermitente** (ver `TESTES.md`), datas exibidas em horário local, roteiro de homologação (`ROTEIRO_HOMOLOGACAO.md`) | ✅ conteúdo pedagógico **pendente** (ver `PENDENCIAS.md` 34–41) |
 | 19 | BETA 0.7 — **Metodologia Mundial de Autoconhecimento e Desenvolvimento Profissional** (`METODOLOGIA_AUTOCONHECIMENTO.md`), matriz de rastreabilidade (`MATRIZ_RASTREABILIDADE.md`), decisões técnicas, relatório de auditoria. **Não declarada 1.0 RC1** (ver `RELATORIO_AUDITORIA.md`) | ✅ instrumento, pesos e unidade **preliminares** (ver `PENDENCIAS.md` 42–47) |
 | 20 | BETA 0.8 — comando mestre consolidado (§1–48 + Anexo A): jornada padrão, matriz pedagógica, conteúdo preliminar, auditoria de questões, backup/restauração, implantação, segurança, fluxos, HTTPS, carga, instalação | ✅ parâmetros e conteúdo **preliminares** (ver `PENDENCIAS.md` 48–56) |
+| 21 | **1.0 RC1**: comando de conclusão §1–§15 (A1, A2, A3, questões, provas, Marco Zero, chave do backup, Windows Server 2016, lançadores, concorrência, roteiro A–G, matriz) | ✅ ver `RELATORIO_AUDITORIA.md`; pendências 57–66 |
 | 11 | Homologação | ⏳ Depende do Fabiano: testar a BETA, aprovar conteúdo, informar pendências (ver `PENDENCIAS.md`) |
 
 ## Commits locais (não enviados)
@@ -47,14 +48,15 @@ Atualizado em **06/12/2026**. Branch local: **`v2.36-plataforma`**. Nada foi env
 - `16feed9` Integração operacional e Agenda Inteligente — BETA 0.5.0
 - `fda09c5` Estabilização, integração e preparação pedagógica — BETA 0.6.0
 - `ff0e8d7` / `5ec8288` / `56a703d` Metodologia de Autoconhecimento — BETA 0.7.0 (servidor, interface, documentação)
+- `bf3040d` docs da BETA 0.8 • `050e2aa` RC1 §1/§4/§5 • `44c3929` RC1 §9 • `78d2bad` RC1 §2/§3/§7/§8/§10 • `a13a195` 2ª rodada da revisão • commit final da RC1 (3ª e 4ª rodadas, versão e documentação)
 - `f8e01ad` jornada • `8364a44` backup • `24a0fb6` implantação • `243d41b` fluxos • `d871d74` segurança • `93c5da3` HTTPS e carga • `74f2917` matriz, conteúdo e questões • `b27dbc6` instalação • commit final de interface e documentação — BETA 0.8.0
 
 ## Como executar
 
 - **Plataforma (demonstração):** dar dois cliques em `iniciar_plataforma.bat` (recriar: `resetar_demonstracao.bat`; produção: `iniciar_producao.bat`, porta 8090) (precisa do Node.js 22.5+). Abre `http://localhost:8080`.
-  Usuários: `admin / demo-admin-2026`, `gerente1 / demo-gerente-2026`, `avaliador / demo-avaliador-2026`, `carla / demo-func-2026`.
+  Usuários: `admin / demo-admin-2026`, `gerente1 / demo-gerente-2026`, `avaliador / demo-avaliador-2026`, `carla / demo-func-2026`, `hugo / demo-func-2026`.
 - **Escala 2.36 (BETA):** `python ferramentas/build_beta.py index.html BETA_Escala_5x2_v2.36.html` e abrir o arquivo no Chrome.
-- **Testes:** `python -X utf8 testes/rodar_todos.py` (precisa de Playwright: `pip install playwright`).
+- **Testes:** `python -X utf8 testes/rodar_todos.py` (precisa de Playwright: `pip install playwright`). Use `--navegadores` para rodar nos 5 navegadores.
 
 ## Não implementado nesta etapa (sem dados ou decisão)
 
@@ -62,4 +64,11 @@ A escala segue no app próprio: a plataforma só **lê** o backup JSON (envio ma
 
 ## Próximo passo
 
-Fabiano homologar a BETA 0.8 pelo `ROTEIRO_HOMOLOGACAO.md` (seções 3c e 4: jornada, matriz pedagógica, curso de atendimento em rascunho, backup/restauração, implantação), além das seções das BETAs anteriores, e responder às pendências de `PENDENCIAS.md` (48–56 novas). Para a 1.0 RC1 faltam: auditorias dedicadas §8–11, Firefox/WebKit automatizados e revisão final independente.
+1. O Fabiano homologa a **1.0 RC1** pelo `ROTEIRO_HOMOLOGACAO.md`, nas partes A (Administrador), B (Gerente), C (Avaliador), D (Funcionário), E (Equipamentos físicos), F (Impressão do certificado) e G (Configuração de produção).
+2. Responde às pendências de `PENDENCIAS.md`, principalmente estas:
+   - validação trabalhista: 1, 28, 48, 58 e 65;
+   - aprovação pedagógica: 6, 35, 42, 45, 50 e 51;
+   - servidor: 53. O Windows Server 2016 não é recomendado;
+   - chave do backup: 54.
+
+A produção só começa com a aprovação explícita dele. Nada vai para a `main` sem essa aprovação.

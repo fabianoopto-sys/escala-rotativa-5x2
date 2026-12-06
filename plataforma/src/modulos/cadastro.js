@@ -57,11 +57,12 @@ function salvarFuncionario(db, dados, usuarioId = null) {
       H.garantirAdmissao(db);
       const novaAdm = vals[CAMPOS.indexOf('admissao')];
       if (antes.admissao && novaAdm && novaAdm !== antes.admissao && D.valida(novaAdm)) {
-        // Revisão independente RC1 (R1): corrigir a admissão não pode apagar nem encobrir períodos com férias já vinculadas.
+        // Revisão independente RC1 (R1/R1d): corrigir a admissão não pode apagar nem encobrir períodos com férias vinculadas, inclusive canceladas
+        // (a sincronização mantém esses períodos; o realinhamento é decisão contábil — PENDÊNCIA 65).
         const FR = require('./ferias_regras'), grade = new Set(FR.periodosAquisitivos(novaAdm, hoje).map(p => `${p.inicio}|${p.fim}`));
         const presos = db.prepare("SELECT DISTINCT p.inicio, p.fim FROM periodos_aquisitivos p JOIN ferias fe ON fe.periodo_id = p.id WHERE p.funcionario_id = ? AND p.origem = 'calculado'").all(id)
           .filter(p => !grade.has(`${p.inicio}|${p.fim}`));
-        if (presos.length) throw erro(409, `A nova data de admissão desalinha ${presos.length} período(s) aquisitivo(s) com férias já registradas (${presos.map(p => D.br(p.inicio) + ' a ' + D.br(p.fim)).join('; ')}). Para não perder saldo, confirme a data com o escritório contábil e informe os períodos corretos pela importação de férias antes de corrigir a admissão.`, { periodos: presos });
+        if (presos.length) throw erro(409, `A nova data de admissão desalinha ${presos.length} período(s) aquisitivo(s) com férias já registradas, inclusive canceladas, (${presos.map(p => D.br(p.inicio) + ' a ' + D.br(p.fim)).join('; ')}). Nada foi alterado. Corrigir a admissão de quem já tem férias registradas exige realinhar essas férias aos novos períodos, o que depende de validação do escritório contábil e ainda não é feito pela plataforma (PENDÊNCIAS, item 65). Não importe períodos para contornar este aviso: isso pode duplicar o saldo.`, { periodos: presos });
       }
       db.prepare(`UPDATE funcionarios SET ${CAMPOS.map(c => c + ' = ?').join(', ')}, atualizado_em = ? WHERE id = ?`).run(...vals, t, id);
       const depois = db.prepare('SELECT * FROM funcionarios WHERE id = ?').get(id);

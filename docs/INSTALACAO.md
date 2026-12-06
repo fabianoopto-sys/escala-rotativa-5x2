@@ -97,6 +97,26 @@ Medido com `node ferramentas/carga.js`: dados fictícios, um processo, Windows 1
 
 Em ambos os casos, os certificados emitidos em paralelo saíram com números únicos e o banco ficou íntegro. Para duas lojas, a folga é ampla. Os números mudam conforme o equipamento real.
 
+**Escritas concorrentes (RC1 §10)** — `node ferramentas/carga_escrita.js [paralelismo]`, 8 cenários simultâneos: logins, cadastro com 10 homônimos, emissão de certificados, provas no quiosque, fechamento do IEM repetido 10 vezes, agenda no mesmo horário, importação da escala 6 vezes, backups durante leituras.
+
+| Paralelismo | Resultado | Observação |
+|---|---|---|
+| 20 | todos os cenários aprovados | logins: p95 de 2,1 s |
+| 60 | todos os cenários aprovados | 120 logins em cerca de 6 s; memória máxima de 237 MB; `integrity_check` ok; sem números ou registros duplicados |
+
+O login é o ponto mais lento, porque a verificação da senha (scrypt) é síncrona de propósito, para dificultar a adivinhação de senhas. Para duas lojas, isso é suficiente.
+
+**Limites de tentativas de login (RC1):**
+- **Por aparelho (IP):** 20 senhas erradas em 15 min bloqueiam o aparelho por 15 min.
+- **Por login no mesmo aparelho:** 5 senhas erradas.
+- **Na conta:** só fica bloqueada com 50 falhas, vindas de vários aparelhos.
+
+As recusas acontecem antes do scrypt, sem gastar processamento.
+
+**Aparelhos compartilhados:** quem já entrou com sucesso de um tablet nos últimos 30 dias continua entrando nele, mesmo que alguém tenha errado senhas ali. Para essa pessoa vale só o limite do próprio login. A redefinição de senha pela administração libera o aparelho.
+
+**Proxy:** se os tablets passarem por um proxy, todos aparecem com o mesmo IP e passam a compartilhar o limite por aparelho. Por isso, a RC1 vale para acesso direto pela rede interna, sem proxy. A plataforma não lê `X-Forwarded-For`.
+
 ## 11. Windows Server 2016: investigação de compatibilidade (RC1 §8)
 
 Esta seção não é uma declaração de compatibilidade. Ela registra o que dizem as fontes oficiais, consultadas em 06/12/2026. Nada foi instalado em servidor real.

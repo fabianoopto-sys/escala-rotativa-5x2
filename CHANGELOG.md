@@ -1,5 +1,26 @@
 # Changelog — Escala Rotativa 5×2
 
+## Plataforma Mundial 1.0 RC1 (`1.0.0-rc1`) — 06/12/2026 (pasta `plataforma/`, branch local, não publicada)
+- Versão candidata para **homologação**. Não autoriza a produção. A escala (`index.html`) não foi alterada.
+- **Auditorias:** escala, cadastro, histórico e férias (A1); fluxos completos em Chromium, Chrome, Edge, Firefox e WebKit (A2); revisão independente em cinco rodadas, com todos os achados classificados e corrigidos ou registrados (A3).
+- **Segurança:**
+  - troca de senha obrigatória exigida pelo servidor e redefinição pela administração;
+  - limite de tentativas de login por aparelho;
+  - sem autoavaliação oficial;
+  - alertas e treinamentos restritos à loja;
+  - entradas malformadas nunca derrubam o servidor;
+  - CSV sem fórmulas.
+- **Férias:**
+  - prazo legal calculado só pelo servidor;
+  - regras de fracionamento e abono pela soma dos períodos;
+  - feriados nacionais renovados todo ano;
+  - importação sem períodos sobrepostos;
+  - correção da admissão protegida.
+- **Backup:** ferramenta da chave (`chave_backup.js`); o sistema não cria uma chave nova quando já existem backups.
+- **Lançadores:** mensagens claras para porta ocupada, base danificada e ambiente trocado. O reset da demonstração exige evidências e guarda uma cópia.
+- **Banco de questões** reescrito e versionado (123 questões, em rascunho). Geração de provas com controle de exposição.
+- **Documentação:** roteiro único de homologação (A–G), investigação do Windows Server 2016 e carga com escritas concorrentes.
+
 ## Plataforma Mundial BETA 0.1.0 — 05/12/2026 (pasta `plataforma/`, branch local — não publicada)
 - Nova aplicação separada da escala (a escala continua funcionando sozinha). Servidor local em Node.js, sem dependências; banco privado fora do repositório.
 - Módulos: cadastro central, férias e ausências (CLT), competências, Academia (100 questões em rascunho), avaliações no tablet (quiosque), planos adaptativos, carreira (só sugestão), times do almoço, certificados com QR, central de alertas, fila de mensagens (simulador) e importações Excel/CSV.

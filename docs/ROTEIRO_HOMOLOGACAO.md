@@ -1,81 +1,124 @@
-# ROTEIRO DE HOMOLOGAÇÃO — Plataforma Mundial BETA 0.6
+# ROTEIRO DE HOMOLOGAÇÃO — Plataforma Mundial 1.0 (ciclo RC1)
 
-Use a **base de demonstração** (dados fictícios): dê dois cliques em `iniciar_plataforma.bat` e abra `http://localhost:8080`.
-Usuários: `admin / demo-admin-2026`, `gerente1 / demo-gerente-2026`, `avaliador / demo-avaliador-2026`, `carla / demo-func-2026`.
-Para o iPhone, o iPad e o Galaxy Tab, use o endereço do computador na rede local (ex.: `http://192.168.x.x:8080`), com o computador e o aparelho na mesma rede.
+Roteiro único para a homologação feita pelo Fabiano. Substitui os roteiros parciais das BETA 0.6 a 0.8.
+**Homologar não autoriza a produção.** A produção só começa depois da parte G e das pendências administrativas de [PENDENCIAS.md](PENDENCIAS.md).
 
-**Legenda da coluna "Já verificado":**
-- **A**: automatizado (`testes/rodar_todos.py`).
-- **E**: emulado no Chrome (tamanho, toque e lentidão simulados).
-- **F**: pendente de teste físico; só o Fabiano pode fazer.
+## Como preparar
 
-Nenhum teste físico foi feito pelo desenvolvimento.
+1. Dê dois cliques em `iniciar_plataforma.bat` e abra `http://localhost:8080`. É a **base de demonstração**, só com dados fictícios.
+2. Para recomeçar do zero, use `resetar_demonstracao.bat`. Antes de apagar, ele guarda uma cópia da demonstração anterior em `plataforma/dados/descartes_demonstracao/` (ficam as 3 mais recentes). Ele recusa qualquer base que não prove ser de demonstração.
+3. Nos tablets e no celular, use o endereço do computador na rede local (ex.: `http://192.168.x.x:8080`), com o computador e o aparelho na mesma rede.
 
-Marque OK ou anote o problema (aparelho, tela e o que aconteceu). Se puder, tire uma foto da tela.
+**Usuários de demonstração** (senhas fictícias, recusadas na produção):
 
-## 1. Aparelhos
+| Login | Senha | Perfil |
+|---|---|---|
+| `admin` | `demo-admin-2026` | Administrador |
+| `gerente1` | `demo-gerente-2026` | Gerente (Ana, Loja 1) |
+| `avaliador` | `demo-avaliador-2026` | Avaliador (Kleber, Loja 1) |
+| `carla` | `demo-func-2026` | Funcionária |
+| `hugo` | `demo-func-2026` | Funcionário |
 
-| # | Aparelho / navegador | O que conferir | Já verificado | Resultado |
+**Capturas de tela:** guarde-as em `testes/capturas/`. A pasta é persistente (não é temporária) e fica fora do repositório, porque está no `.gitignore`. Os testes automáticos também gravam lá, inclusive `navegadores.json`, com as versões testadas. Não coloque capturas com dados reais em nenhum lugar do repositório.
+
+**Coluna "Verificado"** (o que o desenvolvimento já conferiu):
+- **A**: automatizado (`python -X utf8 testes/rodar_todos.py`).
+- **N**: fluxo completo testado em Chromium, Chrome, Edge, Firefox e WebKit (`--navegadores`). O WebKit do Playwright **não é o Safari**.
+- **E**: emulado (tamanho de tela, toque).
+- **F**: depende de teste físico ou de decisão do Fabiano. O desenvolvimento não fez nenhum teste físico.
+
+Marque OK ou anote o problema (perfil, aparelho, tela e o que aconteceu).
+
+---
+
+## A. Administrador (`admin`)
+
+| # | Cenário | Passos | Verificado | Resultado |
 |---|---|---|---|---|
-| 1.1 | Windows + Chrome (1366 e 1920 px) | Entrar com os 4 usuários. Percorrer todo o menu. Nenhuma rolagem lateral, nenhum texto cortado. | A + E | |
-| 1.2 | iPhone + Safari (retrato e paisagem) | Entrar com `carla`: abrir Minha Academia, Passaporte e Agenda. Com `gerente1`, abrir a ficha de um funcionário e rolar até o fim **várias vezes**, entrando e saindo rápido (caso da rolagem lateral intermitente). | E (Chrome, não Safari) | F |
-| 1.3 | iPad + Safari (retrato e paisagem) | Painel, Agenda › Grade horária, Academia Mundial (árvore e editor), Integrações › Escala. | E (Chrome, não Safari) | F |
-| 1.4 | Galaxy Tab A9 / A9+ (retrato e paisagem) | Os mesmos itens do iPad. Quiosque de avaliação (código de 8 dígitos) com toque. | E (tamanho e toque) | F |
+| A1 | Navegação geral | Percorrer todo o menu no Windows + Chrome a 1366 e 1920 px, com o seletor de loja em "Todas", "Loja 1" e "Loja 2". Nenhuma rolagem lateral, nenhum texto cortado. | A + N | |
+| A2 | Usuários | Usuários e sistema › criar um gerente (a loja é obrigatória) e um funcionário (o vínculo com o cadastro é obrigatório). Tentar um login repetido: deve recusar. Redefinir a senha de um usuário: no próximo acesso ele é obrigado a trocá-la, e as sessões abertas dele são encerradas. Tentar desativar o único administrador ativo: deve recusar. | A | |
+| A3 | Cadastro | Funcionários › cadastrar, editar só um campo e registrar um desligamento (data e motivo). Importar planilha: conferir a prévia (novos, atualizações, duplicidades, erros) antes de aplicar. | A | |
+| A4 | Escala (integração) | Na escala 2.36, exportar o backup JSON. Integrações › Escala › enviar, conferir a prévia e aplicar. Só as semanas presentes no arquivo são substituídas. Conferir a versão, a data na fonte e o período. | A | |
+| A5 | Escala (pasta) | Iniciar com `node servidor.js --pasta-escala <pasta>`. Mapear o arquivo de cada loja e usar "Verificar agora". Alterar a escala e conferir a sincronização **pendente**. Aplicar uma vez e descartar outra, com motivo. | A | |
+| A6 | DSR × segundo dia de folga | Integrações › Escala › Folgas a classificar. Classificar uma folga como DSR e a outra como segundo dia de folga, com justificativa. Não deve aceitar dois DSR na mesma semana. | A | |
+| A7 | Férias | Férias › programar com fracionamento e abono. Conferir os bloqueios: saldo que sobra sem possibilidade de gozo, período menor que 5 dias, abono acima do limite, início em feriado ou véspera de DSR, aviso menor que a antecedência configurada. Usar "Simular" antes de gravar. | A | F (validação trabalhista: [PENDENCIAS.md](PENDENCIAS.md)) |
+| A8 | Feriados | Implantação › Feriados: os nacionais dos próximos anos aparecem sozinhos, inclusive a Sexta-feira Santa. Cadastrar um feriado municipal; um repetido deve ser recusado. Excluir o feriado local. | A | F (feriados municipais e estaduais reais) |
+| A9 | Academia | Academia Mundial: as 9 escolas. Criar trilha, curso, módulo e aula, ou usar um modelo. Enviar para revisão e aprovar (só o administrador aprova). Usar "Ver como funcionário". Matriz pedagógica: criar uma regra (a justificativa é obrigatória), encerrar a vigência e usar "Prévia por funcionário". | A | |
+| A10 | Banco de questões | Rodar `node plataforma/ferramentas/auditar_questoes.js` e ler os alertas. As questões revisadas guardam a versão anterior. | A | F (aprovação pedagógica) |
+| A11 | Metodologia (Marco Zero) | Desenvolvimento profissional › Metodologia: o instrumento e os pesos. Salvar uma alteração gera uma nova versão. O IAP é só para autoconhecimento: não aparece em classificação, remuneração, promoção nem disciplina. | A | F (ler os textos) |
+| A12 | Evolution | Mundial Evolution: temporada, fechamento mensal e auditoria de metodologia. Painel sem ranking individual público. Lema exato no topo. | A | |
+| A13 | Comunicação | Comunicação › "Endereço da plataforma": gravar um endereço `https://…` (um endereço sem http(s) é recusado). A fila mostra os envios **simulados**: nenhuma mensagem real sai. | A | |
+| A14 | Alertas | Painel › alertas: resolver ou descartar um alerta vermelho exige comentário. Um alerta resolvido cuja causa continua volta a abrir sozinho. | A | |
+| A15 | Backup | Usuários e sistema › Backup: "Fazer backup agora", "Validar" e "Testar restauração" (numa pasta isolada). "Restaurar" (digitar RESTAURAR) faz um backup preventivo e, se falhar, mantém a base anterior. | A | F (numa cópia da demonstração) |
+| A16 | Titular (LGPD) | Ficha do funcionário › exportar dados do titular. O arquivo deve trazer os registros dele, sem senhas, tokens ou gabaritos. | A | |
 
-## 2. Fluxos
+## B. Gerente (`gerente1`)
 
-| # | Fluxo | Passos | Já verificado | Resultado |
+| # | Cenário | Passos | Verificado | Resultado |
 |---|---|---|---|---|
-| 2.1 | Impressão física do certificado | Como admin: Certificados › Identidade institucional, cadastrar logo, signatários e assinaturas (só na base local). Emitir um certificado de teste e imprimir em A4 paisagem no papel definitivo. Conferir margens, cores, QR e validação pública. | A (geração do PDF) | F |
-| 2.2 | Avaliação completa de um funcionário | `gerente1` agenda a avaliação. O funcionário entra no quiosque com o código e responde, com autoavaliação e prova. Conferir o resultado, o plano de estudo e a reavaliação. | A | F (em tablet) |
-| 2.3 | Programação de treinamento | Central de treinamentos › programar. Conferir formato e duração, disponibilidade, conflitos e impacto na cobertura (aprovação justificada). Ver na Agenda (diária, semanal, mensal e grade horária) e abrir o detalhe ("Situação agora"). Registrar só após a data. | A | |
-| 2.4 | Integração da escala: manual | Na escala 2.36, exportar o backup JSON. Como admin: Integrações › Escala › enviar, conferir a prévia (vínculos, sugestões, duplicidades, não vinculados) e aplicar. Conferir a versão, a data de atualização na fonte e o período. | A | |
-| 2.5 | Integração da escala: pasta | Iniciar com `node servidor.js --pasta-escala <pasta>`. Mapear o arquivo de cada loja e clicar em "Verificar agora". Alterar a escala, exportar de novo e conferir a sincronização **pendente** (alterações e divergências). Aplicar uma vez e descartar outra, com motivo. | A | |
-| 2.6 | DSR × segundo dia de folga | Integrações › Escala › Folgas a classificar. Classificar uma folga como DSR e a outra da semana como segundo dia de folga, com justificativa. Conferir os selos na Agenda e no detalhe. Conferir que não aceita dois DSR na mesma semana. | A | |
-| 2.7 | Academia | Academia Mundial: conferir as 9 escolas. Criar trilha, curso, módulo e aula, ou usar um modelo. Editar o material (texto, PDF, imagem, link de vídeo). Enviar para revisão e aprovar (somente admin). Usar "Ver como funcionário". Importar estrutura (JSON) com prévia. | A | |
-| 2.8 | Minha Academia | Como `carla`: conferir que aparecem só cursos aprovados e aplicáveis à função, a próxima aula e o progresso. Marcar uma aula como estudada e conferir que **não** gera certificado nem conclusão. | A | |
+| B1 | Escopo da loja | Só a Loja 1 aparece. Tentar abrir, pelo endereço, um funcionário da Loja 2: deve recusar. | A | |
+| B2 | Equipe e ficha | Abrir a ficha de um funcionário e rolar até o fim várias vezes, entrando e saindo rápido (caso da rolagem lateral intermitente no iPhone). | A + E | F (iPhone) |
+| B3 | Avaliação | Agendar uma avaliação para um funcionário. Não deve conseguir avaliar a si mesmo (Ana). Não deve mudar o nível de carreira no cadastro. | A | |
+| B4 | Treinamentos | Central de treinamentos › programar: formato, duração, conflitos e impacto na cobertura (com aprovação justificada). Na Agenda (diária, semanal, mensal e grade horária), abrir "Situação agora". Registrar a presença só depois da data. Num treinamento com outras lojas, vê só os próprios participantes. | A | |
+| B5 | Jornada padrão | Agenda › "Horários de almoço": 08h–18h, 96 min, Equipe A 11h–12h36, Equipe B 12h36–14h12, 42 h em 5 dias, provisória. | A | F (parâmetros: [PENDENCIAS.md](PENDENCIAS.md)) |
+| B6 | Espelho e feedback | Desenvolvimento profissional › Abrir espelho (Fábio, Gabi, Bruno). Barras, radar, evolução e "Preparar feedback" (8 partes editáveis). Registrar um feedback. Nenhuma nota individual de divergência aparece no painel. | A | |
+| B7 | Restrições | Não consegue aprovar material, classificar DSR, aplicar a sincronização da escala, criar usuários nem alterar a configuração do sistema. | A | |
 
-## 3. Permissões por perfil
+## C. Avaliador (`avaliador`)
 
-| # | Perfil | Deve conseguir | Não deve conseguir | Já verificado | Resultado |
-|---|---|---|---|---|---|
-| 3.1 | admin | Tudo, inclusive aprovar materiais, classificar folgas, aplicar ou descartar a sincronização e configurar a identidade do certificado. | — | A | |
-| 3.2 | gerente1 | Ver e operar a própria loja; editar a Academia (sem aprovar); ver a situação da escala. | Ver outra loja, aprovar material, classificar DSR, aplicar a sincronização. | A | |
-| 3.3 | avaliador | Aplicar avaliações. | Acessar a Academia, arquivos de materiais ou dados de gestão. | A | |
-| 3.4 | carla (funcionária) | Minha Academia, Passaporte, os próprios dados. | Ver outros funcionários, materiais não aprovados ou cursos de outra função como obrigatórios. | A | |
+| # | Cenário | Passos | Verificado | Resultado |
+|---|---|---|---|---|
+| C1 | Avaliação observada | Aplicar uma avaliação observada de um funcionário da Loja 1. Não consegue usar o tipo "gerência", continuar a avaliação de outro avaliador nem alterar uma avaliação concluída. | A | |
+| C2 | Quiosque | Gerar o código de 8 dígitos de uma sessão e acompanhar o funcionário no quiosque. | A | F (tablet) |
+| C3 | Restrições | Não acessa a Academia, os arquivos de materiais, o espelho nem os dados de gestão. Não avalia a si mesmo. | A | |
 
-## 3b. Metodologia de Autoconhecimento (BETA 0.7)
+## D. Funcionário (`carla` ou `hugo`)
 
-| # | Passos | Já verificado | Resultado |
+| # | Cenário | Passos | Verificado | Resultado |
+|---|---|---|---|---|
+| D1 | Minha Academia | Aparecem só os cursos aprovados e aplicáveis à função, a próxima aula e o progresso. Marcar uma aula como estudada **não** gera certificado nem conclusão. Um material fora do plano não abre pelo endereço. | A | |
+| D2 | Autoavaliação inicial | No quiosque ou no Meu Espelho: 6 opções, rascunho e envio. Depois de enviada, não dá para alterar. | A | F (tablet) |
+| D3 | Feedback e reflexão | Registrar a ciência de um feedback, uma reflexão e um pedido de esclarecimento. Conferir a medalha e os critérios. | A | |
+| D4 | Prova no quiosque | Entrar com o código, responder e conferir que o resultado vai para o gerente. | A | F (tablet) |
+| D5 | Passaporte e Agenda | Passaporte, Agenda e os próprios dados. Não vê os outros funcionários. | A | |
+| D6 | Troca de senha | Com uma senha redefinida pelo administrador, o sistema obriga a trocá-la antes de qualquer outra tela. Não aceita repetir a senha atual. | A | |
+
+## E. Equipamentos físicos
+
+Nenhum destes itens foi testado em aparelho físico pelo desenvolvimento. A emulação do Chrome e o WebKit do Playwright não substituem o Safari.
+
+| # | Aparelho | O que conferir | Verificado | Resultado |
+|---|---|---|---|---|
+| E1 | iPhone + Safari (retrato e paisagem) | D1, D3 e D5 com `carla`; B2 com `gerente1`. | E + N (WebKit) | F |
+| E2 | iPad + Safari (retrato e paisagem) | Painel, Agenda › Grade horária, Academia (árvore e editor), Integrações › Escala. | E + N (WebKit) | F |
+| E3 | Galaxy Tab A9 / A9+ (retrato e paisagem) | Os mesmos itens do iPad; C2, D2 e D4 com toque. | E | F |
+| E4 | Computadores das lojas | O Chrome ou o Edge instalados abrem a plataforma sem rolagem lateral. Anote a versão do navegador. | N | F |
+| E5 | Rede local | Celular e tablets acessam pelo endereço do computador. Se o Firewall do Windows bloquear, **não altere** a configuração por conta própria: anote e trate com quem administra a rede. | — | F |
+
+## F. Impressão do certificado
+
+| # | Passos | Verificado | Resultado |
 |---|---|---|---|
-| 3b.1 | Como admin: Desenvolvimento profissional › Metodologia. Ver o instrumento (aprovado como "Demonstração") e os pesos; salvar uma alteração e conferir a nova versão. | A | |
-| 3b.2 | Como `carla`, no quiosque ou no Meu Espelho Profissional: fazer a autoavaliação inicial. Conferir as 6 opções, o rascunho e que, depois de enviada, não dá para alterar. | A | F (em tablet) |
-| 3b.3 | Como `gerente1`: Desenvolvimento profissional › Abrir espelho (Fábio, Gabi, Bruno). Conferir barras, radar, evolução, destaques e "Preparar feedback" (8 partes editáveis). Registrar um feedback. | A | |
-| 3b.4 | Como `carla`: registrar ciência de um feedback (se houver), uma reflexão e um pedido de esclarecimento. Conferir a medalha e os critérios. | A | |
-| 3b.5 | Conferir que o painel não mostra ranking nem notas individuais de divergência, e que o avaliador não acessa o espelho. | A | |
-| 3b.6 | Ler os textos do instrumento, dos feedbacks e da unidade de conteúdo e anotar ajustes de linguagem. | — | F |
+| F1 | Como admin: Certificados › Identidade institucional. Cadastrar o logo, os signatários e as assinaturas **somente na base local** (nunca no repositório). | A | F |
+| F2 | Emitir um certificado de teste (a data de conclusão não pode ser futura). Imprimir em A4 paisagem no papel definitivo. Conferir margens, cores e QR. | A (geração do PDF) | F |
+| F3 | Ler o QR com o celular e conferir a página pública de validação. Ela só funciona fora do computador com o "Endereço da plataforma" (A13) configurado. | A | F |
+| F4 | Registrar uma reimpressão e uma entrega. Conferir o histórico de eventos. | A | |
 
-## 3c. BETA 0.8 — jornada padrão, matriz pedagógica e conteúdo preliminar
+## G. Configuração de produção
 
-| # | Passos | Já verificado | Resultado |
+Faça esta parte só depois das partes A a F e das decisões administrativas. Use uma pasta separada da demonstração.
+
+| # | Passo | Verificado | Resultado |
 |---|---|---|---|
-| 3c.1 | Como admin: Agenda › "Horários de almoço". Conferir a jornada padrão (08h–18h, 96 min, Equipe A 11h–12h36, Equipe B 12h36–14h12, 42 h em 5 dias), marcada como provisória e válida a partir de 16/12/2026. | A | |
-| 3c.2 | Academia › Matriz pedagógica. Conferir as regras preliminares, a Mundial Home "não aplicável" na Loja 1, criar uma regra (a justificativa é obrigatória), encerrar a vigência e usar "Prévia por funcionário". | A | |
-| 3c.3 | Academia Mundial › Escola de Atendimento › "Excelência no Atendimento Presencial — O Padrão Mundial de Atender". Ler módulos, prática supervisionada, rubrica e avaliação, todos em rascunho, e anotar ajustes. | — | F (aprovação pedagógica) |
-| 3c.4 | Conferir as outras sete escolas: trilha, curso, módulos e avaliação com marcadores [entre colchetes] para a equipe especializada. | A | F |
-| 3c.5 | Rodar `node plataforma/ferramentas/auditar_questoes.js` e revisar os alertas (alternativa correta mais longa que as demais, enunciados negativos). | A | F |
+| G1 | `iniciar_producao.bat` (porta 8090) mostra o token de implantação, de uso único, e abre o assistente. Senhas de demonstração são recusadas. Se a porta estiver ocupada, a base estiver danificada ou a pasta for da demonstração, ele para com uma mensagem clara e não mexe nos dados. | A | F |
+| G2 | **Chave do backup:** rodar `node plataforma/ferramentas/chave_backup.js impressao` e anotar a impressão digital. Copiar `plataforma/dados/chaves/backup.key` para um pendrive guardado em local separado (cofre). Rodar `… chave_backup.js listar` para conferir quais backups a chave abre. Nunca envie a chave por mensagem nem a grave no repositório. Procedimento completo: [INSTALACAO.md](INSTALACAO.md) §7.1. | A | F |
+| G3 | Fazer um backup, restaurá-lo em uma cópia e conferir os dados. | A | F |
+| G4 | HTTPS: seguir [INSTALACAO.md](INSTALACAO.md) §4 com o certificado real. Configurar o "Endereço da plataforma" (A13). | A (certificado autoassinado) | F |
+| G5 | Servidor: o Windows Server 2016 **não** tem compatibilidade comprovada (investigação em [INSTALACAO.md](INSTALACAO.md) §11). Não instale no servidor real antes de decidir a infraestrutura. | — | F |
+| G6 | Cadastrar as lojas, os usuários reais (cada um troca a senha no primeiro acesso) e os parâmetros provisórios revisados. | — | F |
 
-## 4. Backup, restauração e implantação
+---
 
-| # | Passo | Já verificado | Resultado |
-|---|---|---|---|
-| 4.1 | Como admin: Usuários e sistema › Backup e restauração › "Fazer backup agora". Conferir o arquivo `.mbk` em `plataforma/dados/backups/` e a impressão da chave. | A | |
-| 4.2 | "Validar" e "Testar restauração" num backup: tudo é recuperado numa pasta temporária isolada, sem tocar na base. | A | |
-| 4.3 | "Restaurar" (digitar RESTAURAR): o sistema faz um backup preventivo, troca a base e, se algo falhar, mantém a anterior. Conferir que os dados voltaram ao estado do backup. | A (teste automatizado com falhas simuladas) | F (em cópia da demonstração) |
-| 4.4 | Copiar `plataforma/dados/chaves/backup.key` para um local separado (pendrive no cofre). Sem a chave, nenhum backup abre. | — | F |
-| 4.5 | `resetar_demonstracao.bat`: recria só a demonstração e recusa outra base. `iniciar_producao.bat` (porta 8090): mostra o token de implantação, de uso único, e o assistente. Senhas de demonstração são recusadas. | A | F |
-| 4.6 | HTTPS: seguir `INSTALACAO.md` §4 com um certificado de teste. | A (certificado autoassinado local) | F (certificado real) |
+## Ao terminar
 
-## 5. Ao terminar
-
-Envie a lista de itens com problema e as respostas às pendências de `PENDENCIAS.md` (principalmente os itens 26, 28, 34–41, 42–46 e 48–56).
+Envie a lista dos itens com problema e as respostas às pendências de [PENDENCIAS.md](PENDENCIAS.md), principalmente as impeditivas e as administrativas.

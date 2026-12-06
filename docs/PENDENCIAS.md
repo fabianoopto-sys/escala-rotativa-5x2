@@ -5,7 +5,7 @@ Nada aqui foi inventado no sistema: cada item aparece como campo vazio, alerta o
 ## Decisões e confirmações
 
 1. **Semana parcial de férias** na escala (proporcional × integral × mínimo): confirmar com o escritório contábil / CCT. Até lá, a escala exibe revisão administrativa.
-2. **Feriados municipais de Cornélio Procópio** e estaduais do PR: cadastrar em Férias (só os nacionais 2026/2027 foram carregados).
+2. **Feriados municipais de Cornélio Procópio** e estaduais do PR: cadastrar em Implantação › Feriados. Os nacionais (datas fixas e Sexta-feira Santa) são gerados sozinhos para o ano corrente e os dois seguintes; os municipais e estaduais não são inventados.
 3. **Períodos comerciais críticos**: as datas carregadas são provisórias; ajustar.
 4. **Missão, visão e valores** oficiais.
 5. **Logo oficial, assinaturas, nomes completos e cargos dos signatários** dos certificados (hoje: "Signatário N (a configurar)" e "(assinatura pendente)"). Configurar só na base local — nunca no repositório público.
@@ -50,12 +50,26 @@ Nada aqui foi inventado no sistema: cada item aparece como campo vazio, alerta o
 48. **Jornada padrão (BETA 0.8)**: 08h–18h, 96 min, a partir de 16/12/2026, condicionada à CCT. Confirmar com o escritório contábil antes de usar como regra (hoje é provisória e nunca confirma disponibilidade sozinha).
 49. **Matriz pedagógica**: as regras iniciais são preliminares (cultura e atendimento obrigatórios para todos; liderança para Gerente/Sub Gerente; vendas e segmentos recomendados; Mundial Home não aplicável na Loja 1). Validar ou encerrar cada uma.
 50. **Curso "Excelência no Atendimento Presencial"** e estruturas das sete escolas: rascunho completo, para revisão e aprovação pedagógica. Nada aparece ao funcionário antes disso.
-51. **Banco de questões**: a auditoria (`ferramentas/auditar_questoes.js`) não achou erros objetivos e o gabarito foi balanceado (antes, 50 de 60 na alternativa B). Restam 36 questões com a alternativa correta bem mais longa que as demais e 3 enunciados negativos: reescrita pedagógica.
+51. **Banco de questões** (reescrito no ciclo RC1): 97 de atendimento, 20 de cultura e 6 de autoconhecimento, cada uma com objetivo, explicação das alternativas incorretas e referência. A auditoria automática (`ferramentas/auditar_questoes.js`) aponta 0 erros objetivos e 0 alertas, com o gabarito equilibrado entre A–D. As versões anteriores ficam preservadas. **Continua em rascunho:** precisa de revisão e aprovação pedagógica humana antes do uso real.
 52. **HTTPS real**: certificado e domínio da empresa, ou proxy reverso. Hoje só testado com certificado autoassinado local.
-53. **Servidor definitivo**: Windows Server 2016 não foi verificado (conferir o suporte da versão de Node; ver `INSTALACAO.md`). Inicialização automática e firewall exigem permissão administrativa.
+53. **Servidor definitivo**: investigação em `INSTALACAO.md` §11. O Windows Server 2016 sai do suporte estendido da Microsoft em 13/01/2027; depois disso, só com ESU pago, e o Node deixa de suportá-lo. **Recomendação: não usar o 2016 em produção.** Decidir entre Server 2019/2022/2025 (se houver licença), um computador dedicado com Windows suportado ou Linux LTS. Inicialização automática, ACL da pasta de dados e firewall exigem permissão administrativa.
 54. **Guarda da chave de backup** (`dados/chaves/backup.key`): definir responsável e local separado. Cópia externa dos backups: definir destino privado.
 55. **Feriados locais** de cada loja: cadastrar na tela Implantação (calendário local).
 56. **Revisão humana dos alertas automáticos de backup** (atrasado > 2 dias, falha): definir quem recebe.
+
+### Ciclo RC1: limitações técnicas conhecidas (não impedem a homologação)
+
+57. ~~Bloqueio de login só por conta~~ (#30): **corrigido na 2ª rodada**. Agora há limite por aparelho (20 falhas) e por login no mesmo aparelho (5), conferido antes do scrypt, e a conta só bloqueia com 50 falhas vindas de vários aparelhos. Na 3ª rodada (L1), quem já entrou de um aparelho compartilhado deixou de ser barrado pelos erros de terceiros. Restam três cuidados: a RC1 vale para acesso direto na rede interna, porque atrás de um proxy todos os aparelhos compartilham o limite (`INSTALACAO.md` §10); reiniciar o servidor zera a contagem, que fica em memória; e o login no quiosque tem limite próprio, de 5 tentativas por código.
+58. **DSR das férias** (#32): as regras de início vedado consideram o domingo como DSR. Quando o DSR de alguém não for domingo (pendência 28), o resultado precisa de conferência humana. Exige validação trabalhista.
+59. **Pedidos durante a restauração** (#33): recebem 503 ("Sistema em manutenção") e o usuário precisa repetir a operação depois. Restaure fora do horário de uso.
+60. **Prova sem limite de tempo** (#34): a sessão do quiosque expira em 2 h, mas a prova não tem cronômetro. Definir se a prova deve ter tempo máximo.
+61. **Planilhas `.xlsx` importadas** (#35): o tamanho do envio é limitado, mas não há limite próprio de descompactação. Importe só planilhas de origem conhecida.
+62. **Login com scrypt síncrono**: na carga de 60 acessos simultâneos, 120 logins levaram cerca de 6 s (p95 de 2,1 s com 20). Suficiente para duas lojas; não é recomendado para muitos acessos ao mesmo tempo.
+63. **Windows Server 2016**: ver pendência 53. Nenhum teste foi feito em servidor real.
+64. **Safari real**: o WebKit do Playwright (27.2) passou nos fluxos completos, mas não é o Safari do iPhone/iPad. Ver itens E1–E2 do roteiro.
+65. **Corrigir a admissão de quem já tem férias registradas** (revisão independente, R1/R1b): a plataforma recusa a correção (409) quando a nova data desalinha períodos aquisitivos com férias vinculadas, porque realinhar essas férias aos novos períodos é uma decisão contábil. A importação também recusa períodos que se sobrepõem a outros já registrados, para não duplicar saldo. **Decisão pendente:** definir com o escritório contábil como tratar esses casos, por exemplo com uma operação administrativa auditada que mova as férias para o período correto. Até lá, quem tem férias registradas mantém a admissão atual. Admissões sem nenhuma férias vinculada são corrigidas normalmente. Férias canceladas também contam, porque o período continua vinculado a elas.
+66. **Usuários gerente/avaliador sem loja** (cadastros anteriores à RC1): ficam sem acesso aos dados até a administração vincular a loja em Usuários e sistema. Conferir na implantação.
+67. **Importação de período com deslocamento acima de meio ano** (revisão independente, N8): o período calculado substituído é o do ano com mais dias em comum, e os anos aquisitivos podem ficar trocados (o total de dias continua correto). Isso só acontece quando a admissão cadastrada está errada em cerca de 6 meses, e a prévia avisa. Conferir com o escritório contábil.
 
 ## Integrações
 
@@ -70,8 +84,8 @@ Nada aqui foi inventado no sistema: cada item aparece como campo vazio, alerta o
 
 ## Testes que não podem ser feitos aqui
 
-14. iPhone/iPad com Safari e tablets Samsung A9 reais (roteiro em `ROTEIRO_HOMOLOGACAO.md`).
-15. Impressão física do certificado em papel especial e do relatório da escala.
+14. iPhone/iPad com Safari e tablets Samsung A9 reais (roteiro em `ROTEIRO_HOMOLOGACAO.md`, parte E).
+15. Impressão física do certificado em papel especial (parte F do roteiro) e do relatório da escala.
 
 ## Privacidade (atenção)
 

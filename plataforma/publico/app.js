@@ -1,7 +1,7 @@
 'use strict';
 // Plataforma Mundial — interface administrativa (SPA por hash, sem bibliotecas).
 const { trocar, api, h, br, brHora, toast, erroTexto, dialogo, etiqueta, detalhe, botaoAcao, tabela, campo, opcoes, icone } = PM;
-const VERSAO = '0.8.0-beta';
+const VERSAO = '1.0.0-rc1';
 let EU = null, ESTRUTURA = null;
 const raiz = () => document.getElementById('raiz');
 // Equipes de almoço: rótulo visível A/B (valor interno '1'/'2' preservado por compatibilidade com a Escala 5×2).
@@ -109,7 +109,7 @@ async function montar() {
   const topo = h('header', { class: 'topo', id: 'topo' },
     h('button', { class: 'menu-botao', 'aria-label': 'Abrir menu', 'aria-controls': 'nav', onclick: () => nav.classList.toggle('aberto') }, '☰'),
     h('div', { class: 'marca' }, 'Óticas Mundial', h('small', {}, 'Gestão • Academia • Intelligence • Evolution')),
-    h('span', { class: 'selo-versao', title: 'Versão de avaliação' }, `BETA ${VERSAO}`),
+    h('span', { class: 'selo-versao', title: `Versão candidata ${VERSAO}: homologação, não autorizada para produção` }, '1.0 RC1'),
     h('span', { class: 'espaco' }),
     seletorLoja(),
     h('span', { class: 'muted nome-usuario' }, `${EU.usuario.nome}`),
@@ -122,6 +122,12 @@ async function montar() {
   const altura = () => document.documentElement.style.setProperty('--altura-topo', `${Math.round(topo.getBoundingClientRect().height)}px`);
   altura(); if (typeof ResizeObserver === 'function') new ResizeObserver(altura).observe(topo);
   if (EU.usuario.trocarSenha) trocarSenha(true);
+  // Gerente/avaliador sem loja vinculada (cadastro antigo): o servidor recusa os dados; explicar uma única vez em vez de telas com erro.
+  if (['gerente', 'avaliador'].includes(EU.usuario.papel) && !EU.usuario.estabelecimento_id) {
+    trocar(document.getElementById('conteudo'), h('div', { class: 'cartao' }, h('h1', {}, 'Usuário sem loja vinculada'),
+      h('p', {}, 'Seu usuário não está vinculado a nenhuma loja, por isso nenhum dado pode ser exibido. Peça à administração para vincular a sua loja em Usuários e sistema.')));
+    return;
+  }
   window.onhashchange = rotear; rotear();
 }
 // ---------- Menu lateral: ícones, grupos recolhíveis e menu compacto (preferências salvas no navegador) ----------

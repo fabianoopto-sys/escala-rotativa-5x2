@@ -172,6 +172,8 @@ function calendarioAnual(db, ano, filtroSql = '1=1', args = []) {
 }
 
 // ---- Importação (Excel/CSV) com pré-visualização, validação e duplicidades ----
+const diasComuns = (a1, a2, b1, b2) => Math.max(0, D.diasEntre(a1 > b1 ? a1 : b1, a2 < b2 ? a2 : b2) + 1);
+const substitui = (calc, r) => diasComuns(calc.inicio, calc.fim, r.inicioPeriodo, r.fimPeriodo) * 2 > D.diasEntre(calc.inicio, calc.fim) + 1;
 const COLUNAS_IMPORTACAO = ['nome_funcionario', 'inicio_periodo_aquisitivo', 'fim_periodo_aquisitivo', 'faltas_injustificadas', 'dias_direito', 'inicio_ferias', 'dias_ferias', 'abono_dias', 'situacao'];
 function modeloImportacao() {
   return [COLUNAS_IMPORTACAO, ['Funcionária Exemplo (fictícia)', '01/03/2025', '28/02/2026', '0', '30', '04/05/2026', '20', '10', 'programada']];
@@ -219,6 +221,26 @@ function importar(db, linhas, { aplicar = false, usuarioId = null } = {}) {
       }
       const p = db.prepare('SELECT * FROM periodos_aquisitivos WHERE funcionario_id = ? AND inicio = ?').get(r.funcionario_id, r.inicioPeriodo);
       if (p && p.fim !== r.fimPeriodo) r.avisos.push(`Período já existe com fim ${D.br(p.fim)}: será atualizado pelo relatório contábil.`);
+      // Revisão independente RC1 (R1b): período que se sobrepõe a outro já registrado infla o saldo. Sobreposição com período importado
+      // ou com férias = erro; com período apenas calculado (sem férias) = aviso, e o calculado é substituído pelo do relatório contábil.
+      if (r.inicioPeriodo && r.fimPeriodo && r.inicioPeriodo < r.fimPeriodo) {
+        // Um dia em comum é aceito (convenção "fim = dia do aniversário" de alguns relatórios); mais que isso é sobreposição real.
+        const sobre = db.prepare(`SELECT p.*, EXISTS (SELECT 1 FROM ferias fe WHERE fe.periodo_id = p.id) AS com_ferias FROM periodos_aquisitivos p
+          WHERE p.funcionario_id = ? AND p.inicio <> ? AND p.inicio <= ? AND p.fim >= ?`).all(r.funcionario_id, r.inicioPeriodo, r.fimPeriodo, r.inicioPeriodo)
+          .filter(x => diasComuns(x.inicio, x.fim, r.inicioPeriodo, r.fimPeriodo) > 1);
+        // N7 (5ª rodada): período importado contido em outro com início diferente somaria um segundo saldo dentro do mesmo ano.
+        const firmes = sobre.filter(x => x.origem !== 'calculado' || x.com_ferias || (x.inicio < r.inicioPeriodo && x.fim >= r.fimPeriodo));
+        const adm = db.prepare('SELECT admissao FROM funcionarios WHERE id = ?').get(r.funcionario_id)?.admissao;
+        if (adm && r.inicioPeriodo < adm) r.avisos.push(`O período começa antes da admissão cadastrada (${D.br(adm)}): confira a data de admissão ou o relatório.`);
+        if (firmes.length) r.erros.push(`Período aquisitivo sobrepõe outro já registrado (${firmes.map(x => D.br(x.inicio) + ' a ' + D.br(x.fim)).join('; ')}). Confira com o escritório contábil: períodos sobrepostos duplicam o saldo.`);
+        else {
+          const subst = sobre.filter(x => substitui(x, r)), parciais = sobre.length - subst.length;
+          if (subst.length) r.avisos.push(`Substitui o período calculado ${subst.map(x => D.br(x.inicio) + ' a ' + D.br(x.fim)).join('; ')} (sem férias), que corresponde ao mesmo ano aquisitivo.`);
+          if (parciais) r.avisos.push(`${parciais} período(s) calculado(s) vizinho(s) com poucos dias em comum foram mantidos; confira as datas com o escritório contábil.`);
+        }
+        const outro = resultado.find(o => o.funcionario_id === r.funcionario_id && o.inicioPeriodo && o.inicioPeriodo !== r.inicioPeriodo && o.inicioPeriodo <= r.fimPeriodo && o.fimPeriodo >= r.inicioPeriodo && diasComuns(o.inicioPeriodo, o.fimPeriodo, r.inicioPeriodo, r.fimPeriodo) > 1);
+        if (outro) r.erros.push(`Período aquisitivo sobrepõe o da linha ${outro.linha} do mesmo arquivo.`);
+      }
     }
     if (r.erros.length) r.situacao = 'erro';
     resultado.push(r);
@@ -228,6 +250,10 @@ function importar(db, linhas, { aplicar = false, usuarioId = null } = {}) {
   const aplicadas = transacao(db, () => {
     let n = 0;
     for (const r of resultado.filter(x => x.situacao === 'ok')) {
+      // Calculados sem férias sobrepostos ao período contábil saem (a sincronização não os recria: o importado prevalece).
+      // Só o calculado do MESMO ano aquisitivo (mais da metade dos dias em comum) é substituído; vizinhos com poucos dias em comum ficam (R1e).
+      for (const x of db.prepare("SELECT id, inicio, fim FROM periodos_aquisitivos p WHERE funcionario_id = ? AND origem = 'calculado' AND inicio <> ? AND inicio <= ? AND fim >= ? AND NOT EXISTS (SELECT 1 FROM ferias fe WHERE fe.periodo_id = p.id)").all(r.funcionario_id, r.inicioPeriodo, r.fimPeriodo, r.inicioPeriodo))
+        if (substitui(x, r)) db.prepare('DELETE FROM periodos_aquisitivos WHERE id = ?').run(x.id);
       let p = db.prepare('SELECT * FROM periodos_aquisitivos WHERE funcionario_id = ? AND inicio = ?').get(r.funcionario_id, r.inicioPeriodo);
       if (p) db.prepare("UPDATE periodos_aquisitivos SET fim = ?, faltas_injustificadas = ?, dias_direito_manual = ?, origem = 'importado' WHERE id = ?").run(r.fimPeriodo, r.faltas, r.diasDireito, p.id);
       else { const id = novoId(); db.prepare("INSERT INTO periodos_aquisitivos (id, funcionario_id, inicio, fim, faltas_injustificadas, dias_direito_manual, origem) VALUES (?,?,?,?,?,?, 'importado')").run(id, r.funcionario_id, r.inicioPeriodo, r.fimPeriodo, r.faltas, r.diasDireito); p = { id }; }

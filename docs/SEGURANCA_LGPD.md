@@ -2,16 +2,18 @@
 
 ## Medidas implementadas
 
-- **Senhas**: scrypt com sal; mínimo 10 caracteres com letras e números; troca obrigatória no primeiro acesso de usuários criados pela administração.
-- **Sessões**: cookie `HttpOnly; SameSite=Strict` (`Secure` com `HTTPS=1`); web 8 h, quiosque 2 h; token CSRF obrigatório em POST/PUT/DELETE.
-- **Bloqueio**: 5 senhas erradas → 15 min. Código de quiosque: 8 dígitos, 30 min, uso único, 5 tentativas.
+- **Senhas**: scrypt com sal; mínimo 10 caracteres com letras e números. A troca é obrigatória no primeiro acesso e depois de uma redefinição pela administração: até trocar, o servidor recusa (403) qualquer rota que não seja a troca de senha ou a saída. A nova senha não pode repetir a atual. Trocar a senha encerra as outras sessões do usuário, e a redefinição encerra todas. Login inexistente leva o mesmo tempo de verificação (hash fictício).
+- **Sessões**: cookie `HttpOnly; SameSite=Strict` (`Secure` com `HTTPS=1`); web 8 h, quiosque 2 h; token CSRF obrigatório em POST/PUT/DELETE. Mudança de perfil, loja ou desativação encerra as sessões do usuário.
+- **Bloqueio** (15 min): 5 senhas erradas no mesmo login e aparelho; 20 no mesmo aparelho (IP); a conta só com 50 falhas de vários aparelhos (impede que alguém mantenha a conta de outra pessoa bloqueada). As recusas acontecem antes do scrypt e com a mesma resposta para login inexistente. Código de quiosque: 8 dígitos, 30 min, uso único, 5 tentativas.
 - **Cabeçalhos**: CSP `default-src 'self'` (sem scripts inline), `frame-ancestors 'none'`, `nosniff`, `Referrer-Policy`, `no-store` na API.
-- **Escopo**: gerente/avaliador só a própria loja; funcionário só os próprios dados; quiosque só a própria avaliação.
+- **Escopo**: gerente/avaliador só a própria loja; funcionário só os próprios dados; quiosque só a própria avaliação. Ninguém avalia a si mesmo (nível, avaliação observada, prova, sessão). Alertas e detalhes de treinamento respeitam a loja.
+- **Entradas**: endereço, cookie ou JSON malformado → 400 (nunca derruba o servidor); violação de restrição do banco → 400/409; planilhas exportadas neutralizam fórmulas (`=`, `+`, `-`, `@`).
 - **Gabarito** nunca vai ao navegador antes da finalização; a nota é imutável no banco depois de definida.
 - **Auditoria imutável** (triggers impedem UPDATE/DELETE) para login, cadastros, férias, provas, certificados, decisões de carreira, exportações e backups.
 - **Certificados**: token de validação de 192 bits; validação pública com dados mínimos.
 - **Interface**: todo dado entra por `textContent` (sem `innerHTML` com dados) — proteção contra XSS.
-- **Backup**: `VACUUM INTO` em `plataforma/dados/backups/`.
+- **Backup**: cópia consistente (`VACUUM INTO`) cifrada com AES-256-GCM em arquivos `.mbk` (`plataforma/dados/backups/`). A chave fica em `dados/chaves/backup.key`; o sistema se recusa a criar uma chave nova se já houver backups (evita perder o acesso a eles). Ferramenta `ferramentas/chave_backup.js` (impressão digital, listar, conferir). Restauração bem-sucedida apaga a cópia temporária em texto aberto.
+- **Reset da demonstração**: só com evidências (marcador de ambiente ou todos os usuários com as senhas e nomes fictícios); guarda uma cópia antes de apagar; recusa a base de produção.
 
 ## LGPD
 
@@ -31,11 +33,14 @@
 4. Guardar a chave de backup (`dados/chaves/backup.key`) separada dos backups e definir a cópia externa privada dos arquivos `.mbk`.
 5. Revisar o aviso de privacidade aos colaboradores.
 
-**BETA 0.8, já implementado:**
+**Já implementado (BETA 0.8 e ciclo RC1):**
 - backups cifrados (AES-256-GCM), autenticados e verificados por hash;
 - restauração só pelo administrador, com a palavra RESTAURAR, backup preventivo e reversão;
 - produção criada só com token de uso único;
 - senhas de demonstração recusadas na produção;
-- varredura automatizada de todas as rotas por perfil (`plataforma/testes/seguranca.test.js`).
+- varredura automatizada de todas as rotas por perfil (`plataforma/testes/seguranca.test.js`);
+- revisão independente com testes de regressão (`plataforma/testes/revisao_independente.test.js`).
+
+**Limitações conhecidas** (registradas em [PENDENCIAS.md](PENDENCIAS.md) 57–64): atrás de um proxy, todos os aparelhos compartilham o limite por IP; pedidos feitos durante uma restauração recebem 503; a prova não tem limite de tempo; planilhas `.xlsx` não têm limite próprio de descompactação.
 
 Os testes não comprovam conformidade legal integral com a LGPD.

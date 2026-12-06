@@ -62,3 +62,14 @@ Registro curto de decisões que não estão óbvias no código. Formato: decisã
 ## Versão 0.8
 
 - **0.8.0-beta**, não **1.0 RC1**. Detalhes em `RELATORIO_AUDITORIA.md` §4.
+## Ciclo RC1 (1.0.0-rc1)
+
+- **Versão `1.0.0-rc1`** ("Plataforma Mundial 1.0 RC1"): os critérios técnicos viáveis estão atendidos (`RELATORIO_AUDITORIA.md` §5). A RC1 serve para homologação e não autoriza a produção.
+- **Limites de login em memória** (por aparelho e por login+aparelho), conferidos antes do scrypt. A conta só é bloqueada no banco com 50 falhas. Quem já entrou de um aparelho não é barrado pelos erros de terceiros nesse aparelho. Não há leitura de `X-Forwarded-For`, porque um proxy confiável está fora do escopo da RC1. Reiniciar o servidor zera os limites, o que é aceitável para uma instalação local.
+- **Correção da admissão com férias registradas é recusada** (409), em vez de recalcular ou realinhar automaticamente. Realinhar é decisão contábil (PENDÊNCIA 65). A importação recusa períodos sobrepostos, para não duplicar saldo.
+- **Sem loja vinculada = nenhuma loja** para gerente e avaliador, decidido no servidor (`auth.exigir`, `podeVerFuncionario`, `filtroEstabelecimento`, `lojaSel`).
+- **Gatilhos de imutabilidade respondem 409.** Os erros de JSON são tratados onde o JSON é lido; nunca há mapeamento genérico.
+- **Feriados nacionais** são gerados para o ano corrente e os dois seguintes. As exclusões feitas pela administração ficam registradas (`feriados_nacionais_excluidos`).
+- **IAP isolado:** só o módulo de autoconhecimento o calcula. Um teste estático impede o uso em carreira, IEM, Evolution, equipes e provas.
+- **Reset da demonstração por evidências:** marcador de ambiente ou, numa base legada, todos os usuários com as senhas e os nomes fictícios. Antes de apagar, guarda uma cópia (`VACUUM INTO`) e mantém as 3 mais recentes.
+- **Chave do backup:** o sistema não cria uma chave nova quando já existem backups, porque isso impediria abri-los. A ferramenta `chave_backup.js` nunca sobrescreve uma chave nem aceita caminhos.

@@ -5,6 +5,8 @@ Gerado em **05/12/2026**, a partir da conversa no claude.ai (16/11 a 05/12/2026)
 
 ---
 
+> **Atualização (06/12/2026):** a plataforma chegou à **Plataforma Mundial 1.0 RC1**, uma versão candidata para homologação que não autoriza a produção. Para retomar rápido, leia **`docs/HANDOFF.md`**.
+>
 > **Atualização (05/12/2026, Claude Code):** a escala está na **2.36** (branch local `v2.36-plataforma`) e foi criada a **Plataforma Mundial BETA 0.1** em `plataforma/` (gestão de pessoas, férias CLT, competências, Academia, avaliações no quiosque, certificados, alertas). Estado atualizado, como executar e testes: **`docs/STATUS.md`**. Pendências: **`docs/PENDENCIAS.md`**. Nada foi enviado ao GitHub. As seções abaixo descrevem a escala até a 2.35 e continuam válidas como referência das regras.
 
 ## 1. Situação do projeto (em 05/12/2026)

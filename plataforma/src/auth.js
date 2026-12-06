@@ -11,7 +11,11 @@ const MAX_FALHAS = 5, MINUTOS_BLOQUEIO = 15;
 // por aparelho (IP) e por par login+IP, em memória. O bloqueio da conta no banco só ocorre com muitas falhas vindas de vários aparelhos,
 // para que alguém na rede não consiga manter a conta de outra pessoa bloqueada. Login inexistente segue as mesmas regras (não revela existência).
 const MAX_POR_IP = 20, MAX_POR_PAR = MAX_FALHAS, MAX_CONTA = 50, JANELA_MS = MINUTOS_BLOQUEIO * 60e3;
-const limites = { ip: new Map(), par: new Map() };
+const limites = { ip: new Map(), par: new Map(), conhecidos: new Map() };
+// Aparelho compartilhado (revisão RC1, L1): quem já entrou com sucesso deste aparelho nos últimos 30 dias não é barrado pelo limite do
+// aparelho (só pelo próprio limite login+aparelho). Assim, chutes de terceiros num tablet compartilhado não impedem os colegas de entrar.
+const CONHECIDO_MS = 30 * 24 * 3600e3;
+const parConhecido = par => { const t = limites.conhecidos.get(par); return !!(t && Date.now() - t < CONHECIDO_MS); };
 function limiteBloqueado(mapa, k) { const e = mapa.get(k); return !!(e && e.ate > Date.now()); }
 function limiteFalha(mapa, k, max) {
   const agoraMs = Date.now();
@@ -20,10 +24,12 @@ function limiteFalha(mapa, k, max) {
   if (!e || (agoraMs - e.inicio > JANELA_MS && e.ate < agoraMs)) { e = { n: 0, inicio: agoraMs, ate: 0 }; mapa.set(k, e); }
   if (++e.n >= max) { e.ate = agoraMs + JANELA_MS; e.n = 0; e.inicio = agoraMs; }
 }
+// Redefinição de senha pela administração: libera o login em todos os aparelhos e zera os limites dos aparelhos (ação humana auditada).
 function limparLimites(loginNome) {
-  if (!loginNome) { limites.ip.clear(); limites.par.clear(); return; }
+  if (!loginNome) { limites.ip.clear(); limites.par.clear(); limites.conhecidos.clear(); return; }
   const prefixo = String(loginNome).toLowerCase() + '|';
   for (const k of limites.par.keys()) if (k.startsWith(prefixo)) limites.par.delete(k);
+  limites.ip.clear();
 }
 
 function hashSenha(senha) {
@@ -61,7 +67,7 @@ const HASH_FICTICIO = () => (hashFicticio ||= hashSenha('senha-ficticia-para-tem
 function login(db, ctx, loginNome, senha) {
   const ip = String(ctx?.ip || ''), par = String(loginNome || '').toLowerCase() + '|' + ip;
   const msgBloqueio = `Muitas tentativas incorretas. Por segurança, aguarde ${MINUTOS_BLOQUEIO} minutos ou peça à administração para redefinir a senha.`;
-  if (limiteBloqueado(limites.ip, ip) || limiteBloqueado(limites.par, par)) throw erro(429, msgBloqueio);
+  if ((limiteBloqueado(limites.ip, ip) && !parConhecido(par)) || limiteBloqueado(limites.par, par)) throw erro(429, msgBloqueio);
   const u = db.prepare('SELECT * FROM usuarios WHERE login = ?').get(String(loginNome || ''));
   const falhar = () => { limiteFalha(limites.ip, ip, MAX_POR_IP); limiteFalha(limites.par, par, MAX_POR_PAR); throw erro(401, 'Usuário ou senha incorretos.'); };
   if (!u || !u.ativo) { conferirSenha(senha, HASH_FICTICIO()); falhar(); } // mesmo custo (um scrypt) para login inexistente
@@ -74,6 +80,8 @@ function login(db, ctx, loginNome, senha) {
     falhar();
   }
   limites.par.delete(par);
+  if (limites.conhecidos.size > 10000) limites.conhecidos.clear();
+  limites.conhecidos.set(par, Date.now());
   db.prepare('UPDATE usuarios SET falhas = 0, bloqueado_ate = NULL WHERE id = ?').run(u.id);
   return u;
 }

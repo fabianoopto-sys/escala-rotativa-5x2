@@ -301,3 +301,72 @@ test('#30: limite por aparelho e por login+aparelho antes do scrypt; outro apare
   assert.equal(db().prepare("SELECT bloqueado_ate FROM usuarios WHERE login = 'admin'").get().bloqueado_ate, null, 'a conta não fica bloqueada por um único aparelho');
   auth.limparLimites();
 });
+
+// ---------- Terceira rodada da revisão independente ----------
+
+test('R1b alta: importação recusa período sobreposto a outro registrado (não infla o saldo); R1d: férias cancelada também protege o período (sem desalinhamento silencioso)', async () => {
+  const F = require('../src/modulos/ferias'), g = func('Gabi Demo');
+  F.sincronizarPeriodos(db(), g.id);
+  const saldo = () => F.situacaoFuncionario(db(), func('Gabi Demo')).reduce((t, p) => t + (p.completo ? p.saldo : 0), 0);
+  const antes = saldo(), periodos = db().prepare('SELECT * FROM periodos_aquisitivos WHERE funcionario_id = ? ORDER BY inicio').all(g.id);
+  const comFerias = periodos.find(p => db().prepare("SELECT 1 FROM ferias WHERE periodo_id = ?").get(p.id));
+  // Período deslocado 9 meses (cenário da revisão) sobrepõe um período com férias → erro na prévia e nada aplicado.
+  const ini = D.somarMeses(comFerias.inicio, -9), fim = D.somarDias(D.somarMeses(ini, 12), -1);
+  const linhas = [F.COLUNAS_IMPORTACAO.slice(0, 3), [g.nome, D.br(ini), D.br(fim)]];
+  const pr = F.importar(db(), linhas);
+  assert.equal(pr.resumo.erros, 1); assert.match(pr.linhas[0].erros.join(' '), /sobrepõe outro já registrado/);
+  F.importar(db(), linhas, { aplicar: true });
+  assert.equal(db().prepare('SELECT COUNT(*) n FROM periodos_aquisitivos WHERE funcionario_id = ?').get(g.id).n, periodos.length, 'nenhum período novo');
+  assert.equal(saldo(), antes, 'saldo inalterado');
+  // Duas linhas do mesmo arquivo sobrepostas entre si também são recusadas.
+  const r2 = F.importar(db(), [F.COLUNAS_IMPORTACAO.slice(0, 3), ['Carla Demo', '01/01/2010', '31/12/2010'], ['Carla Demo', '01/06/2010', '31/05/2011']]);
+  assert.match(r2.linhas[1].erros.join(' '), /linha 2 do mesmo arquivo/);
+  // R1d: mesmo com o único vínculo de férias cancelado, a correção é recusada (a sincronização mantém o período; aceitar deixaria o período errado sem aviso).
+  const adm = await cliente().entrar('admin', SENHAS_DEMO.admin);
+  const funcao = db().prepare('SELECT funcao_id FROM funcionarios WHERE funcao_id IS NOT NULL LIMIT 1').get().funcao_id;
+  await adm.req('POST', '/api/funcionarios', { nome: 'Otto Revisão Demo', estabelecimento_id: loja('Loja 1'), funcao_id: funcao, admissao: D.somarMeses(D.hoje(), -30) });
+  const o = func('Otto Revisão Demo'); const ps = F.sincronizarPeriodos(db(), o.id);
+  db().prepare("INSERT INTO ferias (id, funcionario_id, periodo_id, inicio, dias, abono_dias, status, criado_em, atualizado_em) VALUES ('fe-canc', ?, ?, ?, 10, 0, 'cancelada', ?, ?)").run(o.id, ps[0].id, D.somarDias(ps[0].fim, 30), D.hoje(), D.hoje());
+  const r = await adm.req('POST', '/api/funcionarios', { id: o.id, admissao: D.somarMeses(o.admissao, -4) });
+  assert.equal(r.status, 409, JSON.stringify(r.dados));
+  assert.equal(func('Otto Revisão Demo').admissao, o.admissao);
+});
+
+test('R1e e R1f: importação substitui só o calculado do mesmo ano; período em curso preservado; um dia em comum aceito', async () => {
+  const F = require('../src/modulos/ferias'), adm = await cliente().entrar('admin', SENHAS_DEMO.admin);
+  const funcao = db().prepare('SELECT funcao_id FROM funcionarios WHERE funcao_id IS NOT NULL LIMIT 1').get().funcao_id;
+  const admissao = D.somarMeses(D.hoje(), -20);
+  await adm.req('POST', '/api/funcionarios', { nome: 'Xavier Revisão Demo', estabelecimento_id: loja('Loja 1'), funcao_id: funcao, admissao });
+  const x = func('Xavier Revisão Demo'), calc = F.sincronizarPeriodos(db(), x.id);
+  assert.equal(calc.length, 2);
+  const ini = D.somarDias(calc[0].inicio, 10), fim = D.somarDias(D.somarMeses(ini, 12), -1);
+  const pr = F.importar(db(), [F.COLUNAS_IMPORTACAO.slice(0, 3), [x.nome, D.br(ini), D.br(fim)]]);
+  assert.equal(pr.resumo.erros, 0, JSON.stringify(pr.linhas[0].erros));
+  F.importar(db(), [F.COLUNAS_IMPORTACAO.slice(0, 3), [x.nome, D.br(ini), D.br(fim)]], { aplicar: true });
+  const depois = F.sincronizarPeriodos(db(), x.id);
+  assert.deepEqual(depois.map(p => p.inicio), [ini, calc[1].inicio], 'importado no lugar do 1º; período em curso mantido');
+  // N7: período curto contido num calculado com início diferente é recusado (somaria saldo); N9: início antes da admissão gera aviso.
+  const dentro = F.importar(db(), [F.COLUNAS_IMPORTACAO.slice(0, 3), [x.nome, D.br(D.somarDias(calc[1].inicio, 30)), D.br(D.somarDias(calc[1].inicio, 150))]]);
+  assert.match(dentro.linhas[0].erros.join(' '), /sobrepõe outro já registrado/);
+  const antes = F.importar(db(), [F.COLUNAS_IMPORTACAO.slice(0, 3), [x.nome, D.br(D.somarMeses(admissao, -24)), D.br(D.somarDias(D.somarMeses(admissao, -12), -1))]]);
+  assert.match(antes.linhas[0].avisos.join(' '), /antes da admissão/);
+  // Convenção "fim = dia do aniversário": um dia em comum entre linhas não é recusado.
+  const r = F.importar(db(), [F.COLUNAS_IMPORTACAO.slice(0, 3), ['Carla Demo', '01/01/2010', '01/01/2011'], ['Carla Demo', '01/01/2011', '01/01/2012']]);
+  assert.equal(r.resumo.erros, 0, JSON.stringify(r.linhas.map(l => l.erros)));
+});
+
+test('L1: aparelho compartilhado — chutes de terceiros não impedem quem já entrou dali; redefinição libera o aparelho', () => {
+  const auth = require('../src/auth'); auth.limparLimites();
+  const tentar = (login, senha, ip) => { try { auth.login(db(), { ip }, login, senha); return 200; } catch (e) { return e.status; } };
+  assert.equal(tentar('hugo', SENHAS_DEMO.hugo, '10.1.1.1'), 200, 'hugo já entrou deste tablet');
+  for (let i = 0; i < 20; i++) tentar('chute' + i, 'errada-123456', '10.1.1.1');
+  assert.equal(tentar('hugo', SENHAS_DEMO.hugo, '10.1.1.1'), 200, 'quem já entrou do aparelho continua entrando');
+  assert.equal(tentar('carla', SENHAS_DEMO.carla, '10.1.1.1'), 429, 'login novo no aparelho bloqueado aguarda');
+  auth.limparLimites('carla');
+  assert.equal(tentar('carla', SENHAS_DEMO.carla, '10.1.1.1'), 200, 'redefinição pela administração libera o aparelho');
+  // L1b: um login válido no meio não zera a contagem do aparelho (o teto de 20 vale para os chutes).
+  auth.limparLimites(); let aceitas = 0;
+  for (let ciclo = 0; ciclo < 3; ciclo++) { for (let i = 0; i < 10; i++) if (tentar('chute' + ciclo + i, 'errada-123456', '10.1.1.2') === 401) aceitas++; tentar('hugo', SENHAS_DEMO.hugo, '10.1.1.2'); }
+  assert.ok(aceitas <= 20, `chutes aceitos pelo aparelho: ${aceitas}`);
+  auth.limparLimites();
+});

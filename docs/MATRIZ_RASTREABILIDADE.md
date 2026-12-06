@@ -119,7 +119,7 @@ Atualizada em 06/12/2026 (BETA 0.8). Serve de fila de trabalho: só conta como c
 | Seção | Requisito | Situação | Evidência |
 |---|---|---|---|
 | §7 | Jornada padrão 08h–18h, 96 min, A 11h–12h36, B 12h36–14h12, 42 h, a partir de 16/12/2026, configurável, sem retroatividade, barras derivadas dos dados | ✅ 🏛️ | N `beta08` (3), E |
-| §8–11 | Auditorias da escala, do cadastro, do histórico e das férias | 🟡 | Cobertas pelas baterias de regressão (escala, `ferias_regras`, `evolution_historico`, `fluxos`); sem auditoria dedicada neste ciclo |
+| §8–11 | Auditorias da escala, do cadastro, do histórico e das férias | ✅ 🏛️ | RC1: N `auditoria_a1` (7) e `revisao_independente` (#2, #8, #9, #22, #31); validação trabalhista das regras de férias continua 🏛️ |
 | §12 | Matriz pedagógica editável (escola/trilha/curso × função/loja/pessoa, vigência, justificativa, 4 aplicações; segmento inexistente nunca obrigatório) | ✅ 🏛️ | N `matriz_pedagogica` (5), E, U |
 | §13 | Hierarquia da Academia | ✅ | N `beta06`, E |
 | §14 | Curso "Excelência no Atendimento Presencial — O Padrão Mundial de Atender" em rascunho; auditoria do banco de questões | ✅ 🏛️ | N `matriz_pedagogica`, `questoes_auditoria` (3) |
@@ -133,6 +133,25 @@ Atualizada em 06/12/2026 (BETA 0.8). Serve de fila de trabalho: só conta como c
 | §37 | Assistente de implantação, separação demonstração × produção | ✅ | N `beta08` (3) |
 | §38 | UX | ✅ | U |
 | §39 | Fluxos integrados 1–9 | ✅ | N `fluxos` (1, 3, 4) e baterias anteriores (2, 5–9) |
-| §41 | Revisão final independente | ⛔ | Não feita neste ciclo |
-| §42 | Navegadores | 🟡 📱 | Chrome automatizado (E, U); Edge 158: 34 telas em 1366 e 390 px, 3 perfis; Firefox e WebKit não executados; aparelhos físicos pendentes |
-| §43 | Central de homologação (iniciadores, reset exclusivo da demonstração, credenciais só na demonstração) | ✅ | N `beta08`; `iniciar_plataforma.bat`, `resetar_demonstracao.bat`, `iniciar_producao.bat` |
+| §41 | Revisão final independente | ✅ | RC1: cinco rodadas por agente separado; achados classificados e corrigidos (`RELATORIO_AUDITORIA.md` §4); N `revisao_independente` |
+| §42 | Navegadores | ✅ 📱 | RC1: fluxo completo (E, 203 verificações) e UX (681/0) em Chromium 159, Chrome 158, Edge 158, Firefox 159 e WebKit 27.2 (`testes/plataforma_navegadores.py`). WebKit ≠ Safari; aparelhos físicos pendentes |
+| §43 | Central de homologação (iniciadores, reset exclusivo da demonstração, credenciais só na demonstração) | ✅ | N `beta08`, `lancadores` (6); `iniciar_plataforma.bat`, `resetar_demonstracao.bat`, `iniciar_producao.bat` |
+
+## Ciclo RC1 — comando de conclusão (§1–§15)
+
+| Seção | Requisito | Situação | Evidência |
+|---|---|---|---|
+| §1 | Auditoria A1 (escala, cadastro, histórico, férias) | ✅ 🏛️ | N `auditoria_a1` (7); interpretação trabalhista não inventada (PENDÊNCIAS 1, 28, 48, 58) |
+| §2 | A2: Chromium, Chrome, Edge, Firefox e WebKit com fluxos completos e versões registradas | ✅ 📱 | `testes/plataforma_navegadores.py` → `testes/capturas/navegadores.json`; 203/203 em cada um |
+| §3 | A3: revisão independente, classificação, correção e nova revisão | ✅ | `RELATORIO_AUDITORIA.md` §4; N `revisao_independente` |
+| §4 | Banco de questões reescrito, auditado e versionado | ✅ 🏛️ | 123 questões; `auditar_questoes.js`: 0 erros, 0 alertas; versão anterior preservada; aprovação pedagógica pendente |
+| §5 | Geração de provas com controle de exposição | ✅ | N `questoes_auditoria` (repetição e exposição) |
+| §6 | Marco Zero e autoconhecimento preservados; IAP fora de classificação, remuneração, promoção e disciplina | ✅ | N `autoconhecimento` (independência, painel sem ranking) |
+| §7 | Procedimento da chave de backup; chave errada, backup corrompido, restauração interrompida e reversão | ✅ 🏛️ | N `backup`; `ferramentas/chave_backup.js`; `INSTALACAO.md` §7.1; guarda física 🏛️ |
+| §8 | Windows Server 2016 com fontes oficiais | 🟡 🏛️ | `INSTALACAO.md` §11: sem compatibilidade declarada; recomendação de não usar em produção |
+| §9 | Lançadores: porta ocupada, base danificada/incompatível, separação de ambientes, reset com evidências | ✅ | N `lancadores` (6), `beta08` |
+| §10 | Concorrência com operações de escrita | ✅ | N `carga_escrita`; `ferramentas/carga_escrita.js` (paralelismo 20 e 60, integridade ok) |
+| §11 | Parâmetros provisórios só para desenvolvimento | ✅ 🏛️ | Marcados como provisórios na interface; PENDÊNCIAS 17–33, 48 |
+| §12 | Roteiro único de homologação A–G | ✅ | `ROTEIRO_HOMOLOGACAO.md` |
+| §13 | Revisão da matriz | ✅ | Este documento |
+| §14 | Bateria completa | ✅ | `RELATORIO_AUDITORIA.md` §2 |

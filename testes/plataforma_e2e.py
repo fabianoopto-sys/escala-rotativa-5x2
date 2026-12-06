@@ -73,7 +73,7 @@ def main():
             print("Administração")
             entrar(pg, "admin")
             checar(pg.is_visible(".demo-faixa"), "faixa de DEMONSTRAÇÃO visível")
-            checar("BETA" in pg.inner_text(".selo-versao"), "selo BETA no cabeçalho")
+            checar("RC1" in pg.inner_text(".selo-versao"), "selo da versão (1.0 RC1) no cabeçalho")
             ids = percorrer(pg, "admin")
             checar(len(ids) >= 13, f"admin vê os módulos ({len(ids)})")
             pg.goto(BASE + "/#painel"); pg.wait_for_selector(".kpi")
