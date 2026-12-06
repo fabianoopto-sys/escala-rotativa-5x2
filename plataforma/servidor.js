@@ -14,7 +14,9 @@ function iniciar({ porta = 8080, host = '127.0.0.1', arquivoBanco, demo = false,
   const db = abrir(arquivoBanco);
   if (demo && !db.prepare('SELECT 1 FROM empresas LIMIT 1').get()) require('./seed/demo').popular(db);
   require('./src/modulos/academia_estrutura').garantirEstrutura(db); // escolas, modelos e organização dos materiais existentes (idempotente)
+  { const AC = require('./src/modulos/autoconhecimento'); AC.garantirInstrumento(db); AC.garantirUnidade(db); } // autoconhecimento: instrumento e unidade em RASCUNHO
   if (demo) require('./seed/demo').prepararAcademiaDemo(db);       // somente demonstração (dados fictícios)
+  if (demo) require('./seed/demo').prepararAutoconhecimentoDemo(db); // cenários fictícios do Meu Espelho Profissional
   const dirDados = arquivoBanco === ':memory:' ? null : path.dirname(arquivoBanco);
   const https = process.env.HTTPS === '1';
   const servidor = http.createServer(criarManipulador({ roteador: criarRotas(), raizPublica: path.join(__dirname, 'publico'), https,

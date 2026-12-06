@@ -95,8 +95,12 @@ test('fluxo do quiosque: autoavaliação → prova → correção → plano → 
   const est = await q.req('GET', '/api/quiosque/estado');
   assert.equal(est.status, 200); assert.equal(est.dados.nome, 'Carla');
   assert.equal((await q.req('POST', '/api/quiosque/prova/iniciar')).status, 409, 'prova bloqueada antes da autoavaliação');
-  const auto = est.dados.competencias.map((c, i) => i === 0 ? { competencia_id: c.id, nao_sei: true } : { competencia_id: c.id, nivel: 3 });
-  assert.equal((await q.req('POST', '/api/quiosque/autoavaliacao', { itens: auto })).status, 200);
+  // Com o instrumento da Metodologia de Autoconhecimento aprovado (demonstração), a etapa usa o novo questionário (imutável após o envio).
+  const ak = est.dados.autoconhecimento;
+  assert.ok(ak && ak.ativo, 'quiosque usa o instrumento aprovado');
+  const resp = Object.fromEntries(ak.competencias.flatMap(c => c.itens.map((it, i) => [it.id, i === 0 ? 'sem_oportunidade' : 3])));
+  assert.equal((await q.req('POST', '/api/quiosque/autoconhecimento', { respostas: resp })).status, 200);
+  assert.equal((await q.req('POST', '/api/quiosque/autoconhecimento', { respostas: resp })).status, 409, 'sem alteração retroativa');
   const ini = await q.req('POST', '/api/quiosque/prova/iniciar');
   assert.equal(ini.status, 200);
   const txt = JSON.stringify(ini.dados);

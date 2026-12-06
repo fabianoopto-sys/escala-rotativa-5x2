@@ -248,4 +248,89 @@ function prepararAcademiaDemo(db) {
   gravarConfig(db, 'acad_demo_v1', { em: new Date().toISOString() });
 }
 
-module.exports = { popular, prepararAcademiaDemo, SENHAS_DEMO };
+// Metodologia de Autoconhecimento (somente DEMONSTRAÇÃO, dados fictícios): aprova o instrumento como "Demonstração" e monta cenários
+// completos — percepção alinhada, confiança acima do desempenho, potencial pouco reconhecido, desempenho elevado com reautoavaliação
+// e medalha, e um caso misto (diferenças positivas e negativas). A unidade de conteúdo continua em RASCUNHO (aprovação pedagógica).
+function prepararAutoconhecimentoDemo(db) {
+  const { obterConfig, gravarConfig, json: J } = require('../src/db');
+  if (obterConfig(db, 'auto_demo_v1', null)) return;
+  const AC = require('../src/modulos/autoconhecimento'), AR = require('../src/modulos/autoconhecimento_regras');
+  const base = require('../conteudo'), hoje = D.hoje(), ts = d => `${d}T14:00:00.000Z`;
+  const instr = db.prepare("SELECT * FROM auto_instrumentos WHERE status = 'rascunho' ORDER BY versao LIMIT 1").get();
+  if (!instr) return;
+  AC.aprovarInstrumento(db, instr.id, { papel: 'admin', nome: 'Demonstração (dados fictícios)' });
+  const itensInstr = J(instr.itens, []);
+  const adminId = db.prepare("SELECT id FROM usuarios WHERE login = 'admin'").get().id;
+  const gerente = db.prepare("SELECT id FROM usuarios WHERE login = 'gerente1'").get().id;
+  const idDe = n => db.prepare('SELECT id FROM funcionarios WHERE nome = ?').get(n + ' Demo')?.id;
+  const P = AC.parametros(db), lv = x => x == null ? 3 : Math.max(1, Math.min(5, Math.round(x / 25) + 1));
+  const ck = base.checklistAtendimento.itens, { idDe: compDe } = AC.codigos(db);
+  const observar = (fid, tipo, data, nivelPorComp) => {
+    const itens = ck.map((it, i) => {
+      const p = nivelPorComp(it.competencia), x = ((i * 37 + fid.charCodeAt(1)) % 100) / 100;
+      const resultado = x < p ? 'atende' : x < p + 0.15 ? 'parcial' : 'nao_atende';
+      return { id: it.id, texto: it.tema, competencia_id: compDe[it.competencia], resultado, evidencia: resultado === 'atende' ? '' : 'Observação fictícia de demonstração.' };
+    });
+    db.prepare("INSERT INTO avaliacoes_observadas (id, funcionario_id, tipo, avaliador_id, itens, observacoes, ciclo, status, criada_em, concluida_em) VALUES (?,?,?,?,?,?,?,'concluida',?,?)")
+      .run(novoId(), fid, tipo, tipo === 'gerencia' ? gerente : adminId, JSON.stringify(itens), 'Avaliação fictícia de demonstração (autoconhecimento).', data.slice(0, 4), ts(data), ts(data));
+  };
+  const autoav = (fid, tipo, data, respostaPara) => {
+    const f = db.prepare('SELECT * FROM funcionarios WHERE id = ?').get(fid), comps = AC.aplicaveis(db, f), cods = new Set(comps.map(c => c.codigo));
+    const resp = {}; for (const it of itensInstr.filter(i => cods.has(i.competencia))) resp[it.id] = respostaPara(it);
+    db.prepare("INSERT INTO auto_avaliacoes (id, funcionario_id, instrumento_id, tipo, estabelecimento_id, funcao_id, competencias, respostas, status, antes_marco_zero, iniciada_em, enviada_em) VALUES (?,?,?,?,?,?,?,?,'enviada',?,?,?)")
+      .run(novoId(), fid, instr.id, tipo, f.estabelecimento_id, f.funcao_id, JSON.stringify(comps.map(c => c.id)), JSON.stringify(resp), tipo === 'inicial' ? 1 : 0, ts(data), ts(data));
+  };
+  const icpPorCod = (fid, de, ate, primeiras) => {
+    const f = db.prepare('SELECT * FROM funcionarios WHERE id = ?').get(fid), ev = AC.evidencias(db, fid, { de, ate, primeiras }), r = {};
+    for (const c of AC.aplicaveis(db, f)) r[c.codigo] = AR.icp(ev.get(c.id) || {}, AR.pesosPara(P, { competenciaId: c.id, funcaoId: f.funcao_id, codigo: c.codigo }).pesos, P).valor;
+    return r;
+  };
+  const feedback = (fid, data, ciente) => {
+    const e = AC.espelho(db, fid, { visao: 'lideranca', hoje: data });
+    const l = e.linhas.filter(x => x.diferenca != null).sort((a, b) => Math.abs(b.diferenca) - Math.abs(a.diferenca))[0] || e.linhas[0];
+    const prazo = D.somarDias(data, 20), fb = AR.feedback(l, { P, prazo, proximaAvaliacao: e.proximaAvaliacao, evidencias: l.evidencias });
+    const id = novoId(), ag = novoId();
+    db.prepare("INSERT INTO agendamentos (id, funcionario_id, tipo, titulo, inicio, fim, status, referencia, motivo, criado_em) VALUES (?,?,'acompanhamento',?,?,?,?,?,?,?)")
+      .run(ag, fid, `Acompanhamento do feedback — ${l.competencia}`, `${prazo}T09:00`, `${prazo}T09:30`, prazo < hoje ? 'realizado' : 'agendado', 'feedback:' + id, prazo < hoje ? 'Acompanhamento fictício realizado: prática revisada com a gerência.' : null, ts(data));
+    db.prepare('INSERT INTO auto_feedbacks (id, funcionario_id, autor_id, competencia_id, tipo, partes, acoes, dados, prazo, proxima_avaliacao, metodologia_versao, agendamento_id, registrado_em, ciencia_em) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)')
+      .run(id, fid, gerente, l.competencia_id, fb.tipo, JSON.stringify(fb.partes), JSON.stringify(AR.recomendacoes([l])[0]?.acoes || []), JSON.stringify({ linha: { auto: l.auto?.valor ?? null, icp: l.icp?.valor ?? null, diferenca: l.diferenca }, icpMedio: e.icpMedio }),
+        prazo, e.proximaAvaliacao, P.versao, ag, ts(data), ciente ? ts(D.somarDias(data, 1)) : null);
+  };
+  const reflexao = (fid, data, momento, ref, pergunta, resposta) => db.prepare('INSERT INTO auto_reflexoes (id, funcionario_id, momento, referencia, pergunta, resposta, registrado_em) VALUES (?,?,?,?,?,?,?)').run(novoId(), fid, momento, ref, pergunta, resposta, ts(data));
+  const antesDe = d => d && d < hoje ? d : null;
+  // [nome, prática, liderança, perfil] — perfil: alinhada | acima | abaixo | misto | elevado
+  const cenarios = [['Bruno', 0.85, 0.85, 'elevado'], ['Diego', 0.75, 0.7, 'alinhada'], ['Fábio', 0.45, 0.5, 'acima'], ['Gabi', 0.85, 0.8, 'abaixo'], ['Joana', 0.65, 0.6, 'alinhada'], ['Otávio', null, null, 'misto']];
+  for (const [nome, pp, pl, perfil] of cenarios) {
+    const fid = idDe(nome); if (!fid) continue;
+    const diag = db.prepare("SELECT substr(MIN(finalizada_em), 1, 10) d FROM provas WHERE funcionario_id = ? AND tipo = 'diagnostica' AND status = 'finalizada'").get(fid).d;
+    if (!diag) continue;
+    const dIni = D.somarDias(diag, -3), dObs = D.somarDias(diag, 5);
+    const nivel = perfil === 'misto' ? (c => ['AP01', 'AP02', 'AP03', 'AP04', 'AP05'].includes(c) ? 0.92 : 0.25) : (() => pp);
+    observar(fid, 'pratica', dObs, nivel); observar(fid, 'gerencia', D.somarDias(dObs, 1), perfil === 'misto' ? nivel : () => pl);
+    const ic = icpPorCod(fid, dIni, hoje, true);
+    const ajuste = { alinhada: 0, elevado: 0, acima: 2, abaixo: -2, misto: null }[perfil];
+    autoav(fid, 'inicial', dIni, it => {
+      if (perfil === 'abaixo' && it.competencia === 'AP08') return 'sem_oportunidade';
+      if (it.dimensao === 'confianca') return perfil === 'acima' ? 5 : perfil === 'abaixo' ? 2 : 3;
+      return ajuste == null ? 3 : Math.max(1, Math.min(5, lv(ic[it.competencia]) + ajuste));
+    });
+    if (perfil === 'acima' || perfil === 'abaixo') feedback(fid, D.somarDias(dObs, 3), perfil === 'abaixo');
+    if (perfil === 'elevado') {
+      const dFb = D.somarDias(dObs, 3); feedback(fid, dFb, true);
+      reflexao(fid, D.somarDias(dFb, 2), 'apos_feedback', 'demo-fb', 'O que descobriu durante o estudo?', 'Percebi que faço perguntas abertas, mas nem sempre confirmo o entendimento com o cliente (reflexão fictícia).');
+      reflexao(fid, D.somarDias(dFb, 9), 'apos_pratica', 'demo-pratica', 'O que já consegue aplicar com maior segurança?', 'Resumo a necessidade do cliente antes de mostrar opções (reflexão fictícia).');
+      const reav = db.prepare("SELECT substr(MIN(finalizada_em), 1, 10) d FROM provas WHERE funcionario_id = ? AND tipo <> 'diagnostica' AND status = 'finalizada'").get(fid).d;
+      const dRe = antesDe(reav && D.somarDias(reav, -2));
+      if (dRe && dRe > D.somarDias(dFb, 10)) {
+        const icAtual = icpPorCod(fid, null, dRe, false);
+        autoav(fid, 'reautoavaliacao', dRe, it => it.dimensao === 'confianca' ? 4 : Math.max(1, lv(icAtual[it.competencia]) - (it.competencia === 'AP04' ? 1 : 0)));
+        const dPos = antesDe(D.somarDias(reav, 2)) || D.somarDias(hoje, -1);
+        observar(fid, 'gerencia', D.somarDias(reav, 1) < hoje ? D.somarDias(reav, 1) : D.somarDias(hoje, -1), () => 0.92);
+        observar(fid, 'pratica', dPos, () => 0.95);
+      }
+    }
+  }
+  gravarConfig(db, 'auto_demo_v1', { em: new Date().toISOString() });
+}
+
+module.exports = { popular, prepararAcademiaDemo, prepararAutoconhecimentoDemo, SENHAS_DEMO };

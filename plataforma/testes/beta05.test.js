@@ -246,7 +246,7 @@ test('agenda: cria proposta (sem confirmar automaticamente), recusa conflito, co
   assert.equal(AG.lembretes(db(), { origem: 'atividade', id: a.id, tipo: 'feedback', titulo: a.titulo, inicio: a.inicio, pessoas: [p, r] }), 0, 'reenvio não duplica');
   // Reagendar: motivo obrigatório; histórico; lembretes antigos cancelados; aviso de alteração; volta a "proposta".
   assert.equal((await c.req('POST', `/api/agenda/atividades/${a.id}/reagendar`, {})).status, 400);
-  const re = await c.req('POST', `/api/agenda/atividades/${a.id}/reagendar`, { motivo: 'Reunião da loja (fictício)', a_partir_de: D.somarDias(D.hoje(), 20) });
+  const re = await c.req('POST', `/api/agenda/atividades/${a.id}/reagendar`, { motivo: 'Reunião da loja (fictício)', a_partir_de: D.somarDias(a.inicio.slice(0, 10), 7) });
   assert.equal(re.status, 200, JSON.stringify(re.dados));
   assert.notEqual(re.dados.inicio, a.inicio); assert.equal(re.dados.alteracoes.length, 1); assert.equal(re.dados.status, 'proposta');
   assert.ok(db().prepare("SELECT COUNT(*) n FROM notificacoes WHERE chave LIKE ? AND status = 'cancelada'").get(`ag5:atividade:${a.id}:${a.inicio}:%`).n >= 1);

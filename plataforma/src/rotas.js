@@ -26,6 +26,8 @@ const carreira = require('./modulos/carreira_regras');
 const evolution = require('./modulos/evolution');
 const ER = require('./modulos/evolution_regras');
 const conteudoBase = require('../conteudo');
+const AC = require('./modulos/autoconhecimento');
+const ACR = require('./modulos/autoconhecimento_regras');
 const path = require('node:path');
 
 const ADM = auth.exigir('admin'), GES = auth.exigir('admin', 'gerente'), AVA = auth.exigir('admin', 'gerente', 'avaliador'), TODOS = auth.exigir();
@@ -323,6 +325,7 @@ function criarRotas() {
     if (!['pratica', 'gerencia'].includes(c.tipo)) throw erro(400, 'Tipo inválido.');
     if (!Array.isArray(c.itens) || !c.itens.length) throw erro(400, 'Preencha os critérios observados.');
     for (const it of c.itens) if (it.resultado && !['atende', 'parcial', 'nao_atende', 'nao_observado'].includes(it.resultado)) throw erro(400, 'Resultado de critério inválido.');
+    const idComp = AC.codigos(ctx.db).idDe; c.itens = c.itens.map(it => it.competencia_id ? it : { ...it, competencia_id: idComp[(conteudoBase.checklistAtendimento.itens.find(x => x.id === it.id) || {}).competencia] || undefined });
     const id = c.id || novoId(), concluir = !!c.concluir;
     if (concluir && c.itens.some(i => ['parcial', 'nao_atende'].includes(i.resultado) && !String(i.evidencia || '').trim())) throw erro(400, 'Registre a evidência dos critérios parcialmente atendidos ou não atendidos.');
     ctx.db.prepare(`INSERT INTO avaliacoes_observadas (id, funcionario_id, tipo, avaliador_id, itens, observacoes, ciclo, status, criada_em, concluida_em) VALUES (?,?,?,?,?,?,?,?,?,?)
@@ -481,6 +484,7 @@ function criarRotas() {
       .run(novoId(), ctx.funcionarioId, q.metodologia, q.versao, JSON.stringify(resp), avaliacao.ciclo(), agora());
     return { salvo: true, perfil: conteudoBase.resumoEstilos(resp) };
   });
+  r.post('/api/quiosque/autoconhecimento', QUI, ctx => { const res = AC.salvarAutoavaliacao(ctx.db, ctx.funcionarioId, ctx.corpo.respostas, { enviar: ctx.corpo.enviar !== false }); log(ctx, 'autoavaliacao_' + res.status, 'funcionario', ctx.funcionarioId, { tipo: res.tipo }); return res; });
   r.post('/api/quiosque/encerrar', QUI, ctx => {
     ctx.db.prepare('UPDATE sessoes_avaliacao SET encerrada_em = ? WHERE id = ?').run(agora(), ctx.sessao.sessao_avaliacao_id);
     auth.encerrarSessao(ctx.db, ctx); return { ok: true };
@@ -496,6 +500,31 @@ function criarRotas() {
   });
   r.get('/api/meu/conteudos/:id', FUNC, ctx => { const c = ctx.db.prepare("SELECT id, titulo, tipo, corpo, url, minutos, arquivo_id, objetivos, referencias FROM conteudos WHERE id = ? AND status = 'aprovado'").get(ctx.params.id); if (!c) throw erro(404, 'Conteúdo não disponível.');
     return { ...c, arquivo: c.arquivo_id ? ctx.db.prepare('SELECT id, nome, mime FROM acad_arquivos WHERE id = ?').get(c.arquivo_id) : null }; });
+  // Metodologia Mundial de Autoconhecimento — Meu Espelho Profissional (dados individuais protegidos).
+  const filtrosEspelho = q => ({ competencia_id: q.competencia_id || null, escola_id: q.escola_id || null, curso_id: q.curso_id || null, de: q.de || null, ate: q.ate || null });
+  r.get('/api/meu/espelho', FUNC, ctx => AC.espelho(ctx.db, ctx.usuario.funcionario_id, { visao: 'funcionario', filtros: filtrosEspelho(ctx.query) }));
+  r.get('/api/meu/espelho/historico', FUNC, ctx => AC.historico(ctx.db, ctx.usuario.funcionario_id, { visao: 'funcionario', competencia_id: ctx.query.competencia_id || null }));
+  r.get('/api/meu/autoavaliacao', FUNC, ctx => AC.questionario(ctx.db, ctx.usuario.funcionario_id));
+  r.put('/api/meu/autoavaliacao', FUNC, ctx => AC.salvarAutoavaliacao(ctx.db, ctx.usuario.funcionario_id, ctx.corpo.respostas, { enviar: false }));
+  r.post('/api/meu/autoavaliacao', FUNC, ctx => { const res = AC.salvarAutoavaliacao(ctx.db, ctx.usuario.funcionario_id, ctx.corpo.respostas, { enviar: true }); log(ctx, 'autoavaliacao_enviada', 'funcionario', ctx.usuario.funcionario_id, { tipo: res.tipo }); return res; });
+  r.post('/api/meu/reflexoes', FUNC, ctx => AC.registrarReflexao(ctx.db, ctx.usuario.funcionario_id, ctx.corpo));
+  r.post('/api/meu/feedbacks/:id/ciencia', FUNC, ctx => AC.cienciaFeedback(ctx.db, ctx.usuario.funcionario_id, ctx.params.id));
+  r.post('/api/meu/espelho/revisao', FUNC, ctx => {
+    const t = String(ctx.corpo.texto || '').trim(); if (t.length < 10) throw erro(422, 'Explique o que gostaria de esclarecer ou revisar (mínimo de 10 caracteres).');
+    const comp = ctx.corpo.competencia_id ? ctx.db.prepare('SELECT nome FROM competencias WHERE id = ?').get(ctx.corpo.competencia_id)?.nome : null;
+    const id = novoId(); ctx.db.prepare('INSERT INTO solicitacoes_revisao (id, funcionario_id, prova_id, texto, criada_em) VALUES (?,?,?,?,?)').run(id, ctx.usuario.funcionario_id, null, `[Meu Espelho Profissional${comp ? ' — ' + comp : ''}] ${t.slice(0, 1500)}`, agora());
+    log(ctx, 'revisao_solicitada', 'funcionario', ctx.usuario.funcionario_id, { origem: 'espelho' }); return { id };
+  });
+  r.get('/api/desenvolvimento/painel', GES, ctx => AC.painel(ctx.db, { lojaIds: lojasEscopo(ctx), funcaoId: ctx.query.funcao_id || null, competenciaId: ctx.query.competencia_id || null, de: ctx.query.de || null, ate: ctx.query.ate || null }));
+  r.get('/api/funcionarios/:id/espelho', GES, ctx => { escopoFunc(ctx, ctx.params.id); log(ctx, 'espelho_consultado', 'funcionario', ctx.params.id); return AC.espelho(ctx.db, ctx.params.id, { visao: 'lideranca', filtros: filtrosEspelho(ctx.query) }); });
+  r.get('/api/funcionarios/:id/espelho/historico', GES, ctx => { escopoFunc(ctx, ctx.params.id); return AC.historico(ctx.db, ctx.params.id, { visao: 'lideranca', competencia_id: ctx.query.competencia_id || null }); });
+  r.get('/api/funcionarios/:id/feedback/previa', GES, ctx => { escopoFunc(ctx, ctx.params.id); return AC.previaFeedback(ctx.db, ctx.params.id, ctx.query.competencia_id); });
+  r.post('/api/funcionarios/:id/feedbacks', GES, ctx => { escopoFunc(ctx, ctx.params.id); const res = AC.registrarFeedback(ctx.db, ctx.params.id, ctx.usuario, ctx.corpo); log(ctx, 'feedback_registrado', 'funcionario', ctx.params.id, { tipo: res.tipo }); return res; });
+  r.post('/api/funcionarios/:id/feedbacks/:fb/acompanhamento', GES, ctx => { escopoFunc(ctx, ctx.params.id); const res = AC.registrarAcompanhamento(ctx.db, ctx.params.id, ctx.params.fb, ctx.corpo.texto); log(ctx, 'acompanhamento_registrado', 'funcionario', ctx.params.id); return res; });
+  r.get('/api/autoconhecimento/parametros', GES, ctx => ({ parametros: AC.parametros(ctx.db), padrao: ACR.PARAMETROS_PADRAO, componentes: ACR.COMPONENTES }));
+  r.put('/api/autoconhecimento/parametros', ADM, ctx => { const p = AC.salvarParametros(ctx.db, ctx.corpo); log(ctx, 'parametros_autoconhecimento', 'config', 'autoconhecimento', { versao: p.versao }); return p; });
+  r.get('/api/autoconhecimento/instrumentos', GES, ctx => AC.instrumentos(ctx.db));
+  r.post('/api/autoconhecimento/instrumentos/:id/aprovar', ADM, ctx => { const res = AC.aprovarInstrumento(ctx.db, ctx.params.id, ctx.usuario); log(ctx, 'instrumento_aprovado', 'auto_instrumento', ctx.params.id); return res; });
   // BETA 0.6: Minha Academia (somente aprovado e aplicável à função) e progresso de estudo autodeclarado.
   r.get('/api/meu/academia', FUNC, ctx => require('./modulos/academia_estrutura').experiencia(ctx.db, ctx.usuario.funcionario_id));
   r.post('/api/meu/academia/progresso', FUNC, ctx => require('./modulos/academia_estrutura').registrarProgresso(ctx.db, ctx.usuario.funcionario_id, ctx.corpo.no_id, ctx.corpo.status));

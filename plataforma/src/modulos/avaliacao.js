@@ -58,6 +58,7 @@ function iniciarProva(db, provaId, funcionarioId) {
   if (p.status === 'agendada') throw erro(409, `Esta prova estará disponível em ${D.br(p.disponivel_em)}.`);
   if (p.status === 'finalizada') throw erro(409, 'Esta prova já foi finalizada.');
   if (p.status === 'cancelada') throw erro(409, 'Prova cancelada.');
+  if (p.status === 'disponivel') require('./autoconhecimento').exigirParaProva(db, funcionarioId, p.tipo); // autoavaliação antes da avaliação (instrumento aprovado)
   if (p.status === 'disponivel') db.prepare("UPDATE provas SET status = 'em_andamento', iniciada_em = ? WHERE id = ? AND status = 'disponivel'").run(agora(), p.id);
   const respostas = Object.fromEntries(db.prepare('SELECT item, resposta FROM respostas WHERE prova_id = ?').all(p.id).map(r => [r.item, json(r.resposta)]));
   return { id: p.id, modulo: p.modulo, itens: P.visaoPublica(json(p.itens, [])), respostas }; // nunca inclui gabarito
@@ -235,7 +236,15 @@ function estadoQuiosque(db, sessao) {
   const reqs = CR.requisitosEfetivos(f, dc.requisitos, dc.individuais).filter(r => r.classificacao !== 'nao_aplicavel');
   const comps = (reqs.length ? reqs.map(r => r.competencia_id) : dc.competencias.map(c => c.id)).map(id => dc.competencias.find(c => c.id === id)).filter(Boolean);
   const feitas = db.prepare('SELECT competencia_id FROM autoavaliacoes WHERE funcionario_id = ? AND ciclo = ?').all(f.id, ciclo()).map(r => r.competencia_id);
-  const prova = s.prova_id ? db.prepare('SELECT id, status, modulo FROM provas WHERE id = ?').get(s.prova_id) : null;
+  const prova = s.prova_id ? db.prepare('SELECT id, status, modulo, tipo FROM provas WHERE id = ?').get(s.prova_id) : null;
+  // Metodologia de Autoconhecimento: com instrumento aprovado, a etapa de autoavaliação usa o novo instrumento (imutável após o envio).
+  const AC = require('./autoconhecimento');
+  if (AC.instrumentoAprovado(db)) {
+    let necessaria = false;
+    try { AC.exigirParaProva(db, f.id, prova?.tipo || 'diagnostica'); } catch { necessaria = true; }
+    const q = necessaria ? AC.questionario(db, f.id) : null;
+    return { nome: f.nome.split(' ')[0], etapas: json(s.etapas, []), autoavaliacaoFeita: !necessaria, autoconhecimento: necessaria ? q : null, prova, competencias: [], niveis: CR.NIVEIS };
+  }
   return { nome: f.nome.split(' ')[0], etapas: json(s.etapas, []), autoavaliacaoFeita: comps.length > 0 && comps.every(c => feitas.includes(c.id)),
     competencias: comps.map(c => ({ id: c.id, nome: c.nome, descricao: c.descricao })), prova, niveis: CR.NIVEIS };
 }
