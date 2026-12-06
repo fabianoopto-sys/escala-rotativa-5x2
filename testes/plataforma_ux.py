@@ -65,8 +65,8 @@ MEDIR = r"""(toque) => {
 TRANSITORIO = """window.__trans = 0; new MutationObserver(rs => { if (!rs.some(r => [...r.addedNodes].some(n => n.nodeType === 1 && (n.matches?.('.tabela-rolagem') || n.querySelector?.('.tabela-rolagem'))))) return;
   for (const t of document.querySelectorAll('.tabela-rolagem')) if (t.offsetParent) window.__trans = Math.max(window.__trans, t.scrollWidth - t.clientWidth); }).observe(document, { childList: true, subtree: true });"""
 TELAS = {"admin": ["painel", "alertas", "funcionarios", "ferias", "competencias", "equipes", "academia", "avaliacoes", "treinamentos", "agenda", "certificados", "comunicacao", "integracoes", "relatorios", "sistema", "academia_estrutura", "agenda?visao=grade",
-                   "evolution", "coletivo", "lideranca", "evolution_config"],
-         "gerente1": ["painel", "funcionarios", "ferias", "avaliacoes", "agenda", "evolution", "lideranca", "coletivo", "academia_estrutura", "agenda?visao=grade"], "avaliador": ["painel", "funcionarios", "avaliacoes", "coletivo"], "carla": ["meu", "aprender", "coletivo"]}
+                   "evolution", "coletivo", "lideranca", "evolution_config", "desenvolvimento"],
+         "gerente1": ["painel", "funcionarios", "ferias", "avaliacoes", "agenda", "evolution", "lideranca", "coletivo", "academia_estrutura", "agenda?visao=grade", "desenvolvimento"], "avaliador": ["painel", "funcionarios", "avaliacoes", "coletivo"], "carla": ["meu", "aprender", "coletivo", "espelho"]}
 # Telas reauditadas com o seletor global numa loja específica (o consolidado é o padrão do administrador).
 TELAS_LOJA = ["painel", "funcionarios", "ferias", "evolution", "agenda"]
 # Diálogos: (tela, texto do botão que abre)

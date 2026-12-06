@@ -1,7 +1,7 @@
 'use strict';
 // Plataforma Mundial — interface administrativa (SPA por hash, sem bibliotecas).
 const { trocar, api, h, br, brHora, toast, erroTexto, dialogo, etiqueta, detalhe, botaoAcao, tabela, campo, opcoes, icone } = PM;
-const VERSAO = '0.6.0-beta';
+const VERSAO = '0.7.0-beta';
 let EU = null, ESTRUTURA = null;
 const raiz = () => document.getElementById('raiz');
 // Equipes de almoço: rótulo visível A/B (valor interno '1'/'2' preservado por compatibilidade com a Escala 5×2).
@@ -32,6 +32,7 @@ const MENU = [
   { grupo: 'Minha área' },
   { id: 'meu', titulo: 'Meu passaporte', papeis: ['funcionario'] },
   { id: 'aprender', titulo: 'Minha Academia', papeis: ['funcionario'] },
+  { id: 'espelho', titulo: 'Meu Espelho Profissional', papeis: ['funcionario'] },
   { grupo: 'Mundial Gestão', dica: 'Organização e eficiência' },
   { id: 'painel', titulo: 'Painel', papeis: ['admin', 'gerente', 'avaliador'] },
   { id: 'alertas', titulo: 'Central de alertas', papeis: ['admin', 'gerente'] },
@@ -47,6 +48,7 @@ const MENU = [
   { id: 'certificados', titulo: 'Certificados', papeis: ['admin', 'gerente'] },
   { grupo: 'Mundial Intelligence', dica: 'Análise e inteligência gerencial' },
   { id: 'competencias', titulo: 'Matriz de competências', papeis: ['admin', 'gerente'] },
+  { id: 'desenvolvimento', titulo: 'Desenvolvimento profissional', papeis: ['admin', 'gerente'] },
   { id: 'lideranca', titulo: 'Painel de liderança', papeis: ['admin', 'gerente'] },
   { id: 'relatorios', titulo: 'Relatórios', papeis: ['admin', 'gerente'] },
   { grupo: 'Mundial Evolution', dica: 'Motivação, conquistas e evolução coletiva' },
@@ -559,7 +561,7 @@ const TELAS = {
   },
 
   async meu() {
-    const [p, ev] = await Promise.all([api('GET', '/api/meu/passaporte'), api('GET', '/api/evolution/meu').catch(() => null)]);
+    const [p, ev, esp] = await Promise.all([api('GET', '/api/meu/passaporte'), api('GET', '/api/evolution/meu').catch(() => null), api('GET', '/api/meu/espelho').catch(() => null)]);
     const n = ev?.nivel, prox = p.agenda[0];
     const cert = p.certificados.filter(c => c.status === 'emitido').length;
     return [h('h1', {}, `Passaporte de desenvolvimento — ${p.funcionario.nome}`),
@@ -577,6 +579,7 @@ const TELAS = {
           barraProgresso(t.progresso || 0, 'var(--ouro-escuro)'),
           detalhe(`${t.autonomas} com autonomia${t.naoAvaliadas ? ` • ${t.naoAvaliadas} ainda não avaliada(s)` : ''}`))))] : null),
       ev ? evolutionIndividual(ev) : null,
+      typeof cartaoEspelho === 'function' ? cartaoEspelho(esp) : null,
       h('div', { class: 'grade' },
         h('div', { class: 'cartao' }, h('div', { class: 'kpi-rotulo' }, 'Função'), h('div', {}, `${p.funcionario.funcao || '—'} • ${p.funcionario.estabelecimento}`)),
         h('div', { class: 'cartao' }, h('div', { class: 'kpi-rotulo' }, 'Resultado inicial'), h('div', { class: 'kpi' }, p.resultadoInicial ? `${p.resultadoInicial.nota}%` : '—')),
@@ -605,6 +608,7 @@ async function telaFuncionario(id) {
     papel === 'admin' ? h('a', { href: `/api/funcionarios/${f.id}/exportar` }, 'Exportar dados do titular (LGPD)') : null));
   blocos.push(h('div', { class: 'cartao' }, h('h2', {}, 'Avaliação observada'), h('p', { class: 'muted' }, 'Registre somente comportamentos observáveis no atendimento. Nunca avalie aparência, peso, idade ou características pessoais.'),
     h('div', { class: 'linha-acoes' }, h('button', { onclick: () => avaliacaoObservada(f, 'pratica') }, 'Avaliação prática (checklist)'), gestor ? h('button', { onclick: () => avaliacaoObservada(f, 'gerencia') }, 'Avaliação da gerência') : null,
+      gestor ? h('a', { class: 'botao', href: `#desenvolvimento?funcionario=${f.id}` }, 'Espelho profissional') : null,
       h('button', { onclick: () => registrarNivel(f) }, 'Registrar nível de competência'))));
   if (!gestor) return blocos;
   const [comp, situ, plano, carreira, acomp] = await Promise.all([api('GET', `/api/funcionarios/${id}/competencias`), api('GET', `/api/ferias/funcionario/${id}`), api('GET', `/api/funcionarios/${id}/plano`),

@@ -171,7 +171,8 @@ async function verComoFuncionario() {
 // ---------- Minha Academia (funcionário) ----------
 TELAS.aprender = async function () {
   const [e, ev] = await Promise.all([api('GET', '/api/meu/academia'), api('GET', '/api/evolution/meu').catch(() => null)]);
-  return [h('h1', {}, 'Minha Academia'), h('p', { class: 'lema-discreto' }, 'MISSÃO MUNDIAL — “Juntos Somos Mais Fortes, Unidos Somos Invencíveis”'), ...experienciaView(e, { ev })];
+  const esp = await api('GET', '/api/meu/espelho').catch(() => null);
+  return [h('h1', {}, 'Minha Academia'), h('p', { class: 'lema-discreto' }, 'MISSÃO MUNDIAL — “Juntos Somos Mais Fortes, Unidos Somos Invencíveis”'), cartaoEspelho(esp), ...experienciaView(e, { ev })];
 };
 const MOD_NOME = { atendimento: 'Atendimento', cultura: 'Cultura', etica: 'Ética', vendas: 'Vendas', tecnico: 'Técnico', erp: 'ERP e processos', posvenda: 'Pós-venda', lideranca: 'Liderança' };
 const APLIC = { obrigatorio: ['Obrigatório para sua função', 'laranja'], recomendado: ['Recomendado para sua função', 'azul'], opcional: ['Opcional', 'neutro'] };
@@ -206,6 +207,14 @@ function experienciaView(e, { previa = false, ev = null } = {}) {
     ev ? h('section', { class: 'cartao' }, h('h2', {}, 'Medalhas e conquistas'), medalhas.length ? h('ul', { class: 'lista-simples' }, medalhas.map(m => h('li', {}, h('strong', {}, m.nome)))) : h('p', { class: 'muted' }, 'Suas medalhas aparecerão aqui.'),
       h('p', { class: 'detalhe' }, 'Medalhas e níveis do Mundial Evolution. Veja a trajetória completa no '), h('a', { href: '#meu' }, 'Passaporte Profissional')) : null];
 }
+// Atalho para o Meu Espelho Profissional (autoavaliação antes da jornada; resultados individuais protegidos).
+function cartaoEspelho(esp) {
+  if (!esp || !esp.situacao?.ativo) return null;
+  const s = esp.situacao, pend = !s.inicial ? 'Faça a sua autoavaliação inicial antes de começar a jornada.' : s.podeResponder && s.reauto?.pendente ? 'Há uma reautoavaliação aguardando você antes da próxima reavaliação.' : null;
+  return h('section', { class: `cartao ${pend ? 'destaque-reauto' : ''}` }, h('h2', {}, 'Meu Espelho Profissional'),
+    pend ? h('p', {}, pend) : h('p', {}, `Competência demonstrada: ${esp.icpMedio == null ? '—' : String(esp.icpMedio).replace('.', ',')} • Alinhamento (IAP): ${esp.iap?.valor == null ? '—' : String(esp.iap.valor).replace('.', ',')}${esp.iap && !esp.iap.conclusivo ? ' (preliminar)' : ''}`),
+    h('a', { class: 'botao primario', href: '#espelho' }, pend ? 'Responder agora' : 'Abrir meu espelho'));
+}
 function abrirCurso(c, previa) {
   const marcar = async (id, status) => { if (previa) { toast('Pré-visualização: o progresso não é registrado.'); return; } try { await api('POST', '/api/meu/academia/progresso', { no_id: id, status }); toast(status === 'concluida' ? 'Estudo registrado. Continue assim!' : 'Bom estudo!'); d.close(); recarregar(); } catch (e) { toast(erroTexto(e)); } };
   const verMaterial = async m => { if (previa) { toast('Pré-visualização: abra o material pela Academia Mundial.'); return; }
@@ -221,5 +230,6 @@ function abrirCurso(c, previa) {
       a.atividades.length ? h('div', { class: 'detalhe', style: 'flex-basis:100%' }, `Atividades: ${a.atividades.map(x => x.titulo + (x.concluida ? ' (feita)' : '')).join('; ')}`) : null))),
     c.avaliacoes.length ? h('p', { class: 'detalhe' }, `Avaliações do curso: ${c.avaliacoes.map(v => v.titulo).join('; ')} — aplicadas e corrigidas pela equipe (não automáticas).`) : null,
     c.certificacao ? h('p', { class: 'detalhe' }, `Certificação: ${c.certificacao.titulo}. Emitida somente pela administração após aprovação.`) : null,
-    h('p', { class: 'detalhe' }, 'Marcar como estudada registra o seu estudo; não conclui treinamentos nem altera seu nível de competência.')));
+    h('p', { class: 'detalhe' }, 'Marcar como estudada registra o seu estudo; não conclui treinamentos nem altera seu nível de competência.'),
+    !previa && typeof dialogoReflexao === 'function' ? h('div', { class: 'linha-acoes' }, botaoAcao('Reflexão rápida (opcional)', () => dialogoReflexao({ momento: 'apos_conteudo', referencia: 'curso:' + c.id + ':' + new Date().toISOString().slice(0, 10) }))) : null));
 }

@@ -21,7 +21,7 @@ const barraProgresso = (pct, cor) => h('div', { class: 'barra-progresso', role: 
 const S = PM.svg;
 // Ícone próprio de cada medalha (identidade) — o nome escrito sempre acompanha.
 const ICONE_MEDALHA = { guardiao_historia: 'academia', mestre_atendimento: 'estrela', especialista_optico: 'competencias', especialista_joias: 'competencias', mestre_tempo: 'ferias',
-  especialista_home: 'competencias', aprendiz_continuo: 'treinamentos', multiplicador: 'equipes', superacao: 'relatorios', missao_cumprida: 'lideranca', excelencia_coletiva: 'evolution', embaixador_mundial: 'escudo' };
+  especialista_home: 'competencias', aprendiz_continuo: 'treinamentos', multiplicador: 'equipes', superacao: 'relatorios', missao_cumprida: 'lideranca', excelencia_coletiva: 'evolution', embaixador_mundial: 'escudo', autoconhecimento: 'espelho' };
 const caminhoIcone = nome => { const i = PM.icone(nome); return i.firstChild.getAttribute('d'); };
 function discoMedalha(codigo, conquistada) {
   return S('svg', { viewBox: '0 0 64 70', class: `medalha-svg${conquistada ? '' : ' bloqueada'}`, 'aria-hidden': 'true', focusable: 'false' },

@@ -28,9 +28,30 @@ function entrada(msg) {
 
 async function carregar() {
   ESTADO = await api('GET', '/api/quiosque/estado'); PM.definirCsrf(ESTADO.csrf); vigiar();
+  if (!ESTADO.autoavaliacaoFeita && ESTADO.autoconhecimento?.ativo) return autoconhecimento();
   if (ESTADO.etapas.includes('autoavaliacao') && !ESTADO.autoavaliacaoFeita) return autoavaliacao();
   if (ESTADO.prova && ESTADO.prova.status !== 'finalizada') return introProva();
   return fim();
+}
+
+// Metodologia de Autoconhecimento (instrumento aprovado): perguntas sobre comportamentos observáveis; imutável após o envio.
+function autoconhecimento() {
+  const q = ESTADO.autoconhecimento, resp = {};
+  const blocos = q.competencias.flatMap(c => [h('h3', {}, c.nome), ...c.itens.map(it => {
+    const esc = q.escalas[it.dimensao], valores = [...esc.opcoes.map((o, i) => [i + 1, o]), ['sem_oportunidade', q.semOportunidade]];
+    const botoes = valores.map(([v, rot]) => h('button', { type: 'button', class: 'escala-opcao', 'aria-pressed': 'false', onclick: () => { resp[it.id] = v; botoes.forEach((b, i) => { const sel = valores[i][0] === v; b.classList.toggle('marcada', sel); b.setAttribute('aria-pressed', String(sel)); }); } }, rot));
+    return h('div', { class: 'cartao auto-item' }, h('div', { class: 'muted' }, esc.titulo), h('p', { class: 'auto-pergunta' }, it.enunciado), it.exemplo ? h('p', { class: 'muted' }, it.exemplo) : null, h('div', { class: 'escala escala-6' }, botoes));
+  })]);
+  const total = q.competencias.reduce((s, c) => s + c.itens.length, 0);
+  tela(h('h1', {}, `Olá, ${ESTADO.nome}!`), h('h2', {}, q.situacao?.tipo === 'reautoavaliacao' ? 'Etapa 1 — Autoavaliação (percepção atual)' : 'Etapa 1 — Autoavaliação inicial'),
+    h('div', { class: 'aviso' }, q.instrumento.orientacao),
+    ...blocos,
+    h('div', { class: 'cartao' }, h('p', {}, 'Depois de enviada, a autoavaliação fica registrada e não pode ser alterada.'),
+      h('div', { class: 'linha-acoes' }, h('button', { class: 'primario', onclick: async () => {
+        const faltam = total - Object.keys(resp).length;
+        if (faltam) return toast(`Faltam ${faltam} pergunta(s).`);
+        try { await api('POST', '/api/quiosque/autoconhecimento', { respostas: resp, enviar: true }); await carregar(); } catch (e) { toast(erroTexto(e)); }
+      } }, 'Salvar e continuar'))));
 }
 
 function autoavaliacao() {
