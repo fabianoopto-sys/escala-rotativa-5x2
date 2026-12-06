@@ -16,6 +16,7 @@ const SENHAS_DEMO = { admin: 'demo-admin-2026', gerente1: 'demo-gerente-2026', a
 
 function popular(db, { hoje = D.hoje() } = {}) {
   const b = carregarBase(db, { aprovarDemo: true });
+  gravarConfig(db, 'ambiente_base', 'demonstracao'); // marcador: esta base nunca pode ser aberta como produção
   gravarConfig(db, 'comunicacao', { linkBase: 'http://localhost:8080' });
   const anos = (n, extraDias = 0) => D.somarDias(D.somarMeses(hoje, -12 * n), extraDias);
   // [nome, loja, função, admissão, time, mentor, novato, responde pela loja]

@@ -56,3 +56,85 @@ test('disponibilidade usa o padrão provisório só dentro da vigência e nunca 
   const fora = DISP.consultar(db, f.id, '2027-01-05T18:00', '2027-01-05T18:30', { hoje: '2026-12-10' });
   assert.ok(fora.motivos.some(m => /Fora da jornada \(08:00–18:00\)/.test(m)));
 });
+
+// ---------- Implantação inicial e separação demonstração × produção ----------
+const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+const { iniciar } = require('../servidor');
+const IMP = require('../src/modulos/implantacao');
+function clienteHttp(base) {
+  const c = { cookie: '', csrf: '' };
+  c.req = async (m, u, corpo) => { const hd = { ...(c.cookie ? { Cookie: c.cookie } : {}), ...(c.csrf ? { 'X-CSRF': c.csrf } : {}), ...(corpo ? { 'Content-Type': 'application/json' } : {}) };
+    const r = await fetch(base + u, { method: m, headers: hd, body: corpo ? JSON.stringify(corpo) : undefined }); const sc = r.headers.get('set-cookie'); if (sc) c.cookie = sc.split(';')[0];
+    return { status: r.status, dados: await r.json() }; };
+  c.entrar = async (l, s) => { const r = await c.req('POST', '/api/login', { login: l, senha: s }); if (r.status === 200) c.csrf = r.dados.csrf; return r; };
+  return c;
+}
+
+test('implantação: base de produção vazia exige token de uso único; estrutura em rascunho; sem dados nem senhas de demonstração', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pm_imp_'));
+  const app = await iniciar({ porta: 0, arquivoBanco: path.join(dir, 'plataforma.db'), agendador: false, silencioso: true });
+  try {
+    const c = clienteHttp(`http://127.0.0.1:${app.porta}`);
+    assert.deepEqual((await c.req('GET', '/api/implantacao/estado')).dados, { necessaria: true, demo: false });
+    const token = fs.readFileSync(path.join(dir, 'TOKEN_IMPLANTACAO.txt'), 'utf8').split('\n')[1].trim();
+    const corpo = s => ({ token, empresa: { nome: 'Empresa Fictícia' }, lojas: [{ nome: 'Unidade A' }, { nome: 'Unidade B' }], admin: { nome: 'Administração Fictícia', login: 'gestor', senha: s } });
+    assert.equal((await c.req('POST', '/api/implantacao/iniciar', { ...corpo('SenhaForte2027x'), token: 'errado' })).status, 403);
+    assert.equal((await c.req('POST', '/api/implantacao/iniciar', corpo('demo-admin-2026'))).status, 400, 'senha de demonstração recusada');
+    assert.equal((await c.req('POST', '/api/implantacao/iniciar', corpo('curta1'))).status, 400);
+    const ok = await c.req('POST', '/api/implantacao/iniciar', corpo('SenhaForte2027x')); assert.equal(ok.status, 200, JSON.stringify(ok.dados));
+    assert.ok(!fs.existsSync(path.join(dir, 'TOKEN_IMPLANTACAO.txt')), 'token apagado após o uso');
+    assert.equal((await c.req('POST', '/api/implantacao/iniciar', corpo('SenhaForte2027x'))).status, 409, 'uso único');
+    const db = app.db;
+    assert.equal(db.prepare('SELECT COUNT(*) n FROM funcionarios').get().n, 0, 'nenhum funcionário fictício');
+    assert.equal(db.prepare("SELECT COUNT(*) n FROM questoes WHERE status = 'aprovado'").get().n, 0, 'conteúdo sempre em rascunho');
+    assert.equal(db.prepare("SELECT COUNT(*) n FROM usuarios").get().n, 1);
+    assert.deepEqual(db.prepare('SELECT nome FROM estabelecimentos ORDER BY ordem').all().map(e => e.nome), ['Unidade A', 'Unidade B']);
+    assert.equal((await c.entrar('admin', 'demo-admin-2026')).status, 401, 'credenciais de demonstração não existem em produção');
+    assert.equal((await c.entrar('gestor', 'SenhaForte2027x')).status, 200);
+    // Assistente: etapas, justificativas e ativação só com confirmação.
+    let s = (await c.req('GET', '/api/implantacao')).dados; assert.equal(s.ativa, false); assert.ok(s.faltam.length > 3);
+    assert.equal((await c.req('POST', '/api/implantacao/etapas/calendario', { situacao: 'concluida' })).status, 400, 'sem evidência exige descrição');
+    assert.equal((await c.req('POST', '/api/implantacao/etapas/horarios', { situacao: 'provisoria', observacao: 'curta' })).status, 400);
+    assert.equal((await c.req('POST', '/api/implantacao/ativar', { confirmacao: 'ATIVAR' })).status, 409, 'pendências impedem a ativação');
+    for (const e of s.etapas.filter(x => x.obrigatoria)) {
+      const r = await c.req('POST', `/api/implantacao/etapas/${e.id}`, { situacao: 'provisoria', observacao: 'Aguardando dados reais da empresa (teste).' }); assert.equal(r.status, 200, e.id);
+    }
+    assert.equal((await c.req('POST', '/api/implantacao/ativar', { confirmacao: 'sim' })).status, 400);
+    s = (await c.req('POST', '/api/implantacao/ativar', { confirmacao: 'ATIVAR' })).dados; assert.equal(s.ativa, true);
+    // Usuário criado depois não pode usar senha de demonstração.
+    assert.equal((await c.req('POST', '/api/usuarios', { login: 'x1', nome: 'X', senha: 'demo-gerente-2026', papel: 'gerente' })).status, 400);
+  } finally { await app.parar(); }
+  // Reabrir a mesma base: implantação não é mais necessária e nenhum token novo é gerado.
+  const app2 = await iniciar({ porta: 0, arquivoBanco: path.join(dir, 'plataforma.db'), agendador: false, silencioso: true });
+  try { assert.ok(!fs.existsSync(path.join(dir, 'TOKEN_IMPLANTACAO.txt'))); assert.equal((await clienteHttp(`http://127.0.0.1:${app2.porta}`).req('GET', '/api/implantacao/estado')).dados.necessaria, false); }
+  finally { await app2.parar(); }
+  // Base de produção não abre como demonstração (o reset da demonstração nunca atinge a produção).
+  await assert.rejects(async () => iniciar({ porta: 0, arquivoBanco: path.join(dir, 'plataforma.db'), demo: true, agendador: false, silencioso: true }), /PRODUÇÃO/);
+});
+
+test('separação: base de demonstração não abre como produção; senha de demonstração recusada em produção', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pm_sep_'));
+  const demo = await iniciar({ porta: 0, arquivoBanco: path.join(dir, 'demonstracao.db'), demo: true, agendador: false, silencioso: true }); await demo.parar();
+  await assert.rejects(async () => iniciar({ porta: 0, arquivoBanco: path.join(dir, 'demonstracao.db'), agendador: false, silencioso: true }), /DEMONSTRAÇÃO/);
+  // Base de produção antiga (sem marcador) com um usuário que usa senha de demonstração: login recusado.
+  const db = abrir(path.join(dir, 'prod.db')); require('../seed/base').carregarBase(db);
+  require('../src/auth').criarUsuario(db, { login: 'antigo', nome: 'Antigo', senha: 'demo-admin-2026', papel: 'admin' }); db.close();
+  const app = await iniciar({ porta: 0, arquivoBanco: path.join(dir, 'prod.db'), agendador: false, silencioso: true });
+  try { assert.equal((await clienteHttp(`http://127.0.0.1:${app.porta}`).entrar('antigo', 'demo-admin-2026')).status, 403); assert.equal(require('../src/db').obterConfig(app.db, 'ambiente_base'), 'producao'); }
+  finally { await app.parar(); }
+  assert.equal(IMP.senhaDeDemonstracao('demo-func-2026'), true);
+});
+
+test('reset da demonstração: só no modo demo, só demonstracao.db e só se marcada como demonstração', async () => {
+  const { resetarDemonstracao } = require('../servidor');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pm_reset_'));
+  assert.throws(() => resetarDemonstracao(path.join(dir, 'plataforma.db'), true), /só é permitido/);
+  assert.throws(() => resetarDemonstracao(path.join(dir, 'demonstracao.db'), false), /só é permitido/);
+  // Arquivo chamado demonstracao.db mas com base de produção dentro: recusado.
+  const p = abrir(path.join(dir, 'demonstracao.db')); require('../src/db').gravarConfig(p, 'ambiente_base', 'producao'); p.close();
+  assert.throws(() => resetarDemonstracao(path.join(dir, 'demonstracao.db'), true), /recusado/);
+  assert.ok(fs.existsSync(path.join(dir, 'demonstracao.db')));
+  const d = abrir(path.join(dir, 'demonstracao.db')); require('../src/db').gravarConfig(d, 'ambiente_base', 'demonstracao'); d.close();
+  resetarDemonstracao(path.join(dir, 'demonstracao.db'), true);
+  assert.ok(!fs.existsSync(path.join(dir, 'demonstracao.db')));
+});

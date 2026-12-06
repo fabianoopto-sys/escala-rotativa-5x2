@@ -2,6 +2,7 @@
 // Rotas da API. Papéis: admin • gerente (escopo do estabelecimento) • avaliador • funcionario (só os próprios dados).
 const { Roteador, erro } = require('./http');
 const auth = require('./auth');
+const IMP = require('./modulos/implantacao');
 const { agora, novoId, json, obterConfig, gravarConfig, transacao } = require('./db');
 const D = require('./util/datas');
 const PL = require('./util/planilhas');
@@ -68,11 +69,18 @@ function criarRotas() {
   // ---------- Autenticação ----------
   r.post('/api/login', ctx => {
     const u = auth.login(ctx.db, ctx, ctx.corpo.login, ctx.corpo.senha);
+    if (!ctx.demo && IMP.senhaDeDemonstracao(ctx.corpo.senha)) { log(ctx, 'login_senha_demo_recusada', 'usuario', u.id); throw erro(403, 'Senha de demonstração não é aceita em produção. Peça à administração uma nova senha.'); }
     const s = auth.criarSessao(ctx.db, u);
     auth.cookieSessao(ctx, s.token, s.expira);
     ctx.usuario = u; log(ctx, 'login', 'usuario', u.id);
     return { usuario: { nome: u.nome, papel: u.papel, trocarSenha: !!u.trocar_senha }, csrf: s.csrf };
   });
+  // Implantação inicial (produção com base vazia): exige o token de uso único exibido no servidor.
+  r.get('/api/implantacao/estado', ctx => ({ necessaria: !ctx.demo && IMP.necessaria(ctx.db), demo: !!ctx.demo }));
+  r.post('/api/implantacao/iniciar', ctx => { if (ctx.demo) throw erro(409, 'Indisponível na demonstração.'); return IMP.iniciar(ctx.db, ctx.corpo, { dirDados: ctx.dirDados, ctx }); });
+  r.get('/api/implantacao', ADM, ctx => ({ ...IMP.situacao(ctx.db), demo: !!ctx.demo }));
+  r.post('/api/implantacao/etapas/:id', ADM, ctx => { if (ctx.demo) throw erro(409, 'Indisponível na demonstração.'); const s = IMP.marcar(ctx.db, ctx.params.id, ctx.corpo, ctx.usuario); log(ctx, 'implantacao_etapa', 'sistema', ctx.params.id, { situacao: ctx.corpo.situacao }); return s; });
+  r.post('/api/implantacao/ativar', ADM, ctx => { if (ctx.demo) throw erro(409, 'A demonstração nunca vira produção.'); const s = IMP.ativar(ctx.db, ctx.corpo, ctx.usuario); log(ctx, 'producao_ativada', 'sistema', null, {}); return s; });
   r.post('/api/logout', ctx => { auth.encerrarSessao(ctx.db, ctx); return { ok: true }; });
   r.get('/api/eu', ctx => {
     const s = auth.carregarSessao(ctx.db, ctx);
@@ -88,6 +96,7 @@ function criarRotas() {
     const u = ctx.db.prepare('SELECT * FROM usuarios WHERE id = ?').get(ctx.usuario.id);
     if (!auth.conferirSenha(ctx.corpo.atual, u.senha_hash)) throw erro(400, 'Senha atual incorreta.');
     if (!auth.senhaForte(ctx.corpo.nova)) throw erro(400, 'A nova senha precisa ter pelo menos 10 caracteres, com letras e números.');
+    if (!ctx.demo && IMP.senhaDeDemonstracao(ctx.corpo.nova)) throw erro(400, 'Senhas de demonstração não são aceitas em produção.');
     ctx.db.prepare('UPDATE usuarios SET senha_hash = ?, trocar_senha = 0 WHERE id = ?').run(auth.hashSenha(ctx.corpo.nova), u.id);
     log(ctx, 'senha_alterada', 'usuario', u.id); return { ok: true };
   });
@@ -139,6 +148,7 @@ function criarRotas() {
     const c = ctx.corpo;
     if (c.id) { ctx.db.prepare('UPDATE usuarios SET nome = ?, papel = ?, funcionario_id = ?, estabelecimento_id = ?, ativo = ? WHERE id = ?').run(c.nome, c.papel, c.funcionario_id || null, c.estabelecimento_id || null, c.ativo === false ? 0 : 1, c.id); log(ctx, 'usuario_alterado', 'usuario', c.id); return { id: c.id }; }
     if (c.papel === 'funcionario' && !c.funcionario_id) throw erro(400, 'Usuário de funcionário precisa estar vinculado ao cadastro.');
+    if (!ctx.demo && IMP.senhaDeDemonstracao(c.senha)) throw erro(400, 'Senhas de demonstração não são aceitas em produção.');
     const id = auth.criarUsuario(ctx.db, { login: c.login, nome: c.nome, senha: c.senha, papel: c.papel, funcionarioId: c.funcionario_id || null, estabelecimentoId: c.estabelecimento_id || null, trocarSenha: true });
     log(ctx, 'usuario_criado', 'usuario', id, { papel: c.papel }); return { id };
   });

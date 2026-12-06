@@ -59,12 +59,36 @@ const MENU = [
   { id: 'comunicacao', titulo: 'Comunicação', papeis: ['admin'] },
   { id: 'integracoes', titulo: 'Integrações', papeis: ['admin', 'gerente'] },
   { id: 'sistema', titulo: 'Usuários e sistema', papeis: ['admin'] },
+  { id: 'implantacao', titulo: 'Implantação', papeis: ['admin'] },
 ];
 
 // ---------- Inicialização e login ----------
 async function iniciar() {
   try { const r = await api('GET', '/api/eu'); EU = r; PM.definirCsrf(r.csrf); await montar(); }
-  catch { telaLogin(); }
+  catch {
+    const est = await api('GET', '/api/implantacao/estado').catch(() => null);
+    if (est?.necessaria) telaImplantacaoInicial(); else telaLogin();
+  }
+}
+// Primeiro acesso de uma base de PRODUÇÃO vazia: cria a estrutura (em rascunho) e o primeiro administrador com o token de uso único.
+function telaImplantacaoInicial() {
+  const inp = (attrs = {}) => h('input', { required: true, ...attrs });
+  const token = inp({ autocomplete: 'off' }), empresa = inp({ value: 'Óticas Mundial' }), l1 = inp({ value: 'Loja 1' }), l2 = inp({ value: 'Loja 2' });
+  const nome = inp({ autocomplete: 'name' }), login = inp({ autocomplete: 'username' }), senha = inp({ type: 'password', autocomplete: 'new-password', minlength: 12 }), senha2 = inp({ type: 'password', autocomplete: 'new-password' });
+  const aviso = h('div', { class: 'oculto', role: 'alert' });
+  const form = h('form', { class: 'cartao caixa-login caixa-implantacao', onsubmit: async ev => {
+    ev.preventDefault(); aviso.className = 'oculto';
+    if (senha.value !== senha2.value) { aviso.textContent = 'As senhas não conferem.'; aviso.className = 'aviso erro'; return; }
+    try { await api('POST', '/api/implantacao/iniciar', { token: token.value.trim(), empresa: { nome: empresa.value }, lojas: [{ nome: l1.value }, { nome: l2.value }], admin: { nome: nome.value, login: login.value, senha: senha.value } });
+      toast('Implantação iniciada. Entre com o administrador criado.'); location.hash = '#implantacao'; telaLogin(); }
+    catch (e) { aviso.textContent = erroTexto(e); aviso.className = 'aviso erro'; }
+  } }, h('h1', {}, 'Implantação da Plataforma Mundial'),
+    h('p', {}, 'Base de produção vazia. Informe o token de uso único exibido na janela do servidor (também gravado em dados/TOKEN_IMPLANTACAO.txt).'),
+    h('div', { class: 'aviso' }, 'A estrutura inicial (funções, competências, feriados nacionais e materiais) entra em rascunho. Nenhum dado de demonstração é copiado, e a operação real só é ativada depois da revisão das etapas.'),
+    campo('Token de implantação', token), h('h2', {}, 'Empresa e lojas'), campo('Empresa', empresa), campo('Loja 1', l1), campo('Loja 2', l2),
+    h('h2', {}, 'Primeiro administrador'), campo('Nome', nome), campo('Login', login), campo('Senha (mínimo 12, letras e números)', senha), campo('Repita a senha', senha2),
+    aviso, h('div', { class: 'linha-acoes' }, h('button', { class: 'primario', type: 'submit' }, 'Criar estrutura e administrador')));
+  trocar(raiz(), h('div', { class: 'centro' }, form)); token.focus();
 }
 function telaLogin(msg) {
   const login = h('input', { autocomplete: 'username', required: true }), senha = h('input', { type: 'password', autocomplete: 'current-password', required: true });
@@ -602,6 +626,39 @@ const TELAS = {
         h('div', { class: 'form-grade' }, h('label', { class: 'linha-check largura-total' }, auto, ' Backup diário automático'), campo('Apagar backups com mais de (dias)', dias), campo('Manter sempre no mínimo', minimo)),
         h('p', { class: 'detalhe' }, 'Sem um prazo informado, nenhum backup é apagado. Backups também são feitos automaticamente antes de cada atualização do sistema e antes de cada restauração.'),
         h('div', { class: 'linha-acoes' }, acao('Salvar política', async () => { await api('PUT', '/api/sistema/backup/politica', { automatico: auto.checked, manterDias: dias.value === '' ? null : Number(dias.value), manterMinimo: Number(minimo.value) }); toast('Política salva.'); })))];
+  },
+
+  // Assistente de implantação: etapas com progresso salvo, evidência detectada no sistema e ativação só por confirmação expressa.
+  async implantacao() {
+    const [s, feriados] = await Promise.all([api('GET', '/api/implantacao'), api('GET', '/api/feriados')]);
+    const ROT = { pendente: ['Pendente', 'laranja'], concluida: ['Concluída', 'verde'], provisoria: ['Provisória', 'azul'] };
+    const marcar = e => {
+      const sit = h('select', {}, opcoes([['concluida', 'Concluída'], ['provisoria', 'Provisória (com justificativa)'], ['pendente', 'Pendente']], e.situacao === 'pendente' ? 'concluida' : e.situacao));
+      const obs = h('textarea', { rows: 3, maxlength: 500 }, e.observacao || ''), msg = h('div');
+      const d = dialogo(`Etapa: ${e.titulo}`, h('div', {}, e.evidencia ? h('div', { class: 'aviso ok' }, 'Há registros desta etapa no sistema.') : h('div', { class: 'aviso' }, 'Sem registros desta etapa no sistema: descreva como foi concluída ou o que ficou provisório.'),
+        campo('Situação', sit), campo('Observação', obs), msg),
+        [h('button', { class: 'primario', onclick: async () => { try { await api('POST', `/api/implantacao/etapas/${e.id}`, { situacao: sit.value, observacao: obs.value }); d.close(); toast('Etapa atualizada.'); recarregar(); } catch (x) { trocar(msg, h('div', { class: 'aviso erro' }, erroTexto(x))); } } }, 'Salvar')]);
+    };
+    const fData = h('input', { type: 'date' }), fNome = h('input', { placeholder: 'Ex.: aniversário do município' }), fLoja = h('select', {}, opcoes(LOJAS().map(l => [l.id, l.nome]), LOJAS()[0]?.id)), fMsg = h('div');
+    const locais = feriados.filter(f => f.estabelecimento_id);
+    const conf = h('input', { autocomplete: 'off', 'aria-label': 'Digite ATIVAR' }), aMsg = h('div');
+    return [tituloVisao('Implantação'),
+      EU.demo ? h('div', { class: 'aviso' }, 'Ambiente de demonstração: as etapas são apenas ilustrativas e a demonstração nunca vira produção.') : null,
+      s.ativa ? h('div', { class: 'aviso ok' }, `Produção ativada em ${brHora(s.ativadaEm)}.`) : h('div', { class: 'aviso' }, 'Implantação em andamento: a operação real só é ativada depois que todas as etapas obrigatórias estiverem concluídas ou marcadas como provisórias com justificativa.'),
+      h('div', { class: 'cartao' }, h('h2', {}, 'Etapas'),
+        tabela([{ titulo: 'Etapa', valor: e => [e.titulo, e.obrigatoria ? '' : h('span', { class: 'muted' }, ' (opcional)')] },
+          { titulo: 'No sistema', valor: e => e.evidencia ? etiqueta('Com registros', 'verde') : etiqueta('Sem registros', 'neutro') },
+          { titulo: 'Situação', valor: e => etiqueta(...ROT[e.situacao]) }, { titulo: 'Observação', valor: e => e.observacao || '—' },
+          { titulo: 'Ações', valor: e => h('div', { class: 'linha-acoes' }, h('a', { class: 'botao', href: e.tela }, 'Abrir'), !s.ativa && !EU.demo ? h('button', { type: 'button', onclick: () => marcar(e) }, 'Marcar') : null) }], s.etapas)),
+      h('div', { class: 'cartao' }, h('h2', {}, 'Calendário local (feriados municipais e estaduais)'),
+        h('p', { class: 'detalhe' }, 'Os feriados nacionais já vêm cadastrados. Inclua os feriados municipais/estaduais de cada loja conforme o calendário oficial e a convenção coletiva vigente.'),
+        locais.length ? tabela([{ titulo: 'Data', valor: f => h('span', { class: 'data' }, br(f.data)) }, { titulo: 'Feriado', valor: f => f.nome }, { titulo: 'Loja', valor: f => nomeEst(f.estabelecimento_id) }], locais) : h('p', { class: 'muted' }, 'Nenhum feriado local cadastrado.'),
+        h('div', { class: 'form-grade' }, campo('Data', fData), campo('Nome', fNome), campo('Loja', fLoja)), fMsg,
+        h('div', { class: 'linha-acoes' }, h('button', { type: 'button', onclick: async () => { try { await api('POST', '/api/feriados', { data: fData.value, nome: fNome.value.trim(), estabelecimento_id: fLoja.value }); toast('Feriado incluído.'); recarregar(); } catch (e) { trocar(fMsg, h('div', { class: 'aviso erro' }, erroTexto(e))); } } }, 'Incluir feriado'))),
+      !s.ativa && !EU.demo ? h('div', { class: 'cartao' }, h('h2', {}, 'Ativar a operação real'),
+        s.podeAtivar ? h('p', {}, 'Todas as etapas obrigatórias foram tratadas. Ativar registra a data e o responsável; parâmetros provisórios continuam sinalizados nas telas.') : h('div', { class: 'aviso' }, 'Pendentes: ' + s.faltam.join('; ') + '.'),
+        campo('Digite ATIVAR para confirmar', conf), aMsg,
+        h('div', { class: 'linha-acoes' }, h('button', { class: 'primario', disabled: !s.podeAtivar, onclick: async () => { try { await api('POST', '/api/implantacao/ativar', { confirmacao: conf.value.trim() }); toast('Produção ativada.'); recarregar(); } catch (e) { trocar(aMsg, h('div', { class: 'aviso erro' }, erroTexto(e))); } } }, 'Ativar produção'))) : null];
   },
 
   async meu() {

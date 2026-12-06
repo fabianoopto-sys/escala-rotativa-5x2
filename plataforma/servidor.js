@@ -16,6 +16,13 @@ function iniciar({ porta = 8080, host = '127.0.0.1', arquivoBanco, demo = false,
   // Atualização com migração pendente numa base existente: backup integral ANTES de alterar o esquema.
   const db = abrir(arquivoBanco, { antesDeMigrar: dirDados ? d => { const r = BK.criar(d, { dirDados, motivo: 'antes_migracao', ambiente, aplicarRetencao: false }); if (!silencioso) console.log(`Backup antes da migração: ${r.arquivo}`); } : null });
   if (demo && !db.prepare('SELECT 1 FROM empresas LIMIT 1').get()) require('./seed/demo').popular(db);
+  const IMP = require('./src/modulos/implantacao');
+  try { IMP.conferirAmbiente(db, demo); } catch (e) { db.close(); throw e; } // separação demonstração × produção
+  if (!demo) { const tk = IMP.prepararToken(db, dirDados); if (tk && !silencioso) console.log(`
+IMPLANTAÇÃO INICIAL: abra o endereço do sistema e informe o token de uso único (válido por 24 h):
+  ${tk}
+(também gravado em ${dirDados ? path.join(dirDados, 'TOKEN_IMPLANTACAO.txt') : 'memória'})
+`); }
   require('./src/modulos/academia_estrutura').garantirEstrutura(db); // escolas, modelos e organização dos materiais existentes (idempotente)
   require('./src/modulos/horarios').garantirPadraoJornada(db); // jornada padrão provisória (vigência futura, sem retroatividade)
   { const AC = require('./src/modulos/autoconhecimento'); AC.garantirInstrumento(db); AC.garantirUnidade(db); } // autoconhecimento: instrumento e unidade em RASCUNHO
@@ -66,12 +73,27 @@ function iniciar({ porta = 8080, host = '127.0.0.1', arquivoBanco, demo = false,
   }));
 }
 
+// Reset EXCLUSIVO da demonstração: só apaga um arquivo chamado demonstracao.db cuja base esteja marcada como demonstração.
+function resetarDemonstracao(arquivo, demo) {
+  const fs = require('node:fs');
+  if (!demo || path.basename(arquivo) !== 'demonstracao.db') throw new Error('O reset só é permitido no modo --demo e no arquivo demonstracao.db.');
+  if (fs.existsSync(arquivo)) {
+    const { DatabaseSync } = require('node:sqlite'), d = new DatabaseSync(arquivo, { readOnly: true });
+    let marca = null; try { marca = JSON.parse(d.prepare("SELECT valor FROM config WHERE chave = 'ambiente_base'").get()?.valor || 'null'); } catch { marca = null; } finally { d.close(); }
+    if (marca !== 'demonstracao') throw new Error('Reset recusado: o arquivo não está marcado como base de demonstração.');
+    for (const suf of ['', '-wal', '-shm']) fs.rmSync(arquivo + suf, { force: true });
+    console.log('Demonstração reiniciada (dados fictícios recriados).');
+  }
+}
+
 if (require.main === module) {
   const args = process.argv.slice(2), val = n => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : null; };
   const demo = args.includes('--demo');
+  const arquivoBanco = process.env.BANCO || path.join(__dirname, 'dados', demo ? 'demonstracao.db' : 'plataforma.db');
+  if (args.includes('--resetar-demo')) resetarDemonstracao(arquivoBanco, demo);
   iniciar({ porta: Number(val('--porta') || process.env.PORTA || 8080), host: val('--host') || process.env.HOST || '127.0.0.1', demo,
     pastaEscala: val('--pasta-escala') || process.env.MUNDIAL_PASTA_ESCALA || null,
-    arquivoBanco: process.env.BANCO || path.join(__dirname, 'dados', demo ? 'demonstracao.db' : 'plataforma.db') });
+    arquivoBanco });
 }
 
-module.exports = { iniciar };
+module.exports = { iniciar, resetarDemonstracao };
