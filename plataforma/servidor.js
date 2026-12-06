@@ -24,8 +24,10 @@ IMPLANTAÇÃO INICIAL: abra o endereço do sistema e informe o token de uso úni
 (também gravado em ${dirDados ? path.join(dirDados, 'TOKEN_IMPLANTACAO.txt') : 'memória'})
 `); }
   require('./src/modulos/academia_estrutura').garantirEstrutura(db); // escolas, modelos e organização dos materiais existentes (idempotente)
+  require('./src/modulos/matriz_pedagogica').garantirRegrasIniciais(db); // matriz pedagógica inicial PRELIMINAR (uma vez)
   require('./src/modulos/horarios').garantirPadraoJornada(db); // jornada padrão provisória (vigência futura, sem retroatividade)
-  { const AC = require('./src/modulos/autoconhecimento'); AC.garantirInstrumento(db); AC.garantirUnidade(db); } // autoconhecimento: instrumento e unidade em RASCUNHO
+  { const AC = require('./src/modulos/autoconhecimento'); AC.garantirInstrumento(db); AC.garantirUnidade(db); }
+  require('./src/modulos/conteudo_preliminar').garantir(db); // curso de atendimento, identidade da cultura e estrutura das demais escolas (RASCUNHO, uma vez) // autoconhecimento: instrumento e unidade em RASCUNHO
   if (demo) require('./seed/demo').prepararAcademiaDemo(db);       // somente demonstração (dados fictícios)
   if (demo) require('./seed/demo').prepararAutoconhecimentoDemo(db); // cenários fictícios do Meu Espelho Profissional
   // HTTPS nativo opcional: MUNDIAL_TLS_CERT e MUNDIAL_TLS_CHAVE (arquivos PEM, fora do Git). HTTPS=1 também vale atrás de proxy reverso com TLS.

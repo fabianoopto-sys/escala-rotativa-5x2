@@ -417,6 +417,11 @@ function criarRotas() {
   r.get('/api/horarios-almoco', GES, ctx => horarios.listar(ctx.db, lojaSel(ctx)).map(x => ({ ...x, origem: undefined })));
   r.post('/api/horarios-almoco', ADM, ctx => { const x = horarios.salvar(ctx.db, ctx.corpo, ctx.usuario); log(ctx, 'horario_almoco', 'horario_almoco', x.id, { inicio: x.inicio, fim: x.fim, vigencia: x.vigencia_inicio }); return x; });
   r.post('/api/horarios-almoco/:id/encerrar', ADM, ctx => { const x = horarios.encerrar(ctx.db, ctx.params.id, ctx.corpo.fim); log(ctx, 'horario_almoco_encerrado', 'horario_almoco', x.id, { fim: x.vigencia_fim }); return x; });
+  // Matriz pedagógica (escola/trilha/curso × função/loja/pessoa, com vigência e justificativa).
+  const MP = require('./modulos/matriz_pedagogica');
+  r.get('/api/academia/matriz', GES, ctx => ({ regras: MP.listar(ctx.db), aplicacoes: MP.APLICACOES }));
+  r.post('/api/academia/matriz', ADM, ctx => { const x = MP.salvar(ctx.db, ctx.corpo, ctx.usuario); log(ctx, 'matriz_pedagogica', 'acad_matriz', x.id, { aplicacao: x.aplicacao, justificativa: x.justificativa }); return x; });
+  r.post('/api/academia/matriz/:id/encerrar', ADM, ctx => { const x = MP.encerrar(ctx.db, ctx.params.id, ctx.corpo.fim, ctx.usuario); log(ctx, 'matriz_pedagogica_encerrada', 'acad_matriz', x.id, { fim: x.vigencia_fim }); return x; });
   r.get('/api/jornada-padrao', GES, ctx => horarios.jornadaPadrao(ctx.db));
   r.put('/api/jornada-padrao', ADM, ctx => {
     const atual = horarios.jornadaPadrao(ctx.db), c = { vigencia_inicio: atual.vigencia_inicio, entrada: atual.entrada, saida: atual.saida, intervaloMin: atual.intervaloMin, equipes: atual.equipes, diasSemana: atual.diasSemana, condicao: atual.condicao };

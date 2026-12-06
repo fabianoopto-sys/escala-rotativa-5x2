@@ -9,6 +9,20 @@
 const atendimento = require('./questoes_atendimento');
 const cultura = require('./questoes_cultura');
 
+// Posição do gabarito balanceada (auditoria §14: a alternativa correta estava concentrada em "B").
+// Só a ORDEM muda, de forma determinística: o texto das alternativas, o gabarito e a justificativa ficam iguais.
+// A correta vai para a posição (k × 3 + 1) mod n (k conta só as questões com alternativas) e as erradas mantêm a ordem relativa.
+function balancear(lista) {
+  let k = 0;
+  return lista.map(q => {
+    const [comp, dif, tipo, enunciado, alts, gab, just] = q;
+    if (tipo === 'vf' || !Array.isArray(alts) || alts.length < 2 || !Number.isInteger(gab)) return q;
+    const alvo = (k++ * 3 + 1) % alts.length, erradas = alts.filter((_, k) => k !== gab);
+    const novas = [...erradas.slice(0, alvo), alts[gab], ...erradas.slice(alvo)];
+    return [comp, dif, tipo, enunciado, novas, alvo, just];
+  });
+}
+
 const COMPETENCIAS_ATENDIMENTO = [
   ['AP01', 'Preparação e apresentação profissional', 'Uniforme completo e conservado, higiene, pontualidade, posto preparado e organização.', 1],
   ['AP02', 'Recepção e conexão', 'Cumprimento, apresentação, postura e expressão receptiva na chegada do cliente.', 1],
@@ -119,4 +133,4 @@ const institucional = {
   secoesPendentes: ['Linha do tempo', 'Fotografias históricas', 'Depoimentos', 'Evolução da marca', 'Missão (aguardando definição oficial)', 'Visão (aguardando definição oficial)', 'Valores (aguardando definição oficial)', 'Compromisso com clientes', 'Visão de futuro'],
 };
 
-module.exports = { COMPETENCIAS_ATENDIMENTO, COMPETENCIAS_CULTURA, metodo, checklistAtendimento, estilos, resumoEstilos, institucional, questoesAtendimento: atendimento, questoesCultura: cultura };
+module.exports = { COMPETENCIAS_ATENDIMENTO, COMPETENCIAS_CULTURA, metodo, checklistAtendimento, estilos, resumoEstilos, institucional, questoesAtendimento: balancear(atendimento), questoesCultura: balancear(cultura), balancear };

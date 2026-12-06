@@ -8,6 +8,7 @@
 // • Nenhum conteúdo especializado ou histórico é criado aqui: escolas e modelos nascem vazios / com marcadores "[ ... ]".
 const { agora, novoId, transacao, json, obterConfig, gravarConfig } = require('../db');
 const { erro } = require('../http');
+const MP = require('./matriz_pedagogica');
 
 const ESCOLAS = [
   ['cultura', 'Escola de Cultura Mundial'], ['atendimento', 'Escola de Atendimento'], ['vendas', 'Escola de Vendas'],
@@ -312,10 +313,14 @@ function experiencia(db, funcionarioId) {
   const escolasMap = new Map(db.prepare('SELECT id, codigo, nome FROM acad_escolas').all().map(e => [e.id, e]));
   const cursos = [];
   for (const c of nos.filter(n => n.nivel === 'curso')) {
+    // Matriz pedagógica (vigência + justificativa) prevalece; sem regra, vale a configuração do próprio curso.
+    const cadeia = []; for (let n = c; n; n = n.pai_id ? db.prepare('SELECT id, pai_id FROM acad_nos WHERE id = ?').get(n.pai_id) : null) cadeia.push(n.id);
+    const regra = MP.resolver(db, f, funcoes, c, cadeia);
+    if (regra?.aplicacao === 'nao_aplicavel') continue; // não aplicável: não aparece e não penaliza
     const fx = json(c.funcoes, []);
-    if (fx.length && !fx.some(x => funcoes.has(x))) continue; // não aplicável à função: não aparece
-    const obrig = json(c.obrigatoria_para, []).some(x => funcoes.has(x));
-    const recomendado = !obrig && json(c.competencias, []).some(x => compFuncao.has(x));
+    if (!regra && fx.length && !fx.some(x => funcoes.has(x))) continue; // não aplicável à função: não aparece
+    const obrig = regra ? regra.aplicacao === 'obrigatorio' : json(c.obrigatoria_para, []).some(x => funcoes.has(x));
+    const recomendado = regra ? regra.aplicacao === 'recomendado' : !obrig && json(c.competencias, []).some(x => compFuncao.has(x));
     const aulas = desc(c.id, ['aula']).map(a => ({ id: a.id, titulo: a.titulo, carga_min: a.carga_min, objetivos: a.objetivos, concluida: prog.get(a.id)?.status === 'concluida', iniciada: prog.has(a.id),
       materiais: matsAprov(a.id), atividades: desc(a.id, ['atividade']).map(x => ({ id: x.id, titulo: x.titulo, descricao: x.descricao, concluida: prog.get(x.id)?.status === 'concluida', materiais: matsAprov(x.id) })) }));
     const feitas = aulas.filter(a => a.concluida).length;
@@ -323,6 +328,7 @@ function experiencia(db, funcionarioId) {
     const pre = json(c.prerequisitos, []);
     cursos.push({ id: c.id, titulo: c.titulo, descricao: c.descricao, objetivos: c.objetivos, carga_min: c.carga_min, criterios: c.criterios, escola: escolasMap.get(c.escola_id)?.nome, escola_id: c.escola_id,
       trilha: trilha ? { id: trilha.id, titulo: trilha.titulo } : null, obrigatorio: obrig, recomendado, aplicacao: obrig ? 'obrigatorio' : recomendado ? 'recomendado' : 'opcional',
+      regraMatriz: regra ? { id: regra.id, justificativa: regra.justificativa, preliminar: !!regra.preliminar, vigencia_inicio: regra.vigencia_inicio } : null,
       aulas, totalAulas: aulas.length, aulasConcluidas: feitas, progresso: aulas.length ? Math.round(100 * feitas / aulas.length) : 0,
       situacao: !aulas.some(a => a.iniciada) ? 'nao_iniciado' : feitas === aulas.length && aulas.length ? 'estudo_concluido' : 'em_andamento',
       prerequisitos: pre.map(id => ({ id, titulo: nos.find(n => n.id === id)?.titulo || 'Item não disponível' })),

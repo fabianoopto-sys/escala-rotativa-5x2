@@ -159,7 +159,7 @@ test('migração pendente em base existente dispara o backup preventivo antes de
   const chamadas = [];
   db = abrir(arq, { antesDeMigrar: (d, v) => { chamadas.push(v); BK.criar(d, { dirDados: dir, motivo: 'antes_migracao', chave: CHAVE }); } });
   assert.deepEqual(chamadas, [[10]]);
-  const [b] = BK.listar(dir); assert.equal(b.motivo, 'antes_migracao'); assert.equal(b.esquema, 9);
+  const [b] = BK.listar(dir); assert.equal(b.motivo, 'antes_migracao'); assert.equal(b.esquema, BK.esquemaAtual(), 'esquema registrado antes de aplicar a 010');
   assert.ok(db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'auto_feedbacks'").get(), 'migração aplicada depois do backup');
   db.close();
   const novo = abrir(path.join(tmp('pm_bk_novo_'), 'p.db'), { antesDeMigrar: () => assert.fail('base nova não precisa de backup') }); novo.close();
