@@ -113,7 +113,9 @@ function criarManipulador({ roteador, raizPublica, https = false, contexto }) {
       // Restrições do banco violadas por dado inválido (duplicidade, referência inexistente, valor fora do permitido): erro do pedido, não do servidor.
       if (!(e instanceof ErroHttp) && e?.code === 'ERR_SQLITE_ERROR' && /constraint failed/i.test(e.message || '')) {
         e = /UNIQUE/i.test(e.message) ? erro(409, 'Registro duplicado: já existe um item com estes dados.') : erro(400, /FOREIGN KEY/i.test(e.message) ? 'Referência inexistente (item relacionado não encontrado).' : 'Dados inválidos para este registro.');
-      } else if (!(e instanceof ErroHttp) && e instanceof SyntaxError && /JSON/.test(e.message)) e = erro(400, 'Arquivo ou conteúdo JSON inválido.');
+      } else if (!(e instanceof ErroHttp) && e?.code === 'ERR_SQLITE_ERROR' && e.errcode === 1811) {
+        e = erro(409, `Operação não permitida: ${e.message}.`); // gatilho de imutabilidade (RAISE): texto definido pela própria plataforma
+      }
       const status = e instanceof ErroHttp ? e.status : 500;
       if (status === 500 && !process.env.SILENCIAR_ERROS) console.error('[erro]', e);
       if (!res.headersSent) enviarJson(res, status, { erro: status === 500 ? 'Erro interno. Consulte o registro do servidor.' : e.message, detalhes: e.detalhes });

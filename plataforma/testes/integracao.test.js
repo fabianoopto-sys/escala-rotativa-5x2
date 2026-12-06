@@ -43,6 +43,7 @@ test('login: senha errada, bloqueio após 5 falhas e cookie HttpOnly', async () 
   const r = await c.req('POST', '/api/login', { login: 'hugo', senha: SENHAS_DEMO.hugo });
   assert.equal(r.status, 429, 'conta deveria estar bloqueada temporariamente');
   db().prepare("UPDATE usuarios SET falhas = 0, bloqueado_ate = NULL WHERE login = 'hugo'").run();
+  require('../src/auth').limparLimites('hugo'); // o bloqueio login+aparelho fica em memória
   const ok = await c.req('POST', '/api/login', { login: 'hugo', senha: SENHAS_DEMO.hugo });
   assert.equal(ok.status, 200);
   assert.match(ok.headers.get('set-cookie'), /HttpOnly; SameSite=Strict/);

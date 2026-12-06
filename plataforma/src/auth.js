@@ -7,6 +7,24 @@ const { agora, novoId } = require('./db');
 const PAPEIS = ['admin', 'gerente', 'avaliador', 'funcionario'];
 const HORAS_SESSAO = { web: 8, quiosque: 2 };
 const MAX_FALHAS = 5, MINUTOS_BLOQUEIO = 15;
+// Limites de tentativas (revisão independente RC1, item 30), conferidos ANTES do scrypt (protege a CPU):
+// por aparelho (IP) e por par login+IP, em memória. O bloqueio da conta no banco só ocorre com muitas falhas vindas de vários aparelhos,
+// para que alguém na rede não consiga manter a conta de outra pessoa bloqueada. Login inexistente segue as mesmas regras (não revela existência).
+const MAX_POR_IP = 20, MAX_POR_PAR = MAX_FALHAS, MAX_CONTA = 50, JANELA_MS = MINUTOS_BLOQUEIO * 60e3;
+const limites = { ip: new Map(), par: new Map() };
+function limiteBloqueado(mapa, k) { const e = mapa.get(k); return !!(e && e.ate > Date.now()); }
+function limiteFalha(mapa, k, max) {
+  const agoraMs = Date.now();
+  if (mapa.size > 10000) for (const [chave, v] of mapa) if (v.ate < agoraMs && agoraMs - v.inicio > JANELA_MS) mapa.delete(chave);
+  let e = mapa.get(k);
+  if (!e || (agoraMs - e.inicio > JANELA_MS && e.ate < agoraMs)) { e = { n: 0, inicio: agoraMs, ate: 0 }; mapa.set(k, e); }
+  if (++e.n >= max) { e.ate = agoraMs + JANELA_MS; e.n = 0; e.inicio = agoraMs; }
+}
+function limparLimites(loginNome) {
+  if (!loginNome) { limites.ip.clear(); limites.par.clear(); return; }
+  const prefixo = String(loginNome).toLowerCase() + '|';
+  for (const k of limites.par.keys()) if (k.startsWith(prefixo)) limites.par.delete(k);
+}
 
 function hashSenha(senha) {
   const sal = crypto.randomBytes(16);
@@ -41,17 +59,21 @@ function cookieSessao(ctx, token, expira) {
 let hashFicticio = null;
 const HASH_FICTICIO = () => (hashFicticio ||= hashSenha('senha-ficticia-para-tempo-constante'));
 function login(db, ctx, loginNome, senha) {
+  const ip = String(ctx?.ip || ''), par = String(loginNome || '').toLowerCase() + '|' + ip;
+  const msgBloqueio = `Muitas tentativas incorretas. Por segurança, aguarde ${MINUTOS_BLOQUEIO} minutos ou peça à administração para redefinir a senha.`;
+  if (limiteBloqueado(limites.ip, ip) || limiteBloqueado(limites.par, par)) throw erro(429, msgBloqueio);
   const u = db.prepare('SELECT * FROM usuarios WHERE login = ?').get(String(loginNome || ''));
-  const falhar = () => { throw erro(401, 'Usuário ou senha incorretos.'); };
+  const falhar = () => { limiteFalha(limites.ip, ip, MAX_POR_IP); limiteFalha(limites.par, par, MAX_POR_PAR); throw erro(401, 'Usuário ou senha incorretos.'); };
   if (!u || !u.ativo) { conferirSenha(senha, HASH_FICTICIO()); falhar(); } // mesmo custo (um scrypt) para login inexistente
-  if (u.bloqueado_ate && u.bloqueado_ate > agora()) throw erro(429, `Acesso temporariamente bloqueado por tentativas incorretas. Tente após ${new Date(u.bloqueado_ate).toLocaleTimeString('pt-BR')}.`);
+  if (u.bloqueado_ate && u.bloqueado_ate > agora()) throw erro(429, msgBloqueio);
   if (!conferirSenha(senha, u.senha_hash)) {
     const falhas = u.falhas + 1;
-    const bloqueio = falhas >= MAX_FALHAS ? new Date(Date.now() + MINUTOS_BLOQUEIO * 60e3).toISOString() : null;
+    const bloqueio = falhas >= MAX_CONTA ? new Date(Date.now() + MINUTOS_BLOQUEIO * 60e3).toISOString() : null;
     db.prepare('UPDATE usuarios SET falhas = ?, bloqueado_ate = ? WHERE id = ?').run(bloqueio ? 0 : falhas, bloqueio, u.id);
     registrar(db, ctx, 'login_falhou', 'usuario', u.id, { falhas });
     falhar();
   }
+  limites.par.delete(par);
   db.prepare('UPDATE usuarios SET falhas = 0, bloqueado_ate = NULL WHERE id = ?').run(u.id);
   return u;
 }
@@ -80,6 +102,9 @@ function exigir(...papeis) {
     if (papeis.length && !papeis.includes(s.usuario.papel)) throw erro(403, 'Seu perfil não tem permissão para esta ação.');
     // Troca de senha obrigatória (senha provisória definida pela administração): exigida no SERVIDOR, não só na tela.
     if (s.usuario.trocar_senha && !['/api/senha', '/api/logout'].includes(ctx.url?.pathname)) throw erro(403, 'Troque a senha provisória antes de continuar.', { trocarSenha: true });
+    // Gerente/avaliador sem loja vinculada (cadastros antigos): sem acesso até a administração vincular a loja (revisão RC1, N2).
+    if (['gerente', 'avaliador'].includes(s.usuario.papel) && !s.usuario.estabelecimento_id && !['/api/senha', '/api/logout', '/api/eu'].includes(ctx.url?.pathname))
+      throw erro(403, 'Seu usuário não está vinculado a nenhuma loja. Peça à administração para vincular a loja.', { semLoja: true });
     conferirCsrf(ctx, s.sessao);
     ctx.usuario = s.usuario; ctx.sessao = s.sessao;
   };
@@ -107,13 +132,14 @@ function podeVerFuncionario(db, usuario, funcionarioId) {
   if (usuario.papel === 'funcionario') return usuario.funcionario_id === funcionarioId;
   const f = db.prepare('SELECT estabelecimento_id FROM funcionarios WHERE id = ?').get(funcionarioId);
   if (!f) return false;
-  return !usuario.estabelecimento_id || usuario.estabelecimento_id === f.estabelecimento_id;
+  return !!usuario.estabelecimento_id && usuario.estabelecimento_id === f.estabelecimento_id; // sem loja vinculada = nenhuma loja
 }
 function garantirAcessoFuncionario(ctx, funcionarioId) {
   if (!podeVerFuncionario(ctx.db, ctx.usuario, funcionarioId)) throw erro(403, 'Sem acesso aos dados deste funcionário.');
 }
 function filtroEstabelecimento(usuario, coluna = 'f.estabelecimento_id') {
-  if (usuario.papel === 'admin' || !usuario.estabelecimento_id) return { sql: '1=1', args: [] };
+  if (usuario.papel === 'admin') return { sql: '1=1', args: [] };
+  if (!usuario.estabelecimento_id) return { sql: '1=0', args: [] }; // sem loja vinculada = nenhuma loja
   return { sql: `${coluna} = ?`, args: [usuario.estabelecimento_id] };
 }
 
@@ -131,5 +157,5 @@ function criarUsuario(db, { login: l, nome, senha, papel, funcionarioId = null, 
   return id;
 }
 
-module.exports = { PAPEIS, hashSenha, conferirSenha, senhaForte, sha256, tokenAleatorio, criarSessao, cookieSessao, login, carregarSessao,
+module.exports = { limparLimites, PAPEIS, hashSenha, conferirSenha, senhaForte, sha256, tokenAleatorio, criarSessao, cookieSessao, login, carregarSessao,
   encerrarSessao, exigir, exigirQuiosque, podeVerFuncionario, garantirAcessoFuncionario, filtroEstabelecimento, registrar, criarUsuario };

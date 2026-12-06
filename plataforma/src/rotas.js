@@ -41,7 +41,7 @@ function validarConfig(chave, v) {
   ver(v, '');
   if (ruins.length) throw erro(400, `Valores inválidos (use números não negativos): ${ruins.slice(0, 5).join(', ')}.`);
   if (chave === 'ferias' && v.avisoDias !== undefined && !(Number.isInteger(v.avisoDias) && v.avisoDias >= 30)) throw erro(400, 'A comunicação das férias exige pelo menos 30 dias de antecedência (CLT, art. 135).');
-  if (chave === 'ferias' && v.dsrDiasSemana !== undefined && !(Array.isArray(v.dsrDiasSemana) && v.dsrDiasSemana.every(d => Number.isInteger(d) && d >= 0 && d <= 6))) throw erro(400, 'Dias de DSR inválidos.');
+  if (chave === 'ferias' && v.dsrDiasSemana !== undefined && !(Array.isArray(v.dsrDiasSemana) && v.dsrDiasSemana.length >= 1 && v.dsrDiasSemana.every(d => Number.isInteger(d) && d >= 0 && d <= 6))) throw erro(400, 'Dias de DSR inválidos: informe pelo menos um dia da semana (0 = domingo a 6 = sábado).');
   if (chave === 'comunicacao' && v.linkBase !== undefined && v.linkBase !== '' && !/^https?:\/\/[^\s/?#]+(\/[^\s?#]*)?$/.test(String(v.linkBase))) throw erro(400, 'Endereço público inválido (ex.: https://mundial.empresa.com.br).');
 }
 // Ninguém registra avaliação oficial (nível, observação) de si mesmo: conflito de interesse e independência do espelho.
@@ -66,7 +66,8 @@ const log = (ctx, acao, ent, id, det) => auth.registrar(ctx.db, ctx, acao, ent, 
 function lojaSel(ctx) {
   const u = ctx.usuario, pedido = String(ctx.req.headers['x-estabelecimento'] || ctx.query.estab || '').trim();
   if (!u || u.papel === 'funcionario') return null;
-  if (u.papel !== 'admin' && u.estabelecimento_id) {
+  if (u.papel !== 'admin' && !u.estabelecimento_id) throw erro(403, 'Seu usuário não está vinculado a nenhuma loja.');
+  if (u.papel !== 'admin') {
     if (pedido && pedido !== 'todos' && pedido !== u.estabelecimento_id) throw erro(403, 'Sem acesso a este estabelecimento.');
     if (pedido === 'todos') throw erro(403, 'Visão consolidada disponível apenas para a administração.');
     return u.estabelecimento_id;
@@ -189,10 +190,11 @@ function criarRotas() {
       // Nunca deixar o sistema sem administrador ativo (inclusive rebaixando ou desativando a si mesmo).
       if (atual.papel === 'admin' && atual.ativo && (papel !== 'admin' || !ativo) && !ctx.db.prepare("SELECT 1 FROM usuarios WHERE papel = 'admin' AND ativo = 1 AND id <> ?").get(c.id))
         throw erro(409, 'É preciso manter pelo menos um administrador ativo.');
+      if (senhaNova && c.id === ctx.usuario.id) throw erro(400, 'Para mudar a sua própria senha, use "Trocar senha" (exige a senha atual).');
       return transacao(ctx.db, () => {
         ctx.db.prepare('UPDATE usuarios SET nome = ?, papel = ?, funcionario_id = ?, estabelecimento_id = ?, ativo = ? WHERE id = ?').run(c.nome, papel, c.funcionario_id || null, c.estabelecimento_id || null, ativo, c.id);
         // Redefinição pela administração: senha provisória, troca obrigatória no próximo acesso e sessões abertas encerradas.
-        if (senhaNova) { ctx.db.prepare('UPDATE usuarios SET senha_hash = ?, trocar_senha = 1, falhas = 0, bloqueado_ate = NULL WHERE id = ?').run(auth.hashSenha(senhaNova), c.id); ctx.db.prepare('UPDATE sessoes SET encerrada = 1 WHERE usuario_id = ?').run(c.id); }
+        if (senhaNova) { auth.limparLimites(atual.login); ctx.db.prepare('UPDATE usuarios SET senha_hash = ?, trocar_senha = 1, falhas = 0, bloqueado_ate = NULL WHERE id = ?').run(auth.hashSenha(senhaNova), c.id); ctx.db.prepare('UPDATE sessoes SET encerrada = 1 WHERE usuario_id = ?').run(c.id); }
         if (!ativo || papel !== atual.papel || (c.estabelecimento_id || null) !== atual.estabelecimento_id) ctx.db.prepare('UPDATE sessoes SET encerrada = 1 WHERE usuario_id = ?').run(c.id);
         log(ctx, senhaNova ? 'usuario_senha_redefinida' : 'usuario_alterado', 'usuario', c.id); return { id: c.id };
       });
@@ -231,11 +233,11 @@ function criarRotas() {
   r.get('/api/ausencias', GES, ctx => { escopoFunc(ctx, ctx.query.funcionario_id); return ctx.db.prepare('SELECT * FROM ausencias WHERE funcionario_id = ? ORDER BY inicio DESC').all(ctx.query.funcionario_id); });
   r.post('/api/ausencias', GES, ctx => { escopoFunc(ctx, ctx.corpo.funcionario_id); const res = ferias.registrarAusencia(ctx.db, ctx.corpo); log(ctx, 'ausencia_registrada', 'ausencia', res.id, { tipo: ctx.corpo.tipo }); return res; });
   r.get('/api/feriados', TODOS, ctx => ctx.db.prepare('SELECT * FROM feriados ORDER BY data').all());
-  r.delete('/api/feriados/:id', ADM, ctx => { const f = ctx.db.prepare('SELECT * FROM feriados WHERE id = ?').get(ctx.params.id); if (!f) throw erro(404, 'Feriado não encontrado.'); ctx.db.prepare('DELETE FROM feriados WHERE id = ?').run(f.id); log(ctx, 'feriado_excluido', 'feriado', f.id, { data: f.data, nome: f.nome }); return { ok: true }; });
+  r.delete('/api/feriados/:id', ADM, ctx => { const f = ctx.db.prepare('SELECT * FROM feriados WHERE id = ?').get(ctx.params.id); if (!f) throw erro(404, 'Feriado não encontrado.'); require('./modulos/ferias').excluirFeriado(ctx.db, f); log(ctx, 'feriado_excluido', 'feriado', f.id, { data: f.data, nome: f.nome }); return { ok: true }; });
   r.post('/api/feriados', ADM, ctx => { if (!D.valida(ctx.corpo.data) || !String(ctx.corpo.nome || '').trim()) throw erro(400, 'Data e nome obrigatórios.');
     if (ctx.corpo.estabelecimento_id && !ctx.db.prepare('SELECT 1 FROM estabelecimentos WHERE id = ?').get(ctx.corpo.estabelecimento_id)) throw erro(400, 'Estabelecimento inválido.');
     if (ctx.db.prepare('SELECT 1 FROM feriados WHERE data = ? AND (estabelecimento_id IS NULL OR estabelecimento_id IS ?)').get(ctx.corpo.data, ctx.corpo.estabelecimento_id || null)) throw erro(409, 'Já existe feriado cadastrado nesta data para este âmbito.');
-    const id = novoId(); ctx.db.prepare('INSERT INTO feriados (id, data, nome, estabelecimento_id) VALUES (?,?,?,?)').run(id, ctx.corpo.data, ctx.corpo.nome, ctx.corpo.estabelecimento_id || null); log(ctx, 'feriado', 'feriado', id); return { id }; });
+    const id = novoId(); ctx.db.prepare('INSERT INTO feriados (id, data, nome, estabelecimento_id) VALUES (?,?,?,?)').run(id, ctx.corpo.data, ctx.corpo.nome, ctx.corpo.estabelecimento_id || null); if (!ctx.corpo.estabelecimento_id) require('./modulos/ferias').liberarFeriadoNacional(ctx.db, ctx.corpo.data); log(ctx, 'feriado', 'feriado', id); return { id }; });
   r.get('/api/periodos-criticos', TODOS, ctx => ctx.db.prepare('SELECT * FROM periodos_criticos ORDER BY inicio').all());
   r.post('/api/periodos-criticos', ADM, ctx => {
     const c = ctx.corpo; if (!c.nome || !D.valida(c.inicio) || !D.valida(c.fim) || c.inicio > c.fim) throw erro(400, 'Nome e período válidos são obrigatórios.');

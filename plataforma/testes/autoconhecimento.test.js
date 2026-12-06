@@ -303,3 +303,15 @@ test('HTTP: funcionário vê só o próprio espelho; avaliador sem acesso; geren
   assert.equal((await c.req('POST', `/api/meu/feedbacks/${r.dados.id}/ciencia`, {})).status, 404, 'não registra ciência por outra pessoa');
   assert.equal((await c.req('POST', '/api/meu/espelho/revisao', { texto: 'Gostaria de esclarecer uma evidência.' })).status, 200);
 });
+
+test('RC1 §6: o IAP nunca alimenta carreira, IEM, Evolution, equipes nem provas; a autoavaliação só é pré-requisito da prova', () => {
+  const fs = require('node:fs'); const path = require('node:path');
+  const dir = path.join(__dirname, '..', 'src', 'modulos');
+  for (const arq of ['carreira_regras.js', 'evolution.js', 'evolution_regras.js', 'equipes.js', 'competencias_regras.js', 'provas_regras.js', 'avaliacao.js', 'historico.js']) {
+    const fonte = fs.readFileSync(path.join(dir, arq), 'utf8');
+    assert.doesNotMatch(fonte, /\biap/i, `${arq} não pode usar o IAP`);
+    // Únicas ligações permitidas: exigir que a autoavaliação tenha sido feita antes da prova e apresentar o questionário no quiosque.
+    const usados = [...fonte.matchAll(/(?:require\('\.\/autoconhecimento(?:_regras)?'\)|\bAC)\.(\w+)/g)].map(m => m[1]);
+    for (const u of usados) assert.ok(['exigirParaProva', 'instrumentoAprovado', 'questionario'].includes(u), `${arq} usa ${u} do autoconhecimento`);
+  }
+});

@@ -55,6 +55,14 @@ function salvarFuncionario(db, dados, usuarioId = null) {
       if (!antes) throw erro(404, 'Funcionário não encontrado.');
       // A trajetória anterior nunca é sobrescrita: a mudança vira um evento datado no histórico funcional.
       H.garantirAdmissao(db);
+      const novaAdm = vals[CAMPOS.indexOf('admissao')];
+      if (antes.admissao && novaAdm && novaAdm !== antes.admissao && D.valida(novaAdm)) {
+        // Revisão independente RC1 (R1): corrigir a admissão não pode apagar nem encobrir períodos com férias já vinculadas.
+        const FR = require('./ferias_regras'), grade = new Set(FR.periodosAquisitivos(novaAdm, hoje).map(p => `${p.inicio}|${p.fim}`));
+        const presos = db.prepare("SELECT DISTINCT p.inicio, p.fim FROM periodos_aquisitivos p JOIN ferias fe ON fe.periodo_id = p.id WHERE p.funcionario_id = ? AND p.origem = 'calculado'").all(id)
+          .filter(p => !grade.has(`${p.inicio}|${p.fim}`));
+        if (presos.length) throw erro(409, `A nova data de admissão desalinha ${presos.length} período(s) aquisitivo(s) com férias já registradas (${presos.map(p => D.br(p.inicio) + ' a ' + D.br(p.fim)).join('; ')}). Para não perder saldo, confirme a data com o escritório contábil e informe os períodos corretos pela importação de férias antes de corrigir a admissão.`, { periodos: presos });
+      }
       db.prepare(`UPDATE funcionarios SET ${CAMPOS.map(c => c + ' = ?').join(', ')}, atualizado_em = ? WHERE id = ?`).run(...vals, t, id);
       const depois = db.prepare('SELECT * FROM funcionarios WHERE id = ?').get(id);
       if (antes.ativo && !depois.ativo) {
@@ -85,7 +93,7 @@ function salvarFuncionario(db, dados, usuarioId = null) {
 
 // Migração segura do backup JSON da Escala 5×2 (prévia + aplicação). Não altera o app de escala.
 function importarEscala5x2(db, backup, { estabelecimentoId, aplicar = false }) {
-  const st = typeof backup === 'string' ? JSON.parse(backup) : backup;
+  let st; try { st = typeof backup === 'string' ? JSON.parse(backup) : backup; } catch { throw erro(400, 'Arquivo inválido: não é um JSON.'); }
   if (!st || !Array.isArray(st.employees)) throw erro(400, 'Arquivo não parece um backup da Escala 5×2.');
   if (!db.prepare('SELECT 1 FROM estabelecimentos WHERE id = ?').get(estabelecimentoId)) throw erro(400, 'Estabelecimento inválido.');
   const est = db.prepare('SELECT empresa_id FROM estabelecimentos WHERE id = ?').get(estabelecimentoId);
@@ -184,6 +192,17 @@ function demaisDoTitular(db, fid) {
     const visiveis = cols.filter(c => !COLUNA_SIGILOSA.test(c)).map(c => `"${c}"`).join(', ');
     const linhas = db.prepare(`SELECT ${visiveis} FROM "${name}" WHERE ${vinc.map(c => `"${c}" = ?`).join(' OR ')}`).all(...vinc.map(() => fid));
     if (linhas.length) out[name] = linhas;
+  }
+  // Vínculos indiretos (revisão independente RC1, N1): elegibilidade por alvo, respostas e revisões das próprias provas,
+  // atividades da agenda em que o titular é o responsável.
+  const extra = {
+    ev_elegibilidade: ["SELECT * FROM ev_elegibilidade WHERE alvo_tipo = 'funcionario' AND alvo_id = ?", [fid]],
+    respostas: ['SELECT r.* FROM respostas r JOIN provas p ON p.id = r.prova_id WHERE p.funcionario_id = ? ORDER BY r.prova_id, r.item', [fid]],
+    revisoes_humanas: ['SELECT r.prova_id, r.item, r.pontuacao, r.comentario, r.registrado_em FROM revisoes_humanas r JOIN provas p ON p.id = r.prova_id WHERE p.funcionario_id = ?', [fid]],
+    agenda_atividades_responsavel: ['SELECT * FROM agenda_atividades WHERE responsavel_id = ?', [fid]],
+  };
+  for (const [nome, [sql, args]] of Object.entries(extra)) {
+    try { const linhas = db.prepare(sql).all(...args); if (linhas.length) out[nome] = linhas; } catch { /* tabela ausente em base antiga */ }
   }
   return out;
 }

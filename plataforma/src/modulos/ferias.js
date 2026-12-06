@@ -2,7 +2,7 @@
 // Serviço de férias e ausências (persistência, importação, calendário e simulação de impacto).
 const R = require('./ferias_regras');
 const D = require('../util/datas');
-const { agora, novoId, obterConfig, transacao } = require('../db');
+const { agora, novoId, obterConfig, gravarConfig, transacao } = require('../db');
 const { erro } = require('../http');
 const CR = require('./competencias_regras');
 
@@ -22,8 +22,23 @@ const feriadosNacionais = ano => [...FIXOS.map(([md, n]) => [`${ano}-${md}`, n])
 function garantirFeriadosNacionais(db, hoje = D.hoje()) {
   const ano = Number(hoje.slice(0, 4)); let n = 0;
   const existe = db.prepare('SELECT 1 FROM feriados WHERE data = ? AND estabelecimento_id IS NULL'), ins = db.prepare('INSERT INTO feriados (id, data, nome) VALUES (?,?,?)');
-  for (const a of [ano, ano + 1, ano + 2]) for (const [data, nome] of feriadosNacionais(a)) if (!existe.get(data)) { ins.run(novoId(), data, nome); n++; }
+  const excluidos = new Set(obterConfig(db, 'feriados_nacionais_excluidos', [])); // exclusões da administração não são desfeitas pela rotina diária
+  for (const a of [ano, ano + 1, ano + 2]) for (const [data, nome] of feriadosNacionais(a)) if (!excluidos.has(data) && !existe.get(data)) { ins.run(novoId(), data, nome); n++; }
   return n;
+}
+// Exclusão de feriado: se for um nacional gerado automaticamente, a data fica registrada para não voltar sozinha.
+function excluirFeriado(db, f) {
+  transacao(db, () => {
+    db.prepare('DELETE FROM feriados WHERE id = ?').run(f.id);
+    if (!f.estabelecimento_id && feriadosNacionais(Number(f.data.slice(0, 4))).some(([d]) => d === f.data)) {
+      const l = new Set(obterConfig(db, 'feriados_nacionais_excluidos', [])); l.add(f.data); gravarConfig(db, 'feriados_nacionais_excluidos', [...l].sort());
+    }
+  });
+}
+// Cadastro manual de um feriado na mesma data desfaz a exclusão registrada.
+function liberarFeriadoNacional(db, data) {
+  const l = obterConfig(db, 'feriados_nacionais_excluidos', []);
+  if (l.includes(data)) gravarConfig(db, 'feriados_nacionais_excluidos', l.filter(d => d !== data));
 }
 function configFerias(db) { return { ...R.PADRAO, ...obterConfig(db, 'ferias', {}) }; }
 function feriadosDe(db, estabelecimentoId) {
@@ -228,4 +243,4 @@ function importar(db, linhas, { aplicar = false, usuarioId = null } = {}) {
   return { previa: false, resumo, aplicadas, linhas: resultado, usuarioId };
 }
 
-module.exports = { pascoa, feriadosNacionais, garantirFeriadosNacionais, TIPOS_AUSENCIA, configFerias, feriadosDe, sincronizarPeriodos, situacaoFuncionario, programar, registrarAusencia, ausente, simularImpacto, calendarioAnual, COLUNAS_IMPORTACAO, modeloImportacao, importar };
+module.exports = { pascoa, feriadosNacionais, garantirFeriadosNacionais, excluirFeriado, liberarFeriadoNacional, TIPOS_AUSENCIA, configFerias, feriadosDe, sincronizarPeriodos, situacaoFuncionario, programar, registrarAusencia, ausente, simularImpacto, calendarioAnual, COLUNAS_IMPORTACAO, modeloImportacao, importar };

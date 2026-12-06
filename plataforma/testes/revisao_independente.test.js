@@ -36,7 +36,12 @@ test('#1 crítica: cookie ou URL malformados não derrubam o servidor', async ()
 });
 
 test('#2 alta: corrigir a admissão não duplica períodos aquisitivos', async () => {
-  const adm = await cliente().entrar('admin', SENHAS_DEMO.admin), g = func('Gabi Demo');
+  const adm = await cliente().entrar('admin', SENHAS_DEMO.admin);
+  // Pessoa nova, sem férias registradas (períodos só calculados): a correção é livre e recalcula a grade.
+  const funcao = db().prepare('SELECT funcao_id FROM funcionarios WHERE funcao_id IS NOT NULL LIMIT 1').get().funcao_id;
+  const cr = await adm.req('POST', '/api/funcionarios', { nome: 'Rita Revisão Demo', estabelecimento_id: loja('Loja 1'), funcao_id: funcao, admissao: D.somarMeses(D.hoje(), -40) });
+  assert.equal(cr.status, 200, JSON.stringify(cr.dados));
+  const g = db().prepare("SELECT * FROM funcionarios WHERE nome = 'Rita Revisão Demo'").get();
   const antes = (await adm.req('GET', '/api/ferias/painel')).dados.find(x => x.id === g.id).periodos.length;
   const nova = D.somarMeses(g.admissao, -9);
   assert.equal((await adm.req('POST', '/api/funcionarios', { id: g.id, admissao: nova })).status, 200);
@@ -219,3 +224,80 @@ test('#20: entradas inválidas respondem 4xx (nunca 500)', async () => {
 });
 
 test('base temporária: abrir() continua íntegro após as correções', () => { const d = abrir(':memory:'); assert.equal(d.prepare('PRAGMA integrity_check').get().integrity_check, 'ok'); d.close(); });
+
+// ---------- Segunda rodada da revisão independente ----------
+
+test('R1 alta: corrigir a admissão nunca apaga período com férias registradas (bloqueia com orientação)', async () => {
+  const adm = await cliente().entrar('admin', SENHAS_DEMO.admin), g = func('Gabi Demo');
+  const comFerias = db().prepare('SELECT COUNT(*) n FROM ferias WHERE funcionario_id = ?').get(g.id).n;
+  assert.ok(comFerias > 0, 'cenário da revisão: Gabi tem férias registradas');
+  const periodos = () => db().prepare('SELECT inicio, fim FROM periodos_aquisitivos WHERE funcionario_id = ? ORDER BY inicio').all(g.id);
+  (await adm.req('GET', '/api/ferias/painel')); const antes = periodos();
+  const r = await adm.req('POST', '/api/funcionarios', { id: g.id, admissao: D.somarMeses(g.admissao, -9) });
+  assert.equal(r.status, 409, 'admissão desalinhada com férias já registradas');
+  assert.match(r.dados.erro, /escritório contábil/);
+  assert.equal(func('Gabi Demo').admissao, g.admissao, 'admissão inalterada');
+  (await adm.req('GET', '/api/ferias/painel'));
+  assert.deepEqual(periodos(), antes, 'nenhum período perdido');
+});
+
+test('N1: exportação do titular inclui respostas das provas, revisões, elegibilidade e agenda como responsável', async () => {
+  const C = require('../src/modulos/cadastro');
+  const p = db().prepare("SELECT p.funcionario_id FROM provas p JOIN respostas r ON r.prova_id = p.id GROUP BY p.funcionario_id LIMIT 1").get();
+  assert.ok(p, 'há provas respondidas na demonstração');
+  const x = C.exportarDadosTitular(db(), p.funcionario_id);
+  const n = db().prepare('SELECT COUNT(*) n FROM respostas r JOIN provas p ON p.id = r.prova_id WHERE p.funcionario_id = ?').get(p.funcionario_id).n;
+  assert.equal(x.demaisRegistros.respostas.length, n);
+  const f = func('Carla Demo'), adm = db().prepare("SELECT id FROM usuarios WHERE login = 'admin'").get().id;
+  require('../src/modulos/evolution').registrarElegibilidade(db(), { alvo_tipo: 'funcionario', alvo_id: f.id, participa: 1, inicio: D.hoje(), justificativa: 'Teste de exportação' }, adm);
+  assert.ok(C.exportarDadosTitular(db(), f.id).demaisRegistros.ev_elegibilidade.length >= 1);
+  assert.doesNotMatch(JSON.stringify(x), /senha_hash|token_hash|gabarito/);
+});
+
+test('N2: gerente ou avaliador sem loja vinculada (cadastro antigo) não vê nenhuma loja', async () => {
+  const auth = require('../src/auth');
+  const id = auth.criarUsuario(db(), { login: 'gerente_legado', nome: 'Gerente Legado Demo', senha: 'Legado-teste-2026', papel: 'gerente' });
+  const g = await cliente().entrar('gerente_legado', 'Legado-teste-2026');
+  for (const u of ['/api/funcionarios', '/api/alertas', '/api/ferias/painel']) {
+    const r = await g.req('GET', u); assert.equal(r.status, 403, `${u} → ${r.status}`);
+  }
+  assert.equal((await g.req('GET', '/api/eu')).status, 200, 'consegue ver a própria sessão e sair');
+  assert.equal(auth.podeVerFuncionario(db(), { papel: 'gerente', estabelecimento_id: null }, func('Carla Demo').id), false);
+  db().prepare('UPDATE usuarios SET ativo = 0 WHERE id = ?').run(id);
+});
+
+test('N3, N4, N5, N6: DSR vazio recusado; gatilho de imutabilidade → 409; feriado nacional excluído não volta; admin não redefine a própria senha', async () => {
+  const adm = await cliente().entrar('admin', SENHAS_DEMO.admin), F = require('../src/modulos/ferias');
+  assert.equal((await adm.req('PUT', '/api/config/ferias', { dsrDiasSemana: [] })).status, 400);
+  // Gatilho de imutabilidade (RAISE) vira 409, não 500.
+  const { criarManipulador, Roteador } = require('../src/http');
+  const rot2 = new Roteador(); rot2.get('/x', () => { db().exec("CREATE TEMP TABLE IF NOT EXISTS t_imut(a); CREATE TEMP TRIGGER IF NOT EXISTS t_imut_tr BEFORE DELETE ON t_imut BEGIN SELECT RAISE(ABORT, 'registro imutável'); END; INSERT INTO t_imut VALUES (1);"); db().exec('DELETE FROM t_imut'); });
+  const resp = await new Promise(res => { const out = { status: 0, corpo: '' }; const fake = { headersSent: false, writableEnded: false, setHeader() {}, writeHead(st) { out.status = st; this.headersSent = true; }, end(c) { out.corpo = c; this.writableEnded = true; res(out); } };
+    criarManipulador({ roteador: rot2, raizPublica: __dirname, contexto: {} })({ url: '/x', method: 'GET', headers: {}, socket: {} }, fake); });
+  assert.equal(resp.status, 409); assert.match(resp.corpo, /imutável/);
+  // Feriado nacional excluído pela administração não é recriado pela rotina diária.
+  F.garantirFeriadosNacionais(db(), '2031-01-10');
+  const natal = db().prepare("SELECT id FROM feriados WHERE data = '2032-12-25' AND estabelecimento_id IS NULL").get();
+  assert.equal((await adm.req('DELETE', `/api/feriados/${natal.id}`)).status, 200);
+  F.garantirFeriadosNacionais(db(), '2031-01-10');
+  assert.equal(db().prepare("SELECT 1 FROM feriados WHERE data = '2032-12-25'").get(), undefined, 'exclusão respeitada');
+  assert.equal((await adm.req('POST', '/api/feriados', { data: '2032-12-25', nome: 'Natal' })).status, 200, 'recadastro manual desfaz a exclusão');
+  // Admin não redefine a própria senha pela tela de usuários (evita ser desconectado com troca pendente).
+  const eu = db().prepare("SELECT id FROM usuarios WHERE login = 'admin'").get().id;
+  assert.equal((await adm.req('POST', '/api/usuarios', { id: eu, nome: 'Admin Demo', papel: 'admin', ativo: true, nova_senha: 'Outra-senha-2026' })).status, 400);
+});
+
+test('#30: limite por aparelho e por login+aparelho antes do scrypt; outro aparelho continua entrando; login inexistente não se distingue', () => {
+  const auth = require('../src/auth'); auth.limparLimites();
+  const tentar = (login, senha, ip) => { try { auth.login(db(), { ip }, login, senha); return 200; } catch (e) { return e.status; } };
+  for (let i = 0; i < 5; i++) assert.equal(tentar('admin', 'errada-123456', '10.0.0.9'), 401);
+  assert.equal(tentar('admin', SENHAS_DEMO.admin, '10.0.0.9'), 429, 'par login+aparelho bloqueado');
+  assert.equal(tentar('admin', SENHAS_DEMO.admin, '10.0.0.5'), 200, 'o administrador entra de outro aparelho');
+  for (let i = 0; i < 5; i++) assert.equal(tentar('naoexiste', 'errada-123456', '10.0.0.7'), 401);
+  assert.equal(tentar('naoexiste', 'x', '10.0.0.7'), 429, 'mesma resposta para login inexistente');
+  for (let i = 0; i < 20; i++) tentar('chute' + i, 'errada-123456', '10.0.0.8');
+  const t0 = Date.now(); assert.equal(tentar('admin', SENHAS_DEMO.admin, '10.0.0.8'), 429, 'aparelho com muitas falhas bloqueado');
+  assert.ok(Date.now() - t0 < 50, 'recusa sem calcular o scrypt');
+  assert.equal(db().prepare("SELECT bloqueado_ate FROM usuarios WHERE login = 'admin'").get().bloqueado_ate, null, 'a conta não fica bloqueada por um único aparelho');
+  auth.limparLimites();
+});
