@@ -28,5 +28,14 @@
 1. Definir onde roda a base real e quem tem acesso físico ao computador.
 2. Ativar HTTPS se houver acesso pela rede (tablets).
 3. Trocar todas as senhas; não usar a base de demonstração.
-4. Rotina de backup externo (pendrive/nuvem privada) com o arquivo de backup.
+4. Guardar a chave de backup (`dados/chaves/backup.key`) separada dos backups e definir a cópia externa privada dos arquivos `.mbk`.
 5. Revisar o aviso de privacidade aos colaboradores.
+
+**BETA 0.8, já implementado:**
+- backups cifrados (AES-256-GCM), autenticados e verificados por hash;
+- restauração só pelo administrador, com a palavra RESTAURAR, backup preventivo e reversão;
+- produção criada só com token de uso único;
+- senhas de demonstração recusadas na produção;
+- varredura automatizada de todas as rotas por perfil (`plataforma/testes/seguranca.test.js`).
+
+Os testes não comprovam conformidade legal integral com a LGPD.

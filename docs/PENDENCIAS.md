@@ -46,7 +46,16 @@ Nada aqui foi inventado no sistema: cada item aparece como campo vazio, alerta o
 44. **Acesso de avaliadores ao espelho**: hoje não têm acesso. Definir em quais casos ("quando necessário") e por quanto tempo.
 45. **Unidade "Autoconhecimento e desenvolvimento contínuo"**: textos, estudos de caso e exercícios preliminares, em rascunho, para aprovação pedagógica.
 46. **Critérios da medalha de autoconhecimento**: 2 reflexões; +5 no ICP ou manutenção ≥ 75. Validar.
-47. **Comando mestre de conclusão**: o texto recebido termina em "## 5. IDENTIDADE". Enviar o restante (seções 5 em diante) para incorporar os critérios de entrega da 1.0 RC1.
+47. ~~Comando mestre de conclusão~~: recebido integralmente (§1–48 + Anexo A) e incorporado na BETA 0.8.
+48. **Jornada padrão (BETA 0.8)**: 08h–18h, 96 min, a partir de 16/12/2026, condicionada à CCT. Confirmar com o escritório contábil antes de usar como regra (hoje é provisória e nunca confirma disponibilidade sozinha).
+49. **Matriz pedagógica**: as regras iniciais são preliminares (cultura e atendimento obrigatórios para todos; liderança para Gerente/Sub Gerente; vendas e segmentos recomendados; Mundial Home não aplicável na Loja 1). Validar ou encerrar cada uma.
+50. **Curso "Excelência no Atendimento Presencial"** e estruturas das sete escolas: rascunho completo, para revisão e aprovação pedagógica. Nada aparece ao funcionário antes disso.
+51. **Banco de questões**: a auditoria (`ferramentas/auditar_questoes.js`) não achou erros objetivos e o gabarito foi balanceado (antes, 50 de 60 na alternativa B). Restam 36 questões com a alternativa correta bem mais longa que as demais e 3 enunciados negativos: reescrita pedagógica.
+52. **HTTPS real**: certificado e domínio da empresa, ou proxy reverso. Hoje só testado com certificado autoassinado local.
+53. **Servidor definitivo**: Windows Server 2016 não foi verificado (conferir o suporte da versão de Node; ver `INSTALACAO.md`). Inicialização automática e firewall exigem permissão administrativa.
+54. **Guarda da chave de backup** (`dados/chaves/backup.key`): definir responsável e local separado. Cópia externa dos backups: definir destino privado.
+55. **Feriados locais** de cada loja: cadastrar na tela Implantação (calendário local).
+56. **Revisão humana dos alertas automáticos de backup** (atrasado > 2 dias, falha): definir quem recebe.
 
 ## Integrações
 

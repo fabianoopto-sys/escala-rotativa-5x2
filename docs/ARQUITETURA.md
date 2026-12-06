@@ -87,6 +87,16 @@ Rotas:
 
 Interface em `publico/espelho.js` (telas `espelho` e `desenvolvimento`).
 
+## BETA 0.8
+
+- `src/modulos/backup.js`: backup integral cifrado (`.mbk`) e restauração com preparação, troca atômica e reversão. Rotas `/api/sistema/backup*`; tela `#sistema/backup`. O contexto do servidor troca a conexão do banco depois de restaurar; durante a troca, toda requisição recebe 503 (manutenção).
+- `src/db.js`: `abrir(arquivo, { antesDeMigrar })` faz backup antes de migrações pendentes.
+- `src/modulos/implantacao.js`: token de implantação, assistente, etapas e ativação. Marca de ambiente `ambiente_base` (demonstração × produção).
+- `src/modulos/matriz_pedagogica.js` + migração `011`: regras da matriz, usadas por `academia_estrutura.experiencia()`. Tela `academia_matriz`.
+- `src/modulos/conteudo_preliminar.js` + `conteudo/curso_atendimento.js`: curso de atendimento, identidade da cultura e estrutura das sete escolas (rascunho, uma vez).
+- `src/modulos/horarios.js`: jornada padrão (`jornada_padrao`) e `resolverJornada` (escala > cadastro > padrão).
+- `ferramentas/auditar_questoes.js` (plataforma) e `ferramentas/carga.js` (raiz).
+
 ## Hospedagem (decisão pendente)
 
-Hoje roda em um computador da loja (`127.0.0.1`). Para acesso pelos tablets da rede local: `--host 0.0.0.0` + HTTPS (variável `HTTPS=1` atrás de um proxy com certificado). Ver `PENDENCIAS.md`.
+Hoje roda em um computador da loja (`127.0.0.1`). Para os tablets da rede local: `--host 0.0.0.0` com HTTPS nativo (`MUNDIAL_TLS_CERT`/`MUNDIAL_TLS_CHAVE`) ou proxy com `HTTPS=1`. Roteiro em `INSTALACAO.md`; pendências em `PENDENCIAS.md`.

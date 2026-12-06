@@ -46,3 +46,19 @@ Registro curto de decisões que não estão óbvias no código. Formato: decisã
 - A plataforma passou a **0.7.0-beta**. Não foi declarada **1.0 RC1**:
   - o comando mestre chegou cortado na seção 5, portanto os critérios de entrega não foram recebidos;
   - os testes físicos e as decisões administrativas da matriz seguem pendentes.
+
+## BETA 0.8 (comando mestre consolidado)
+
+- **Backup integral cifrado** (`.mbk`): cabeçalho com metadados, AES-256-GCM com os metadados como dados autenticados, manifesto com SHA-256 de cada arquivo, banco por `VACUUM INTO`, materiais e configurações. A chave fica separada dos backups (arquivo ou variável de ambiente). Toda criação é verificada logo em seguida. Retenção mínima de 10.
+- **Restauração**: validação completa → backup preventivo → preparação numa pasta própria → troca atômica por renomeação → reabertura e verificação de integridade; em qualquer falha, a base anterior volta. "Testar restauração" recupera tudo numa pasta temporária isolada. Backup de esquema mais novo é recusado.
+- **Backup antes de migrar**: o banco existente com migrações pendentes recebe um backup antes de qualquer alteração.
+- **Implantação**: a base de produção nasce vazia e só é criada com um token de uso único (24 h, 10 tentativas, só o hash fica no banco). Senhas de demonstração são recusadas na produção. A base de demonstração é marcada e não abre como produção, e vice-versa.
+- **Matriz pedagógica**: regras imutáveis (só o encerramento da vigência), com precedência pessoa > função + loja > função > loja > todos e, no mesmo alvo, curso > trilha > escola; empate pela regra mais recente. Sem regra, vale a configuração do curso. "Não aplicável" esconde o curso e não penaliza.
+- **Jornada padrão** configurável (`jornada_padrao`), sem retroatividade; precedência: escala > cadastro > padrão. As barras de cobertura são calculadas da configuração.
+- **Conteúdo preliminar** criado uma única vez (marcador na configuração), sempre em rascunho, com autor "Conteúdo preliminar"; a edição de um curso já aprovado gera nova versão em revisão.
+- **Gabarito balanceado na carga**: só a ordem das alternativas muda (determinística); texto, resposta e justificativa ficam iguais.
+- **HTTPS nativo opcional** (TLS 1.2+, HSTS, cookie `Secure`) ou proxy reverso com `HTTPS=1`.
+
+## Versão 0.8
+
+- **0.8.0-beta**, não **1.0 RC1**. Detalhes em `RELATORIO_AUDITORIA.md` §4.

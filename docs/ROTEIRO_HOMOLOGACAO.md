@@ -55,14 +55,27 @@ Marque OK ou anote o problema (aparelho, tela e o que aconteceu). Se puder, tire
 | 3b.5 | Conferir que o painel não mostra ranking nem notas individuais de divergência, e que o avaliador não acessa o espelho. | A | |
 | 3b.6 | Ler os textos do instrumento, dos feedbacks e da unidade de conteúdo e anotar ajustes de linguagem. | — | F |
 
-## 4. Backup e restauração
+## 3c. BETA 0.8 — jornada padrão, matriz pedagógica e conteúdo preliminar
+
+| # | Passos | Já verificado | Resultado |
+|---|---|---|---|
+| 3c.1 | Como admin: Agenda › "Horários de almoço". Conferir a jornada padrão (08h–18h, 96 min, Equipe A 11h–12h36, Equipe B 12h36–14h12, 42 h em 5 dias), marcada como provisória e válida a partir de 16/12/2026. | A | |
+| 3c.2 | Academia › Matriz pedagógica. Conferir as regras preliminares, a Mundial Home "não aplicável" na Loja 1, criar uma regra (a justificativa é obrigatória), encerrar a vigência e usar "Prévia por funcionário". | A | |
+| 3c.3 | Academia Mundial › Escola de Atendimento › "Excelência no Atendimento Presencial — O Padrão Mundial de Atender". Ler módulos, prática supervisionada, rubrica e avaliação, todos em rascunho, e anotar ajustes. | — | F (aprovação pedagógica) |
+| 3c.4 | Conferir as outras sete escolas: trilha, curso, módulos e avaliação com marcadores [entre colchetes] para a equipe especializada. | A | F |
+| 3c.5 | Rodar `node plataforma/ferramentas/auditar_questoes.js` e revisar os alertas (alternativa correta mais longa que as demais, enunciados negativos). | A | F |
+
+## 4. Backup, restauração e implantação
 
 | # | Passo | Já verificado | Resultado |
 |---|---|---|---|
-| 4.1 | Como admin: Usuários e sistema › "Fazer backup agora". Conferir o arquivo em `plataforma/dados/backups/`. | A | |
-| 4.2 | Restaurar (manual): fechar o servidor e copiar o backup sobre o banco em `plataforma/dados/`. Guarde antes uma cópia do banco atual. Iniciar de novo e conferir os dados. | — (não automatizado; não há botão de restauração) | F |
-| 4.3 | Arquivos de materiais: incluir `plataforma/dados/arquivos/` na cópia de segurança (o backup do banco não leva os arquivos). | — | F |
+| 4.1 | Como admin: Usuários e sistema › Backup e restauração › "Fazer backup agora". Conferir o arquivo `.mbk` em `plataforma/dados/backups/` e a impressão da chave. | A | |
+| 4.2 | "Validar" e "Testar restauração" num backup: tudo é recuperado numa pasta temporária isolada, sem tocar na base. | A | |
+| 4.3 | "Restaurar" (digitar RESTAURAR): o sistema faz um backup preventivo, troca a base e, se algo falhar, mantém a anterior. Conferir que os dados voltaram ao estado do backup. | A (teste automatizado com falhas simuladas) | F (em cópia da demonstração) |
+| 4.4 | Copiar `plataforma/dados/chaves/backup.key` para um local separado (pendrive no cofre). Sem a chave, nenhum backup abre. | — | F |
+| 4.5 | `resetar_demonstracao.bat`: recria só a demonstração e recusa outra base. `iniciar_producao.bat` (porta 8090): mostra o token de implantação, de uso único, e o assistente. Senhas de demonstração são recusadas. | A | F |
+| 4.6 | HTTPS: seguir `INSTALACAO.md` §4 com um certificado de teste. | A (certificado autoassinado local) | F (certificado real) |
 
 ## 5. Ao terminar
 
-Envie a lista de itens com problema e as respostas às pendências de `PENDENCIAS.md` (principalmente os itens 26, 28, 34–41 e 42–47).
+Envie a lista de itens com problema e as respostas às pendências de `PENDENCIAS.md` (principalmente os itens 26, 28, 34–41, 42–46 e 48–56).

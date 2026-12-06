@@ -1,62 +1,81 @@
-# RELATÓRIO DE AUDITORIA — Plataforma Mundial BETA 0.7.0
+# RELATÓRIO DE AUDITORIA — Plataforma Mundial BETA 0.8.0
 
 Data: 06/12/2026. Branch local `v2.36-plataforma`. Sem push, sem merge na `main` e sem publicação. A escala oficial (2.34 na `main`, 2.36 em BETA) não foi alterada. Somente dados fictícios.
 
 ## 1. Escopo auditado
 
-- **Comando mestre de conclusão** (§1–§4). O texto recebido termina em "## 5. IDENTIDADE".
-- **Complemento obrigatório:** Metodologia Mundial de Autoconhecimento (§1–§18).
-- Requisitos das BETAs 0.1–0.6, conferidos na `MATRIZ_RASTREABILIDADE.md`.
+- **Comando mestre consolidado** (revisão de 06/12/2026, §1–48 e Anexo A1–A15), recebido integralmente.
+- Requisitos das BETAs 0.1–0.7, conferidos na `MATRIZ_RASTREABILIDADE.md` (seção "BETA 0.8").
 
 ## 2. Resultado das baterias
 
 | Bateria | Resultado |
 |---|---|
-| Node (`plataforma/testes/`, 9 arquivos) | 112/112 |
-| Navegador (`testes/plataforma_e2e.py`) | 195/195, sem erros de JS |
-| Auditoria de UX (`testes/plataforma_ux.py`, 12 aparelhos) | 633 verificações, 0 problemas |
-| Escala (e2e, v236, check_auto, check_teams, repro_dez, sizes, beta_check) | aprovados (arquivos da escala não alterados) |
+| Node (`plataforma/testes/`, 15 arquivos) | 145/145 |
+| Navegador (`testes/plataforma_e2e.py`) | 203/203, sem erros de JS |
+| Auditoria de UX (`testes/plataforma_ux.py`, 12 aparelhos) | 681 verificações, 0 problemas |
+| Escala (e2e, v236, check_auto, check_teams, repro_dez, sizes, beta_check) | aprovados (e2e 48/48, v236 29/29; arquivos da escala não alterados) |
+| Microsoft Edge (verificação básica, 1366 e 390 px, 3 perfis) | 34/34 telas sem erro de JS nem rolagem lateral (Edge 158) |
+| Carga local (`ferramentas/carga.js`) | 30 usuários: p95 300 ms; 60 usuários: p95 550 ms; 0 erros; certificados únicos |
 
-## 3. Problemas encontrados e corrigidos nesta etapa
+## 3. Evidências por área crítica
+
+- **Segurança** (`seguranca.test.js`):
+  - todas as rotas varridas por perfil: anônimo, funcionário e avaliador;
+  - IDOR do gerente em outra loja;
+  - CSRF, sessão expirada, travessia de caminho, XSS/CSP e ausência de segredos na auditoria.
+- **Backup e restauração** (`backup.test.js`):
+  - cifra autenticada; adulteração do cabeçalho ou do conteúdo é recusada;
+  - hashes de todos os arquivos; limites de tamanho; chave errada;
+  - esquema mais novo recusado;
+  - restauração com falhas simuladas na preparação, na troca e na reabertura, sempre com retorno à base anterior;
+  - teste isolado em pasta temporária;
+  - retenção mínima.
+- **Fluxos ponta a ponta** (`fluxos.test.js`):
+  - admissão → certificado e passaporte;
+  - férias → conflito de disponibilidade → reagendamento;
+  - transferência → permissões e lotação histórica.
+- **Implantação** (`beta08.test.js`):
+  - token de uso único;
+  - senha de demonstração recusada na produção;
+  - bases de demonstração e de produção não se misturam;
+  - o reset só atinge a demonstração.
+- **Matriz pedagógica** (`matriz_pedagogica.test.js`):
+  - precedência e vigência;
+  - imutabilidade por trigger;
+  - Mundial Home não aplicável na Loja 1;
+  - alteração exclusiva do administrador, com auditoria.
+
+## 4. Problemas encontrados e corrigidos nesta etapa
 
 | # | Problema | Correção |
 |---|---|---|
-| 1 | Teste de reagendamento da agenda dependia da data (horário ocupado em 28/12/2026) | Data relativa ao início da atividade + 7 dias |
-| 2 | O teste do quiosque usava o endpoint antigo de autoavaliação | Atualizado para o novo instrumento (o segundo envio retorna 409) |
-| 3 | A reautoavaliação continuava pendente depois de a reavaliação do plano já ter sido realizada | Ignora planos com prova finalizada vinculada |
-| 4 | Competências de cultura (CU01/CU02) ficavam sempre inconclusivas por não terem prática observável | Metodologia específica preliminar (teórico 70 / situacional 30) |
-| 5 | Horário final do acompanhamento podia passar de 59 minutos | Cálculo em minutos com formatação |
-| 6 | A tabela do painel de desenvolvimento ficava estreita (37 px) a 320 px por causa de um rótulo longo no modo cartão | Coluna renomeada para "A desenvolver"; sem rolagem lateral a 320 px |
-| 7 | O mapeamento checklist → competência lia os itens como lista | Lido pelos campos `id`/`competencia` |
+| 1 | Banco de questões de atendimento: a resposta correta ficava na alternativa B em 50 de 60 questões; C e D nunca eram a correta | Ordem balanceada na carga (15/15/15/15), sem alterar textos; teste de regressão |
+| 2 | A jornada padrão provisória fazia a disponibilidade pular a verificação "fora da jornada" | Verificação sempre executada |
+| 3 | Rótulos das barras da jornada cortados no celular | Rótulo só em faixas com pelo menos 25% do dia |
+| 4 | Produção sem forma segura de criar o primeiro administrador | Token de implantação de uso único |
+| 5 | Teste de backup preso a um número fixo de esquema | Usa o esquema atual |
+| 6 | "Obrigatório para sua função" ficou impreciso com regras por loja ou pessoa | "Obrigatório para você", com o selo "Regra preliminar" |
+| 7 | Reset recusava a demonstração criada antes da marca de ambiente | Base sem marca é aceita só se todos os usuários forem os de demonstração; teste de recusa com usuário não demonstrativo |
 
-## 4. Por que não é "1.0 RC1"
+## 5. Decisão sobre "1.0 RC1" (§46)
 
-O nome só pode ser usado se os critérios técnicos forem atendidos. Isso não ocorreu:
+**Não declarada.** A entrega é a **BETA 0.8.0**. Atendidos: matriz atualizada; fluxos centrais, regressão e controles de segurança aprovados; backup integral e restauração isolada comprovados; migrações com backup prévio; documentação, roteiro e limitações explícitos. Faltam três critérios tecnicamente viáveis:
 
-1. O comando mestre chegou cortado na seção 5 (Identidade), portanto os critérios de entrega da RC1 não foram recebidos.
-2. Os testes físicos ainda não foram feitos (iPhone/iPad com Safari, Galaxy Tab A9/A9+, impressão) — `ROTEIRO_HOMOLOGACAO.md`.
-3. Itens 🏛️ da matriz continuam abertos: HTTPS na rede local, conteúdo pedagógico real, instrumento e pesos do autoconhecimento, parâmetros do Evolution, logo e assinaturas.
-4. Integrações 🔌 (WhatsApp, APIs Easydots/ERP) dependem de fornecedores.
+1. **Auditorias dedicadas §8–11** (escala, cadastro, histórico e férias): hoje cobertas só pela regressão.
+2. **Navegadores (§42):** Firefox e WebKit automatizados não foram executados, porque os motores do Playwright não estão instalados. O Edge teve só verificação básica.
+3. **Revisão final independente (§41)** não realizada.
 
-A entrega é a **BETA 0.7.0**, a versão mais avançada possível sem essas definições.
-
-## 5. Bloqueios restantes
-
-Detalhes em `PENDENCIAS.md`:
-- itens 1–7 (gerais);
-- itens 17–21 (Evolution);
-- itens 24–41 (operação e Academia);
-- itens 42–47 (autoconhecimento e o restante do comando mestre).
+Podem continuar pendentes sem impedir a RC (§46), com a operação real bloqueada: testes físicos, aprovação pedagógica, credenciais e infraestrutura externas.
 
 ## 6. Garantias verificadas
 
-- As chaves de armazenamento da escala não foram tocadas; `index.html` e `main` também não.
-- Registros imutáveis protegidos por triggers: autoavaliações enviadas, reflexões, feedbacks, notas e auditoria.
-- Sem dado não vira zero, nem no ICP nem no IAP. Nenhum ranking individual. Grupos pequenos ficam protegidos.
-- A autoavaliação e o IAP não entram no IEM nem em decisões trabalhistas.
-- Nada foi aprovado automaticamente na base real. As aprovações da demonstração aparecem marcadas como "Demonstração (dados fictícios)".
-- O repositório não contém dados pessoais, credenciais ou assinaturas.
+- Chaves de armazenamento da escala, `index.html` e `main` intocados.
+- Nada foi aprovado automaticamente: o conteúdo preliminar nasce e permanece em rascunho. As aprovações da demonstração aparecem identificadas como tal.
+- Sem ranking individual público. Sem dado não vira zero. Opcional e não aplicável não penalizam.
+- Na produção, senhas de demonstração são recusadas e não há dados fictícios.
+- O repositório não contém dados pessoais, credenciais, chaves ou assinaturas. `plataforma/dados/` fica fora do Git.
 
 ## 7. Commits desta etapa
 
-`ff0e8d7` servidor • `5ec8288` interface • `56a703d` documentação.
+`f8e01ad` jornada • `8364a44` backup • `24a0fb6` implantação • `243d41b` fluxos • `d871d74` segurança • `93c5da3` HTTPS e carga • `74f2917` matriz, conteúdo e questões • `b27dbc6` instalação • commit final de interface e documentação (ver `STATUS.md`)

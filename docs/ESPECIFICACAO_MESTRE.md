@@ -62,4 +62,15 @@ Autoavaliação inicial (antes do Marco Zero, imutável, comportamentos observá
 - Sem serviços pagos, APIs de IA, envio real de mensagens ou mudanças administrativas no Windows sem autorização.
 - Avaliação só de comportamento observável; sem diagnóstico psicológico; sem ranking público; sem notas individuais em relatórios de equipe; sem decisão trabalhista exclusivamente automatizada.
 
-Detalhes: `REGRAS_DE_NEGOCIO.md`, `ARQUITETURA.md`, `SEGURANCA_LGPD.md`, `TESTES.md`, `PENDENCIAS.md`, `ROADMAP.md`, `STATUS.md`.
+**BETA 0.8 (comando mestre consolidado):**
+- jornada padrão provisória (08h–18h, 96 min, a partir de 16/12/2026);
+- matriz pedagógica editável;
+- curso "Excelência no Atendimento Presencial — O Padrão Mundial de Atender" e as estruturas das sete escolas, em rascunho;
+- auditoria do banco de questões;
+- backup integral cifrado e restauração validada;
+- assistente de implantação e separação entre demonstração e produção;
+- auditoria de segurança automatizada;
+- fluxos ponta a ponta;
+- HTTPS nativo opcional, teste de carga e roteiro de instalação (`INSTALACAO.md`).
+
+Detalhes: `REGRAS_DE_NEGOCIO.md`, `INSTALACAO.md`, `ARQUITETURA.md`, `SEGURANCA_LGPD.md`, `TESTES.md`, `PENDENCIAS.md`, `ROADMAP.md`, `STATUS.md`.

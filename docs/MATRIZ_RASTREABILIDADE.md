@@ -1,6 +1,6 @@
 # MATRIZ DE RASTREABILIDADE — Plataforma Mundial
 
-Atualizada em 06/12/2026 (BETA 0.7). Serve de fila de trabalho: só conta como concluído o que tem fluxo completo, persistência e teste automatizado.
+Atualizada em 06/12/2026 (BETA 0.8). Serve de fila de trabalho: só conta como concluído o que tem fluxo completo, persistência e teste automatizado.
 
 **Legenda**
 - ✅ implementado e testado
@@ -22,9 +22,9 @@ Atualizada em 06/12/2026 (BETA 0.7). Serve de fila de trabalho: só conta como c
 | Autenticação (scrypt, sessões, CSRF, bloqueio) e papéis com escopo por loja | ✅ | N `integracao` | |
 | Seletor global de loja validado no servidor | ✅ | N `evolution_integracao`, E | |
 | Auditoria imutável | ✅ | N `integracao` | Inclui consultas ao espelho (0.7) |
-| Backup | ✅ | N `integracao` | `VACUUM INTO` |
-| Restauração de backup | 🟡 | roteiro 4.2 | Manual (copiar o arquivo); sem botão |
-| HTTPS na rede local (tablets) | ⛔ 🏛️ | — | Depende de onde a base real vai rodar |
+| Backup integral cifrado (banco, materiais, configurações), manifesto com hashes, chave separada, retenção, diário, antes de migrar e antes de restaurar | ✅ | N `backup` (8), E | Formato `.mbk`, AES-256-GCM |
+| Restauração validada, isolada (teste) e com reversão automática | ✅ | N `backup` (falhas simuladas em preparo, troca e reabertura), E | Tela Backup e restauração; confirmação RESTAURAR |
+| HTTPS na rede local (tablets) | ✅ 🏛️ | Teste manual local (autoassinado): 200, HSTS, cookie `Secure`, HTTP recusado | Certificado/domínio reais pendentes |
 | Separação demonstração × produção | ✅ | N (base sem demo não aprova nada) | Aprovações da demo marcadas "Demonstração" |
 
 ## Mundial Gestão
@@ -113,3 +113,26 @@ Atualizada em 06/12/2026 (BETA 0.7). Serve de fila de trabalho: só conta como c
 | Responsivo de 320 a 1920 px, alvos de 44 px, contraste AA, sem rolagem lateral (inclusive no instante da inserção) | ✅ | U: 633 verificações em 12 aparelhos, 0 problemas |
 | iPhone/iPad com Safari, Galaxy Tab A9/A9+ físicos | 📱 | `ROTEIRO_HOMOLOGACAO.md` |
 | Leitores de tela | 🧪 | Rótulos ARIA presentes; sem teste com leitor real |
+
+## BETA 0.8 — comando mestre consolidado (§7–§43)
+
+| Seção | Requisito | Situação | Evidência |
+|---|---|---|---|
+| §7 | Jornada padrão 08h–18h, 96 min, A 11h–12h36, B 12h36–14h12, 42 h, a partir de 16/12/2026, configurável, sem retroatividade, barras derivadas dos dados | ✅ 🏛️ | N `beta08` (3), E |
+| §8–11 | Auditorias da escala, do cadastro, do histórico e das férias | 🟡 | Cobertas pelas baterias de regressão (escala, `ferias_regras`, `evolution_historico`, `fluxos`); sem auditoria dedicada neste ciclo |
+| §12 | Matriz pedagógica editável (escola/trilha/curso × função/loja/pessoa, vigência, justificativa, 4 aplicações; segmento inexistente nunca obrigatório) | ✅ 🏛️ | N `matriz_pedagogica` (5), E, U |
+| §13 | Hierarquia da Academia | ✅ | N `beta06`, E |
+| §14 | Curso "Excelência no Atendimento Presencial — O Padrão Mundial de Atender" em rascunho; auditoria do banco de questões | ✅ 🏛️ | N `matriz_pedagogica`, `questoes_auditoria` (3) |
+| §15 | Cultura com fatos confirmados; lema separado da missão formal | ✅ 🏛️ | N `matriz_pedagogica` (marcador preenchido) |
+| §16 | Sete escolas estruturadas com marcadores | ✅ 🏛️ | N `matriz_pedagogica` |
+| §17–28 | Marco Zero, provas, Minha Academia, planos, treinamentos, agenda, competências, equipes, carreira, níveis, IEM, Missão Mundial | ✅ 🏛️ | Baterias das BETAs 0.2–0.7 |
+| §29–32 | Certificados, notificações (simulador), adaptadores Easydots/Five, painel e relatórios | ✅ 🔌 | N `integracao`, `evolution_*` |
+| §33–34 | Backup integral e restauração validada | ✅ | N `backup`, E |
+| §35 | Auditoria de segurança/LGPD (rotas por perfil, IDOR, CSRF, sessão, travessia, XSS, segredos) | ✅ | N `seguranca` |
+| §36 | Infraestrutura, carga e HTTPS | ✅ 🏛️ | `INSTALACAO.md`, `ferramentas/carga.js` |
+| §37 | Assistente de implantação, separação demonstração × produção | ✅ | N `beta08` (3) |
+| §38 | UX | ✅ | U |
+| §39 | Fluxos integrados 1–9 | ✅ | N `fluxos` (1, 3, 4) e baterias anteriores (2, 5–9) |
+| §41 | Revisão final independente | ⛔ | Não feita neste ciclo |
+| §42 | Navegadores | 🟡 📱 | Chrome automatizado (E, U); Edge 158: 34 telas em 1366 e 390 px, 3 perfis; Firefox e WebKit não executados; aparelhos físicos pendentes |
+| §43 | Central de homologação (iniciadores, reset exclusivo da demonstração, credenciais só na demonstração) | ✅ | N `beta08`; `iniciar_plataforma.bat`, `resetar_demonstracao.bat`, `iniciar_producao.bat` |
