@@ -73,40 +73,85 @@ IMPLANTAÇÃO INICIAL: abra o endereço do sistema e informe o token de uso úni
       await comunicacao.processarFila(db, adaptadorMensagens);
     } catch (e) { console.error('[agendador]', e.message); }
   };
-  return new Promise(resolve => servidor.listen(porta, host, () => {
+  return new Promise((resolve, reject) => { servidor.once('error', e => { try { contexto.db.close(); } catch { /* já fechado */ } reject(e); }); servidor.listen(porta, host, () => {
     if (agendador) { tarefas(); timer = setInterval(tarefas, 60e3); timer.unref(); }
     if (!silencioso) console.log(`Plataforma Mundial em ${tls ? 'https' : 'http'}://${host === '0.0.0.0' ? 'localhost' : host}:${servidor.address().port}${demo ? '  (DEMONSTRAÇÃO — dados fictícios)' : ''}`);
     resolve({ servidor, get db() { return contexto.db; }, contexto, porta: servidor.address().port, parar: () => new Promise(r => { clearInterval(timer); servidor.close(() => { try { contexto.db.close(); } catch { /* já fechado */ } r(); }); }) });
-  }));
+  }); });
 }
 
 // Reset EXCLUSIVO da demonstração: só apaga um arquivo chamado demonstracao.db cuja base esteja marcada como demonstração.
+// Reset da demonstração (§9 RC1): exige EVIDÊNCIAS de que a base é de demonstração; em caso ambíguo, preserva os dados.
+// - Marca 'producao' → sempre recusado. Marca 'demonstracao' (gravada só na criação da demo) → aceito.
+// - Base legada sem marca → aceita somente se TODAS as evidências estiverem presentes: usuários exclusivamente com logins de
+//   demonstração, cada senha ainda igual à senha pública de demonstração (nunca trocada = nunca usada de verdade) e todos os
+//   funcionários com nomes fictícios "… Demo". A simples coincidência de nomes de usuário não basta.
+// - Antes de remover, uma cópia de segurança é guardada em dados/descartes_demonstracao (as 3 mais recentes).
+function evidenciasDemonstracao(arquivo) {
+  const { DatabaseSync } = require('node:sqlite'), d = new DatabaseSync(arquivo, { readOnly: true });
+  const r = { marca: null, faltam: [] };
+  try {
+    try { r.marca = JSON.parse(d.prepare("SELECT valor FROM config WHERE chave = 'ambiente_base'").get()?.valor || 'null'); } catch { r.marca = null; }
+    if (r.marca !== null) return r;
+    const SENHAS = require('./seed/demo').SENHAS_DEMO, { conferirSenha } = require('./src/auth');
+    let us = [], fs_ = [];
+    try { us = d.prepare('SELECT login, senha_hash FROM usuarios').all(); fs_ = d.prepare('SELECT nome FROM funcionarios').all(); } catch { r.faltam.push('estrutura da plataforma não reconhecida'); return r; }
+    if (!us.length || !us.every(u => SENHAS[u.login])) r.faltam.push('há usuários que não são de demonstração');
+    else if (!us.every(u => conferirSenha(SENHAS[u.login], u.senha_hash))) r.faltam.push('senhas de demonstração foram trocadas (sinal de uso real)');
+    if (!fs_.length || !fs_.every(f => / Demo$/.test(f.nome))) r.faltam.push('há funcionários sem nome fictício de demonstração');
+    return r;
+  } finally { d.close(); }
+}
 function resetarDemonstracao(arquivo, demo) {
   const fs = require('node:fs');
   if (!demo || path.basename(arquivo) !== 'demonstracao.db') throw new Error('O reset só é permitido no modo --demo e no arquivo demonstracao.db.');
-  if (fs.existsSync(arquivo)) {
-    const { DatabaseSync } = require('node:sqlite'), d = new DatabaseSync(arquivo, { readOnly: true });
-    let marca = null, soDemo = false;
-    try {
-      marca = JSON.parse(d.prepare("SELECT valor FROM config WHERE chave = 'ambiente_base'").get()?.valor || 'null');
-      // Base legada (anterior à marca de ambiente): aceita só se todos os usuários forem os logins de demonstração.
-      const logins = d.prepare('SELECT login FROM usuarios').all().map(u => u.login), demoLogins = Object.keys(require('./seed/demo').SENHAS_DEMO);
-      soDemo = logins.length > 0 && logins.every(l => demoLogins.includes(l));
-    } catch { marca = null; } finally { d.close(); }
-    if (marca !== 'demonstracao' && !(marca === null && soDemo)) throw new Error('Reset recusado: o arquivo não está marcado como base de demonstração.');
-    for (const suf of ['', '-wal', '-shm']) fs.rmSync(arquivo + suf, { force: true });
-    console.log('Demonstração reiniciada (dados fictícios recriados).');
+  if (!fs.existsSync(arquivo)) return null;
+  const ev = evidenciasDemonstracao(arquivo);
+  if (ev.marca === 'producao') throw new Error('Reset recusado: o arquivo está marcado como base de PRODUÇÃO.');
+  if (ev.marca !== 'demonstracao' && (ev.marca !== null || ev.faltam.length)) throw new Error(`Reset recusado: o arquivo não está marcado como base de demonstração${ev.faltam.length ? ` e faltam evidências (${ev.faltam.join('; ')})` : ''}. Os dados foram preservados.`);
+  // Cópia de segurança antes de remover (nunca apaga sem guardar).
+  const pasta = path.join(path.dirname(arquivo), 'descartes_demonstracao'); fs.mkdirSync(pasta, { recursive: true });
+  const copia = path.join(pasta, `demonstracao-${new Date().toISOString().replace(/[:.]/g, '-')}.db`);
+  const { DatabaseSync } = require('node:sqlite'), d = new DatabaseSync(arquivo);
+  try { d.exec(`VACUUM INTO '${copia.replace(/'/g, "''")}'`); } finally { d.close(); }
+  for (const f of fs.readdirSync(pasta).filter(n => /^demonstracao-.*\.db$/.test(n)).sort().slice(0, -3)) fs.rmSync(path.join(pasta, f), { force: true });
+  for (const suf of ['', '-wal', '-shm']) fs.rmSync(arquivo + suf, { force: true });
+  console.log(`Demonstração reiniciada (dados fictícios recriados). Cópia da base anterior: ${copia}`);
+  return copia;
+}
+
+// Porta livre? (verificado ANTES de abrir a base, resetar a demonstração ou gerar token de implantação)
+function portaLivre(porta, host) {
+  return new Promise(res => { const t = require('node:net').createServer(); t.once('error', e => res(e.code !== 'EADDRINUSE' && e.code !== 'EACCES')); t.listen(porta, host, () => t.close(() => res(true))); });
+}
+// Mensagens claras para os lançadores (.bat): sem pilha de erro; código de saída distinto por causa.
+function mensagemFalha(e, { porta, arquivoBanco }) {
+  if (e.code === 'EADDRINUSE' || e.code === 'PORTA_OCUPADA') return [2, `A porta ${porta} já está em uso. A plataforma provavelmente já está aberta (verifique outra janela) ou outro programa usa essa porta. Use --porta para escolher outra.`];
+  if (e.code === 'BASE_INCOMPATIVEL') return [3, e.message];
+  if (e.code === 'ERR_SQLITE_ERROR' && /not a database|malformed|corrupt/i.test(e.errstr || e.message)) return [3, `O arquivo da base (${arquivoBanco}) não é uma base válida ou está danificado. Ele NÃO foi alterado. Restaure o backup mais recente (docs/INSTALACAO.md, seção Backups).`];
+  if (/Reset recusado|reset só é permitido/i.test(e.message)) return [5, e.message];
+  if (/separação|demonstração|produção/i.test(e.message)) return [4, e.message];
+  return [1, `Falha ao iniciar: ${e.message}`];
+}
+async function principal(argv = process.argv.slice(2), env = process.env) {
+  const args = argv, val = n => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : null; };
+  const demo = args.includes('--demo');
+  const arquivoBanco = env.BANCO || path.join(__dirname, 'dados', demo ? 'demonstracao.db' : 'plataforma.db');
+  const porta = Number(val('--porta') || env.PORTA || 8080), host = val('--host') || env.HOST || '127.0.0.1';
+  try {
+    if (!(await portaLivre(porta, host))) throw Object.assign(new Error('porta ocupada'), { code: 'PORTA_OCUPADA' });
+    if (args.includes('--resetar-demo')) resetarDemonstracao(arquivoBanco, demo);
+    const fs = require('node:fs'), dirBk = path.join(path.dirname(arquivoBanco), 'backups');
+    if (!demo && !fs.existsSync(arquivoBanco) && fs.existsSync(dirBk) && fs.readdirSync(dirBk).some(n => /\.mbk$|\.db/.test(n)))
+      console.log(`ATENÇÃO: a base ${arquivoBanco} não existe, mas há backups em ${dirBk}. Se a base foi perdida, restaure o backup em vez de começar uma implantação nova.`);
+    return await iniciar({ porta, host, demo, pastaEscala: val('--pasta-escala') || env.MUNDIAL_PASTA_ESCALA || null, arquivoBanco });
+  } catch (e) {
+    const [codigo, msg] = mensagemFalha(e, { porta, arquivoBanco });
+    console.error(`
+${msg}
+`); process.exitCode = codigo; return null;
   }
 }
+if (require.main === module) principal();
 
-if (require.main === module) {
-  const args = process.argv.slice(2), val = n => { const i = args.indexOf(n); return i >= 0 ? args[i + 1] : null; };
-  const demo = args.includes('--demo');
-  const arquivoBanco = process.env.BANCO || path.join(__dirname, 'dados', demo ? 'demonstracao.db' : 'plataforma.db');
-  if (args.includes('--resetar-demo')) resetarDemonstracao(arquivoBanco, demo);
-  iniciar({ porta: Number(val('--porta') || process.env.PORTA || 8080), host: val('--host') || process.env.HOST || '127.0.0.1', demo,
-    pastaEscala: val('--pasta-escala') || process.env.MUNDIAL_PASTA_ESCALA || null,
-    arquivoBanco });
-}
-
-module.exports = { iniciar, resetarDemonstracao };
+module.exports = { iniciar, resetarDemonstracao, evidenciasDemonstracao, principal, mensagemFalha, portaLivre };

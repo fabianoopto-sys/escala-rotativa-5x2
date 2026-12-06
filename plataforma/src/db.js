@@ -31,6 +31,9 @@ function migrar(db) {
   db.exec('CREATE TABLE IF NOT EXISTS _migracoes (versao INTEGER PRIMARY KEY, nome TEXT NOT NULL, aplicada_em TEXT NOT NULL)');
   const feitas = new Set(db.prepare('SELECT versao FROM _migracoes').all().map(r => r.versao));
   const arquivos = fs.readdirSync(DIR_MIGRACOES).filter(f => /^\d{3}_.+\.sql$/.test(f)).sort();
+  // Base criada por uma versão MAIS NOVA da plataforma: não abrir (evita gravar com um esquema que esta versão não conhece).
+  const conhecidas = new Set(arquivos.map(f => parseInt(f, 10))), estranhas = [...feitas].filter(v => !conhecidas.has(v));
+  if (estranhas.length) { const e = new Error(`Base incompatível: criada por uma versão mais nova da plataforma (migrações ${estranhas.join(', ')} desconhecidas). Atualize a plataforma; os dados não foram alterados.`); e.code = 'BASE_INCOMPATIVEL'; throw e; }
   for (const f of arquivos) {
     const versao = parseInt(f, 10);
     if (feitas.has(versao)) continue;

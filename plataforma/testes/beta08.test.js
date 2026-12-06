@@ -137,14 +137,25 @@ test('reset da demonstração: só no modo demo, só demonstracao.db e só se ma
   const d = abrir(path.join(dir, 'demonstracao.db')); require('../src/db').gravarConfig(d, 'ambiente_base', 'demonstracao'); d.close();
   resetarDemonstracao(path.join(dir, 'demonstracao.db'), true);
   assert.ok(!fs.existsSync(path.join(dir, 'demonstracao.db')));
-  // Base legada sem marca: aceita só se todos os usuários forem os de demonstração.
-  const { DatabaseSync } = require('node:sqlite');
-  const legada = (logins) => { const x = abrir(path.join(dir, 'demonstracao.db')); for (const l of logins) x.prepare("INSERT INTO usuarios (id, login, nome, senha_hash, papel, criado_em) VALUES (?,?,?,?,?,?)").run(novoId(), l, l, 'x', 'admin', agora()); x.close();
-    const y = new DatabaseSync(path.join(dir, 'demonstracao.db')); y.prepare("DELETE FROM config WHERE chave = 'ambiente_base'").run(); y.close(); };
+  // Base legada sem marca (§9 RC1): exige TODAS as evidências; coincidência de logins não basta.
+  const { DatabaseSync } = require('node:sqlite'), { hashSenha } = require('../src/auth'), { SENHAS_DEMO: SD } = require('../seed/demo');
+  const arq = path.join(dir, 'demonstracao.db'), apagar = () => { for (const s of ['', '-wal', '-shm']) fs.rmSync(arq + s, { force: true }); };
+  const legada = (logins, { senha = l => SD[l] || 'Senha-Real-2026', funcionarios = ['Carla Demo'] } = {}) => {
+    const x = abrir(arq); require('../seed/base').carregarBase(x);
+    const e = x.prepare('SELECT id, empresa_id FROM estabelecimentos LIMIT 1').get();
+    for (const l of logins) x.prepare("INSERT INTO usuarios (id, login, nome, senha_hash, papel, criado_em) VALUES (?,?,?,?,?,?)").run(novoId(), l, l, hashSenha(senha(l)), 'admin', agora());
+    for (const n of funcionarios) x.prepare("INSERT INTO funcionarios (id, empresa_id, estabelecimento_id, nome, criado_em, atualizado_em) VALUES (?,?,?,?,?,?)").run(novoId(), e.empresa_id, e.id, n, agora(), agora());
+    x.close(); const y = new DatabaseSync(arq); y.prepare("DELETE FROM config WHERE chave = 'ambiente_base'").run(); y.close(); };
   legada(['admin', 'pessoa.real']);
-  assert.throws(() => resetarDemonstracao(path.join(dir, 'demonstracao.db'), true), /recusado/, 'sem marca e com usuário não demonstrativo: recusado');
-  for (const s of ['', '-wal', '-shm']) fs.rmSync(path.join(dir, 'demonstracao.db') + s, { force: true });
-  legada(['admin', 'carla']);
-  resetarDemonstracao(path.join(dir, 'demonstracao.db'), true);
+  assert.throws(() => resetarDemonstracao(arq, true), /usuários que não são de demonstração/, 'usuário não demonstrativo: recusado');
+  apagar(); legada(['admin', 'carla'], { senha: () => 'Senha-Trocada-2026' });
+  assert.throws(() => resetarDemonstracao(arq, true), /senhas de demonstração foram trocadas/, 'logins iguais, senhas trocadas: recusado');
+  apagar(); legada(['admin', 'carla'], { funcionarios: ['Carla Demo', 'Pessoa Sem Sufixo'] });
+  assert.throws(() => resetarDemonstracao(arq, true), /funcionários sem nome fictício/, 'funcionário possivelmente real: recusado');
+  assert.ok(fs.existsSync(arq), 'dados preservados em caso ambíguo');
+  apagar(); legada(['admin', 'carla']);
+  const copia = resetarDemonstracao(arq, true);
+  assert.ok(fs.existsSync(copia), 'cópia de segurança guardada antes de remover');
+  assert.equal(new DatabaseSync(copia, { readOnly: true }).prepare('SELECT COUNT(*) n FROM usuarios').get().n, 2);
   assert.ok(!fs.existsSync(path.join(dir, 'demonstracao.db')));
 });
