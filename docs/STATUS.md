@@ -43,7 +43,7 @@ Atualizado em **05/12/2026**. Branch local: **`v2.36-plataforma`**. Nada foi env
 - `40df415` Histórico funcional e evolução temporal do IEM — BETA 0.3.0
 - `414c9fe` Aprimoramento visual, funcional, gerencial e motivacional — BETA 0.4.0
 - `16feed9` Integração operacional e Agenda Inteligente — BETA 0.5.0
-- `HASH06` Estabilização, integração e preparação pedagógica — BETA 0.6.0
+- `fda09c5` Estabilização, integração e preparação pedagógica — BETA 0.6.0
 
 ## Como executar
 
