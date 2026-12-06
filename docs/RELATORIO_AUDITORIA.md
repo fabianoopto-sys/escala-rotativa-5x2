@@ -59,4 +59,4 @@ Detalhes em `PENDENCIAS.md`:
 
 ## 7. Commits desta etapa
 
-Ver `git log fda09c5..HEAD` (lista também em `STATUS.md`).
+`ff0e8d7` servidor • `5ec8288` interface • `56a703d` documentação.

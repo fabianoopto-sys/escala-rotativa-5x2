@@ -45,7 +45,7 @@ Atualizado em **06/12/2026**. Branch local: **`v2.36-plataforma`**. Nada foi env
 - `414c9fe` Aprimoramento visual, funcional, gerencial e motivacional — BETA 0.4.0
 - `16feed9` Integração operacional e Agenda Inteligente — BETA 0.5.0
 - `fda09c5` Estabilização, integração e preparação pedagógica — BETA 0.6.0
-- BETA 0.7.0 — Metodologia de Autoconhecimento (commits listados em `RELATORIO_AUDITORIA.md`)
+- `ff0e8d7` / `5ec8288` / `56a703d` Metodologia de Autoconhecimento — BETA 0.7.0 (servidor, interface, documentação)
 
 ## Como executar
 
