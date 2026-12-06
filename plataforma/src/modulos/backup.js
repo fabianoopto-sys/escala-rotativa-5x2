@@ -43,6 +43,9 @@ function obterChave({ dirDados, criar = true, chave = null } = {}) {
   const arq = process.env.MUNDIAL_ARQUIVO_CHAVE_BACKUP || path.join(dirDados, 'chaves', 'backup.key');
   if (!fs.existsSync(arq)) {
     if (!criar) throw erro(409, 'Chave de backup não encontrada. Restaure a cópia separada da chave antes de continuar.');
+    // Perda da chave com backups existentes: NUNCA criar outra em silêncio (os backups antigos ficariam ilegíveis sem aviso).
+    const bk = dirDados && fs.existsSync(pastaBackups(dirDados)) ? fs.readdirSync(pastaBackups(dirDados)).filter(n => NOME_BACKUP.test(n)) : [];
+    if (bk.length) throw erro(409, `Chave de backup não encontrada, mas existem ${bk.length} backup(s) cifrado(s). Restaure a cópia separada da chave ou, se ela foi perdida de vez, gere uma nova de forma explícita (node ferramentas/chave_backup.js gerar).`);
     fs.mkdirSync(path.dirname(arq), { recursive: true });
     fs.writeFileSync(arq, crypto.randomBytes(32).toString('base64') + '\n', { flag: 'wx', mode: 0o600 });
   }
@@ -259,7 +262,10 @@ function restaurar({ db, arquivoBanco, dirDados, nome, ambiente, chave = null, _
     const novoDb = novoDbAberto = require('../db').abrir(arquivoBanco);
     if (_falharEm === 'reabertura') throw new Error('Falha simulada após a troca.');
     if (novoDb.prepare('PRAGMA integrity_check').get().integrity_check !== 'ok') throw new Error('Banco restaurado falhou na verificação de integridade.');
-    return { db: novoDb, preventivo: preventivo.arquivo, area, resumo: v.resumo, avisos: v.avisos };
+    // Sucesso: a área de trabalho (com a base anterior SEM cifra) é apagada; a base anterior fica preservada no backup
+    // preventivo cifrado ("antes_restauracao"), conferido no momento da criação.
+    try { fs.rmSync(area, { recursive: true, force: true }); } catch { /* limpeza best-effort; não afeta a restauração */ }
+    return { db: novoDb, preventivo: preventivo.arquivo, area: null, resumo: v.resumo, avisos: v.avisos };
   } catch (e) {
     // Desfaz: devolve a base anterior exatamente como estava.
     try { novoDbAberto?.close(); } catch { /* já fechado */ }
@@ -273,4 +279,4 @@ function restaurar({ db, arquivoBanco, dirDados, nome, ambiente, chave = null, _
 }
 
 module.exports = { criar, listar, validar, restaurar, restaurarIsolado, abrirPacote, empacotar, obterChave, politica, validarPolitica, caminhoBackup,
-  esquemaAtual, impressao, MOTIVOS, POLITICA_PADRAO, LIMITES, NOME_BANCO };
+  esquemaAtual, impressao, lerCabecalho, MOTIVOS, POLITICA_PADRAO, LIMITES, NOME_BANCO };

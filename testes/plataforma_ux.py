@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from comum import RAIZ, abrir_navegador
 from playwright.sync_api import sync_playwright
 
-PORTA = 8792
+PORTA = int(os.environ.get("PLATAFORMA_PORTA", "8794"))
 BASE = f"http://127.0.0.1:{PORTA}"
 SENHAS = {"admin": "demo-admin-2026", "gerente1": "demo-gerente-2026", "avaliador": "demo-avaliador-2026", "carla": "demo-func-2026"}
 # Larguras CSS: notebook, notebook pequeno, iPad (retrato/paisagem), Galaxy Tab A9 8,7" (~600×1000 CSS) e A9+ 11" (800×1280 CSS), celular.
@@ -39,7 +39,7 @@ MEDIR = r"""(toque) => {
   const vistos = new Set();
   while (walker.nextNode()) {
     const t = walker.currentNode.textContent.trim(); if (!t) continue;
-    for (const m of t.matchAll(/\d{2}\/\d{2}\/\d{4}|AM-\d{4}-\d{6}/g)) {
+    for (const m of walker.currentNode.textContent.matchAll(/\d{2}\/\d{2}\/\d{4}|AM-\d{4}-\d{6}/g)) { // posição no texto ORIGINAL do nó (não no aparado)
       const el = walker.currentNode.parentElement; if (vistos.has(el) || !vis(el)) continue; vistos.add(el);
       const rng = document.createRange(); rng.setStart(walker.currentNode, m.index); rng.setEnd(walker.currentNode, m.index + m[0].length);
       if (rng.getClientRects().length > 1) prob.push('quebrado: "' + m[0] + '"');
@@ -97,6 +97,7 @@ def main():
     try:
         with sync_playwright() as p:
             nav = abrir_navegador(p)
+            print(f"Navegador: {os.environ.get('NAVEGADOR', 'padrao')} {nav.browser_type.name} {nav.version}")
             for nome, w, h, toque in APARELHOS:
                 for login, telas in TELAS.items():
                     if login != "admin" and nome not in ("notebook", "a9_retrato", "celular"): continue

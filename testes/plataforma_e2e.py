@@ -63,6 +63,7 @@ def main():
     try:
         with sync_playwright() as p:
             nav = abrir_navegador(p)
+            print(f"Navegador: {os.environ.get('NAVEGADOR', 'padrao')} {nav.browser_type.name} {nav.version}")
             erros_console = []
             ctx = nav.new_context(viewport={"width": 1366, "height": 860})
             pg = ctx.new_page()
@@ -113,7 +114,7 @@ def main():
             pg.goto(BASE + "/#funcionarios"); pg.wait_for_selector("tr.clicavel")
             checar("Loja 2" not in pg.inner_text("#conteudo"), "gerente só lista a própria loja")
             # Gera prova + código de acesso para a Carla.
-            pg.goto(BASE + "/#avaliacoes"); pg.wait_for_selector("select")
+            pg.goto(BASE + "/#avaliacoes"); pg.wait_for_selector("#conteudo select")
             carla = pg.eval_on_selector("#conteudo select", "s => [...s.options].find(o => o.text === 'Carla Demo').value")
             pg.select_option("#conteudo select >> nth=0", carla)
             pg.click("button:has-text('Gerar prova e código')"); pg.wait_for_selector("dialog[open] .kpi")
@@ -252,7 +253,12 @@ def main():
                 checar(pg.locator(".grafico-svg path").count() >= 1, f"histórico: agregação {ag}")
             checar("Mundial (consolidado)" in pg.inner_text(".secao-marco-zero"), "Marco Zero: visão consolidada e por loja")
             pg.goto(f"{BASE}/#evolution_config"); pg.wait_for_selector("text=Fechamentos mensais do IEM")
-            checar(pg.locator("section.cartao", has_text="Fechamentos mensais").locator("button:has-text('Conferir')").count() >= 1, "fechamentos mensais com conferência")
+            conferir = pg.locator("section.cartao", has_text="Fechamentos mensais").locator("button:has-text('Conferir')")
+            try:
+                conferir.first.wait_for(timeout=8000)  # a lista de fechamentos carrega depois do título
+            except Exception:
+                pass
+            checar(conferir.count() >= 1, "fechamentos mensais com conferência")
             fid = pg.evaluate("fetch('/api/funcionarios').then(r=>r.json()).then(l=>l.find(f=>f.nome==='Ulisses Demo').id)")
             pg.goto(f"{BASE}/#funcionarios/{fid}"); pg.wait_for_selector(".linha-tempo .lt-item")
             txt = pg.inner_text(".linha-tempo")

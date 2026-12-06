@@ -140,7 +140,7 @@ function planoPublico(db, pl) {
 // ---- Agenda dentro da jornada ----
 function indisponibilidade(db, f) {
   const feriados = require('./ferias').feriadosDe(db, f.estabelecimento_id);
-  const escala = obterConfig(db, 'escala5x2_semanas', null);
+  const escala = require('./cadastro').semanasLegado(db, f.estabelecimento_id);
   return dia => {
     if (feriados.has(dia) || require('./ferias').ausente(db, f.id, dia)) return true;
     const esc = db.prepare('SELECT situacao FROM escala_dias WHERE funcionario_id = ? AND data = ?').get(f.id, dia); // BETA 0.5: escala importada

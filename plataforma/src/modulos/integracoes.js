@@ -74,11 +74,12 @@ function mapear(db, { sistema = 'easydots', externoId, funcionarioId }) {
 
 // Divergências escala × ponto: somente para verificação (nunca conclusão automática de falta).
 function divergencias(db, { inicio, fim, estabelecimentoId = null }) {
-  const escala = obterConfig(db, 'escala5x2_semanas', null);
   const funcs = db.prepare(`SELECT * FROM funcionarios WHERE ativo = 1 ${estabelecimentoId ? 'AND estabelecimento_id = ?' : ''}`).all(...(estabelecimentoId ? [estabelecimentoId] : []));
   const times = obterConfig(db, 'times', { '1': '11:00-13:00', '2': '13:00-15:00' });
   const out = [];
+  const semanas = {}, escalaDe = f => (semanas[f.estabelecimento_id] ??= require('./cadastro').semanasLegado(db, f.estabelecimento_id));
   for (const f of funcs) for (let d = inicio; d <= fim; d = D.somarDias(d, 1)) {
+    const escala = escalaDe(f);
     const idx = (D.diaSemana(d) + 6) % 7, seg = D.somarDias(d, -idx);
     const previsto = escala && f.id_escala_5x2 ? escala['Local|' + seg]?.rows?.[f.id_escala_5x2]?.[idx] : null;
     if (!previsto) continue;

@@ -208,7 +208,7 @@ async function novaRegra(escolas) {
   const sLoja = h('select', { 'aria-label': 'Loja' }, opcoes([['', 'Todas as lojas'], ...LOJAS().map(l => [l.id, l.nome])], ''));
   const sPessoa = h('select', { 'aria-label': 'Pessoa' }, opcoes([['', 'Ninguém em particular'], ...funcs.map(f => [f.id, f.nome])], ''));
   const sAplic = h('select', { 'aria-label': 'Aplicação' }, opcoes(Object.entries(APLIC_MATRIZ).map(([k, v]) => [k, v[0]]), 'recomendado'));
-  const inicio = h('input', { type: 'date', value: new Date().toISOString().slice(0, 10), 'aria-label': 'Início da vigência' });
+  const inicio = h('input', { type: 'date', value: PM.hojeLocal(), 'aria-label': 'Início da vigência' });
   const just = h('textarea', { rows: 3, maxLength: 500, 'aria-label': 'Justificativa', placeholder: 'Por que esta regra existe (mínimo de 10 caracteres)' }), saida = h('div');
   const d = dialogo('Nova regra da matriz pedagógica', h('div', {}, h('div', { class: 'grade-form' }, campo('Escola', sEscola), campo('Abrangência', sObjeto), campo('Função', sFuncao), campo('Loja', sLoja),
     campo('Pessoa (regra individual)', sPessoa), campo('Aplicação', sAplic), campo('Início da vigência', inicio)), campo('Justificativa', just),
@@ -219,7 +219,7 @@ async function novaRegra(escolas) {
       try { await api('POST', '/api/academia/matriz', corpo); d.close(); toast('Regra criada.'); recarregar(); } catch (e) { trocar(saida, h('div', { class: 'aviso erro' }, erroTexto(e))); } } }, 'Criar regra')]);
 }
 function encerrarRegra(r) {
-  const fim = h('input', { type: 'date', value: new Date().toISOString().slice(0, 10), 'aria-label': 'Último dia de vigência' }), saida = h('div');
+  const fim = h('input', { type: 'date', value: PM.hojeLocal(), 'aria-label': 'Último dia de vigência' }), saida = h('div');
   const d = dialogo('Encerrar vigência', h('div', {}, h('p', {}, `${r.escola ? 'Escola ' + r.escola : r.no_titulo} — ${APLIC_MATRIZ[r.aplicacao][0]}`), campo('Último dia de vigência', fim),
     h('p', { class: 'detalhe' }, 'O encerramento é definitivo e fica registrado na auditoria.'), saida),
     [h('button', { class: 'primario', onclick: async () => { try { await api('POST', `/api/academia/matriz/${r.id}/encerrar`, { fim: fim.value }); d.close(); toast('Vigência encerrada.'); recarregar(); } catch (e) { trocar(saida, h('div', { class: 'aviso erro' }, erroTexto(e))); } } }, 'Encerrar')]);
@@ -288,5 +288,5 @@ function abrirCurso(c, previa) {
     c.avaliacoes.length ? h('p', { class: 'detalhe' }, `Avaliações do curso: ${c.avaliacoes.map(v => v.titulo).join('; ')} — aplicadas e corrigidas pela equipe (não automáticas).`) : null,
     c.certificacao ? h('p', { class: 'detalhe' }, `Certificação: ${c.certificacao.titulo}. Emitida somente pela administração após aprovação.`) : null,
     h('p', { class: 'detalhe' }, 'Marcar como estudada registra o seu estudo; não conclui treinamentos nem altera seu nível de competência.'),
-    !previa && typeof dialogoReflexao === 'function' ? h('div', { class: 'linha-acoes' }, botaoAcao('Reflexão rápida (opcional)', () => dialogoReflexao({ momento: 'apos_conteudo', referencia: 'curso:' + c.id + ':' + new Date().toISOString().slice(0, 10) }))) : null));
+    !previa && typeof dialogoReflexao === 'function' ? h('div', { class: 'linha-acoes' }, botaoAcao('Reflexão rápida (opcional)', () => dialogoReflexao({ momento: 'apos_conteudo', referencia: 'curso:' + c.id + ':' + PM.hojeLocal() }))) : null));
 }

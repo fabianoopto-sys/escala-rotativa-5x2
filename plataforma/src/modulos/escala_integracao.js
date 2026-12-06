@@ -116,7 +116,9 @@ function aplicar(db, texto, { estabelecimentoId, usuarioId = null, vinculos = {}
     db.prepare('INSERT INTO escala_importacoes (id, estabelecimento_id, origem, versao_escala, hash, periodo_inicio, periodo_fim, resumo, importado_por, importado_em, verificado_em, atualizado_na_fonte, sincronizacao_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)')
       .run(id, estabelecimentoId, origem, a.versaoEscala, a.hash, a.periodo.inicio, a.periodo.fim, '{}', usuarioId, quando, quando, a.atualizadoNaFonte, sincronizacaoId);
     const lista = diasDe(db, st, estabelecimentoId);
-    if (a.periodo.inicio) db.prepare('DELETE FROM escala_dias WHERE estabelecimento_id = ? AND data BETWEEN ? AND ?').run(estabelecimentoId, a.periodo.inicio, a.periodo.fim);
+    // Substitui somente as SEMANAS presentes no arquivo: semanas ausentes (lacunas) mantêm os dias já importados.
+    const semanasArq = new Set(Object.entries(st.weeks || {}).map(([k, w]) => w?.week || k.split('|')[1]).filter(seg => D.valida(seg || '')));
+    for (const seg of semanasArq) db.prepare('DELETE FROM escala_dias WHERE estabelecimento_id = ? AND data BETWEEN ? AND ?').run(estabelecimentoId, seg, D.somarDias(seg, 6));
     const ins = db.prepare(`INSERT OR REPLACE INTO escala_dias (funcionario_id, estabelecimento_id, data, situacao, codigo, entrada, saida, intervalo_min, equipe, almoco_inicio, almoco_fim, ocorrencia, importacao_id, descanso)
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
     for (const d of lista) { ins.run(d.funcionario_id, estabelecimentoId, d.data, d.situacao, d.codigo, d.entrada, d.saida, d.intervalo_min, d.equipe, d.almoco_inicio, d.almoco_fim, d.ocorrencia, id, d.descanso); dias.push(d); }

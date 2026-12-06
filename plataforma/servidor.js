@@ -27,6 +27,7 @@ IMPLANTAÇÃO INICIAL: abra o endereço do sistema e informe o token de uso úni
   require('./src/modulos/matriz_pedagogica').garantirRegrasIniciais(db); // matriz pedagógica inicial PRELIMINAR (uma vez)
   require('./src/modulos/horarios').garantirPadraoJornada(db); // jornada padrão provisória (vigência futura, sem retroatividade)
   { const AC = require('./src/modulos/autoconhecimento'); AC.garantirInstrumento(db); AC.garantirUnidade(db); } // autoconhecimento: instrumento e unidade em RASCUNHO
+  require('./src/modulos/ferias').garantirFeriadosNacionais(db); // feriados nacionais do ano atual e dos dois seguintes (idempotente)
   require('./src/modulos/banco_questoes').revisar(db); // banco de questões revisado: nova versão só do que mudou (avaliações realizadas intocadas)
   require('./src/modulos/conteudo_preliminar').garantir(db); // curso de atendimento, identidade da cultura e estrutura das demais escolas (RASCUNHO, uma vez)
   require('./src/modulos/banco_questoes').vincularAutoconhecimento(db); // questões de compreensão do autoconhecimento (sem nota)
@@ -54,6 +55,7 @@ IMPLANTAÇÃO INICIAL: abra o endereço do sistema e informe o token de uso úni
       avaliacao.disponibilizarProvas(db);
       const hoje = require('./src/util/datas').hoje(); // data LOCAL (não UTC): a rotina diária vira o dia à meia-noite local
       if (ultimoDia !== hoje) {
+        require('./src/modulos/ferias').garantirFeriadosNacionais(db, hoje);
         alertas.gerar(db);
         const H = require('./src/modulos/historico'), E = require('./src/modulos/evolution');
         H.garantirAdmissao(db); H.aplicarTodos(db);           // eventos com vigência futura entram em vigor no dia

@@ -30,12 +30,14 @@ function enfileirar(db, { funcionarioId, modelo, chave, dados = {}, agendadaPara
   const f = db.prepare('SELECT nome, whatsapp_optin FROM funcionarios WHERE id = ?').get(funcionarioId);
   if (!f) return null;
   const c = cfg(db), canalFinal = canal || (f.whatsapp_optin ? c.canalPadrao : 'interno');
-  const texto = MODELOS[modelo]({ nome: f.nome.split(' ')[0], link: `${c.linkBase}/#/meu-passaporte`, ...dados });
+  const texto = MODELOS[modelo]({ nome: f.nome.split(' ')[0], link: `${c.linkBase}/#meu`, ...dados });
   const r = db.prepare('INSERT OR IGNORE INTO notificacoes (id, chave, canal, funcionario_id, modelo, texto, agendada_para, criada_em) VALUES (?,?,?,?,?,?,?,?)')
     .run(novoId(), chave, canalFinal, funcionarioId, modelo, texto, agendadaPara || agora(), agora());
   return r.changes ? 'enfileirada' : 'duplicada';
 }
 
+// 08:00 no horário LOCAL do servidor (não 08:00 UTC = 05:00 em Brasília).
+const as8hLocal = data => new Date(`${data}T08:00:00`).toISOString();
 // Lembretes: 7 dias antes, 3 dias antes e no dia (às 08:00 do dia correspondente).
 function lembretesAgendamento(db, ag) {
   const dia = ag.inicio.slice(0, 10), quando = `${D.br(dia)} às ${ag.inicio.slice(11, 16)}`;
@@ -43,7 +45,7 @@ function lembretesAgendamento(db, ag) {
   for (const [k, rot] of [[7, '7d'], [3, '3d'], [0, 'dia']]) {
     const data = D.somarDias(dia, -k);
     if (data < D.hoje()) continue;
-    enfileirar(db, { funcionarioId: ag.funcionario_id, modelo: 'lembrete', chave: `ag:${ag.id}:${rot}`, dados: { quando: k ? `em ${quando}` : `hoje às ${ag.inicio.slice(11, 16)}` }, agendadaPara: `${data}T08:00:00.000Z` });
+    enfileirar(db, { funcionarioId: ag.funcionario_id, modelo: 'lembrete', chave: `ag:${ag.id}:${rot}`, dados: { quando: k ? `em ${quando}` : `hoje às ${ag.inicio.slice(11, 16)}` }, agendadaPara: as8hLocal(data) });
   }
 }
 
@@ -67,8 +69,9 @@ class WhatsAppCloudApiAdaptador {
 async function processarFila(db, adaptador, { agoraIso = agora(), horaLocal = null } = {}) {
   const c = cfg(db), res = { enviadas: 0, falhas: 0, adiadas: 0, internas: 0 };
   const hhmm = horaLocal || new Date(agoraIso).toTimeString().slice(0, 5);
-  const fila = db.prepare("SELECT n.*, f.whatsapp_optin, f.telefone FROM notificacoes n JOIN funcionarios f ON f.id = n.funcionario_id WHERE n.status IN ('pendente','aguardando_janela') AND n.agendada_para <= ? AND (n.proxima_tentativa IS NULL OR n.proxima_tentativa <= ?) ORDER BY n.agendada_para LIMIT 100").all(agoraIso, agoraIso);
+  const fila = db.prepare("SELECT n.*, f.whatsapp_optin, f.telefone, f.ativo AS funcionario_ativo FROM notificacoes n JOIN funcionarios f ON f.id = n.funcionario_id WHERE n.status IN ('pendente','aguardando_janela') AND n.agendada_para <= ? AND (n.proxima_tentativa IS NULL OR n.proxima_tentativa <= ?) ORDER BY n.agendada_para LIMIT 100").all(agoraIso, agoraIso);
   for (const n of fila) {
+    if (!n.funcionario_ativo) { db.prepare("UPDATE notificacoes SET status = 'cancelada', ultimo_erro = 'Funcionário desligado' WHERE id = ?").run(n.id); continue; }
     if (n.canal === 'interno') { db.prepare("UPDATE notificacoes SET status = 'enviada', enviada_em = ? WHERE id = ?").run(agoraIso, n.id); res.internas++; continue; }
     if (n.canal === 'whatsapp' && !n.whatsapp_optin) { db.prepare("UPDATE notificacoes SET status = 'cancelada', ultimo_erro = 'Sem autorização de recebimento (opt-in)' WHERE id = ?").run(n.id); continue; }
     if (!dentroDaJanela(hhmm, c.janela)) { db.prepare("UPDATE notificacoes SET status = 'aguardando_janela' WHERE id = ?").run(n.id); res.adiadas++; continue; }
@@ -86,4 +89,4 @@ async function processarFila(db, adaptador, { agoraIso = agora(), horaLocal = nu
   return res;
 }
 
-module.exports = { MODELOS, CONFIG_PADRAO, enfileirar, lembretesAgendamento, processarFila, SimuladorWhatsApp, WhatsAppCloudApiAdaptador };
+module.exports = { as8hLocal, MODELOS, CONFIG_PADRAO, enfileirar, lembretesAgendamento, processarFila, SimuladorWhatsApp, WhatsAppCloudApiAdaptador };

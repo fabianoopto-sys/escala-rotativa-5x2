@@ -415,7 +415,7 @@ const TELAS = {
   async equipes() {
     const est = h('select', { 'aria-label': 'Estabelecimento' }, opcoes(ESTRUTURA.estabelecimentos.map(e => [e.id, e.nome]), PM.lojaAtual() || EU.usuario.estabelecimento_id || ESTRUTURA.estabelecimentos[0]?.id));
     if (EU.usuario.estabelecimento_id || PM.lojaAtual()) est.disabled = true;
-    const data = h('input', { type: 'date', value: new Date().toISOString().slice(0, 10), 'aria-label': 'Data da cobertura efetiva' });
+    const data = h('input', { type: 'date', value: PM.hojeLocal(), 'aria-label': 'Data da cobertura efetiva' });
     const qual = h('select', { 'aria-label': 'Composição comparada' }, opcoes([['sugerida', 'Composição sugerida'], ['atual', 'Composição atual']], 'sugerida'));
     const cont = h('div');
     const carregar = async () => {
@@ -547,8 +547,12 @@ const TELAS = {
   },
 
   async comunicacao() {
-    const ns = await api('GET', '/api/notificacoes');
+    const [ns, cfg] = await Promise.all([api('GET', '/api/notificacoes'), api('GET', '/api/config/comunicacao')]);
+    const end = h('input', { type: 'url', value: cfg.linkBase && cfg.linkBase !== 'https://plataforma.local' ? cfg.linkBase : '', placeholder: 'https://endereco-da-plataforma', 'aria-label': 'Endereço público da plataforma' });
+    const salvarEnd = async () => { await api('PUT', '/api/config/comunicacao', { ...cfg, linkBase: end.value.trim() }); toast('Endereço salvo.'); recarregar(); };
     return [h('h1', {}, 'Comunicação'), h('div', { class: 'aviso' }, 'Envio real desativado nesta etapa: as mensagens passam pelo simulador. A API oficial do WhatsApp fica bloqueada até credenciais, modelos aprovados e autorização.'),
+      h('section', { class: 'cartao' }, h('h2', {}, 'Endereço da plataforma'), h('p', { class: 'muted' }, 'Usado no QR Code de validação dos certificados e nos links das mensagens. Defina o endereço pelo qual as lojas acessam a plataforma.'),
+        h('div', { class: 'linha-acoes' }, end, botaoAcao('Salvar endereço', salvarEnd))),
       h('div', { class: 'linha-acoes' }, h('button', { onclick: async () => { const r = await api('POST', '/api/notificacoes/processar', {}); toast(`Fila processada: ${JSON.stringify(r)}`); recarregar(); } }, 'Processar fila agora (simulador)')),
       tabela([{ titulo: 'Quando', valor: n => brHora(n.criada_em) }, { titulo: 'Para', valor: n => n.nome }, { titulo: 'Canal', valor: n => n.canal }, { titulo: 'Mensagem', valor: n => n.texto },
         { titulo: 'Status', valor: n => etiqueta(n.status, n.status === 'enviada' ? 'verde' : n.status === 'falhou' ? 'vermelho' : null) }, { titulo: 'Tentativas', valor: n => n.tentativas }], ns)];
@@ -653,7 +657,8 @@ const TELAS = {
           { titulo: 'Ações', valor: e => h('div', { class: 'linha-acoes' }, h('a', { class: 'botao', href: e.tela }, 'Abrir'), !s.ativa && !EU.demo ? h('button', { type: 'button', onclick: () => marcar(e) }, 'Marcar') : null) }], s.etapas)),
       h('div', { class: 'cartao' }, h('h2', {}, 'Calendário local (feriados municipais e estaduais)'),
         h('p', { class: 'detalhe' }, 'Os feriados nacionais já vêm cadastrados. Inclua os feriados municipais/estaduais de cada loja conforme o calendário oficial e a convenção coletiva vigente.'),
-        locais.length ? tabela([{ titulo: 'Data', valor: f => h('span', { class: 'data' }, br(f.data)) }, { titulo: 'Feriado', valor: f => f.nome }, { titulo: 'Loja', valor: f => nomeEst(f.estabelecimento_id) }], locais) : h('p', { class: 'muted' }, 'Nenhum feriado local cadastrado.'),
+        locais.length ? tabela([{ titulo: 'Data', valor: f => h('span', { class: 'data' }, br(f.data)) }, { titulo: 'Feriado', valor: f => f.nome }, { titulo: 'Loja', valor: f => nomeEst(f.estabelecimento_id) },
+          { titulo: 'Ação', valor: f => botaoAcao('Excluir', async () => { if (!confirm(`Excluir o feriado ${br(f.data)} (${f.nome})?`)) return; try { await api('DELETE', `/api/feriados/${f.id}`); toast('Feriado excluído.'); recarregar(); } catch (e) { toast(erroTexto(e)); } }) }], locais) : h('p', { class: 'muted' }, 'Nenhum feriado local cadastrado.'),
         h('div', { class: 'form-grade' }, campo('Data', fData), campo('Nome', fNome), campo('Loja', fLoja)), fMsg,
         h('div', { class: 'linha-acoes' }, h('button', { type: 'button', onclick: async () => { try { await api('POST', '/api/feriados', { data: fData.value, nome: fNome.value.trim(), estabelecimento_id: fLoja.value }); toast('Feriado incluído.'); recarregar(); } catch (e) { trocar(fMsg, h('div', { class: 'aviso erro' }, erroTexto(e))); } } }, 'Incluir feriado'))),
       !s.ativa && !EU.demo ? h('div', { class: 'cartao' }, h('h2', {}, 'Ativar a operação real'),
@@ -810,7 +815,7 @@ async function programarTreino(g) {
   const duracao = h('input', { type: 'number', min: 5, max: 960, step: 5, value: g?.duracaoSugerida || 30 });
   const motivoDur = h('p', { class: 'detalhe largura-total' }, g?.duracaoMotivo || '');
   const justDur = h('input', { placeholder: 'Obrigatória se a duração ficar fora da faixa do formato' });
-  const aPartir = h('input', { type: 'date', value: new Date(Date.now() + 864e5).toISOString().slice(0, 10) });
+  const aPartir = h('input', { type: 'date', value: PM.hojeLocal(1) });
   const quando = h('input', { type: 'datetime-local', 'aria-label': 'Data e hora definidas (opcional)' });
   const mentor = h('select', {}, opcoes((g ? g.mentores : funcs.filter(f => f.habilitado_mentoria)).map(m => [m.id, m.nome]), '', 'Sem mentor'));
   const conteudo = h('select', {}, opcoes((g?.conteudos || []).map(c => [c.id, `${c.titulo}${c.minutos ? ` (${c.minutos} min)` : ''}`]), '', g?.conteudos?.length ? 'Nenhum' : 'Nenhum conteúdo aprovado vinculado'));

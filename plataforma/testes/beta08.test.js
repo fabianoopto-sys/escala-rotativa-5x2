@@ -102,7 +102,8 @@ test('implantação: base de produção vazia exige token de uso único; estrutu
     assert.equal((await c.req('POST', '/api/implantacao/ativar', { confirmacao: 'sim' })).status, 400);
     s = (await c.req('POST', '/api/implantacao/ativar', { confirmacao: 'ATIVAR' })).dados; assert.equal(s.ativa, true);
     // Usuário criado depois não pode usar senha de demonstração.
-    assert.equal((await c.req('POST', '/api/usuarios', { login: 'x1', nome: 'X', senha: 'demo-gerente-2026', papel: 'gerente' })).status, 400);
+    const r1 = await c.req('POST', '/api/usuarios', { login: 'x1', nome: 'X', senha: 'demo-gerente-2026', papel: 'gerente', estabelecimento_id: app.db.prepare('SELECT id FROM estabelecimentos LIMIT 1').get().id });
+    assert.equal(r1.status, 400); assert.match(r1.dados.erro, /demonstração/);
   } finally { await app.parar(); }
   // Reabrir a mesma base: implantação não é mais necessária e nenhum token novo é gerado.
   const app2 = await iniciar({ porta: 0, arquivoBanco: path.join(dir, 'plataforma.db'), agendador: false, silencioso: true });

@@ -216,7 +216,7 @@ function linhaDoTempoCartao(f) {
     function registrar() {
       const tipos = Object.entries(t.tipos).filter(([k]) => k !== 'correcao' && k !== 'admissao' && (admin || ['funcao', 'carreira'].includes(k)));
       const tipo = h('select', {}, opcoes(tipos, tipos[0][0]));
-      const vig = h('input', { type: 'date', value: new Date().toISOString().slice(0, 10) });
+      const vig = h('input', { type: 'date', value: PM.hojeLocal() });
       const loja = h('select', {}, opcoes(ESTRUTURA.estabelecimentos.map(l => [l.id, l.nome]), ''));
       const funcao = h('select', {}, opcoes(ESTRUTURA.funcoes.map(x => [x.id, x.nome]), f.funcao_id));
       const nivel = h('select', {}, opcoes([['junior', 'Júnior'], ['pleno', 'Pleno'], ['senior', 'Sênior']], 'pleno'));

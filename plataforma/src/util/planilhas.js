@@ -19,7 +19,8 @@ function lerCsv(texto) {
   return linhas;
 }
 function escreverCsv(linhas) {
-  const esc = v => { const s = v == null ? '' : String(v); return /[";\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  // Injeção de fórmula (CSV aberto no Excel): texto iniciado por = + - @ TAB ou CR recebe apóstrofo (números ficam como estão).
+  const esc = v => { let s = v == null ? '' : String(v); if (typeof v === 'string' && /^[=+\-@\t\r]/.test(s) && !/^-?\d+([.,]\d+)?$/.test(s)) s = "'" + s; return /[";\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
   return '﻿' + linhas.map(l => l.map(esc).join(';')).join('\r\n') + '\r\n';
 }
 

@@ -51,6 +51,9 @@ test('fluxo 1: admissão → matriz → autoavaliação → Marco Zero → espel
   ok(await q.req('POST', '/api/quiosque/encerrar'));
   // Espelho: percepção (alta) × competência demonstrada (baixa) → oportunidade, sem alterar o ICP pela autoavaliação.
   const eu = cliente(); await eu.entrar('paula.ficticia', 'SenhaPaula2027');
+  // Senha provisória: o servidor exige a troca antes de qualquer outra tela.
+  assert.equal((await eu.req('GET', '/api/meu/espelho')).status, 403, 'troca de senha obrigatória exigida no servidor');
+  ok(await eu.req('POST', '/api/senha', { atual: 'SenhaPaula2027', nova: 'SenhaPaula2028x' }), 'troca da senha provisória');
   const esp = ok(await eu.req('GET', '/api/meu/espelho'), 'espelho');
   assert.ok(esp.situacao?.inicial || esp.inicial || esp.autoavaliacao, 'autoavaliação inicial registrada');
   const comparaveis = (esp.linhas || esp.competencias || []).filter(l => l.icp?.valor != null && l.auto?.valor != null);

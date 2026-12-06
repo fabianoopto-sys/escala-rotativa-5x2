@@ -38,10 +38,12 @@ function cookieSessao(ctx, token, expira) {
   ctx.res.setHeader('Set-Cookie', valor);
 }
 
+let hashFicticio = null;
+const HASH_FICTICIO = () => (hashFicticio ||= hashSenha('senha-ficticia-para-tempo-constante'));
 function login(db, ctx, loginNome, senha) {
   const u = db.prepare('SELECT * FROM usuarios WHERE login = ?').get(String(loginNome || ''));
   const falhar = () => { throw erro(401, 'Usuário ou senha incorretos.'); };
-  if (!u || !u.ativo) { conferirSenha(senha, hashSenha('x')); falhar(); } // tempo constante aproximado
+  if (!u || !u.ativo) { conferirSenha(senha, HASH_FICTICIO()); falhar(); } // mesmo custo (um scrypt) para login inexistente
   if (u.bloqueado_ate && u.bloqueado_ate > agora()) throw erro(429, `Acesso temporariamente bloqueado por tentativas incorretas. Tente após ${new Date(u.bloqueado_ate).toLocaleTimeString('pt-BR')}.`);
   if (!conferirSenha(senha, u.senha_hash)) {
     const falhas = u.falhas + 1;
@@ -76,6 +78,8 @@ function exigir(...papeis) {
     if (!s) throw erro(401, 'Sessão expirada. Entre novamente.');
     if (s.sessao.tipo === 'quiosque') throw erro(403, 'Sessão de avaliação não tem acesso a esta área.');
     if (papeis.length && !papeis.includes(s.usuario.papel)) throw erro(403, 'Seu perfil não tem permissão para esta ação.');
+    // Troca de senha obrigatória (senha provisória definida pela administração): exigida no SERVIDOR, não só na tela.
+    if (s.usuario.trocar_senha && !['/api/senha', '/api/logout'].includes(ctx.url?.pathname)) throw erro(403, 'Troque a senha provisória antes de continuar.', { trocarSenha: true });
     conferirCsrf(ctx, s.sessao);
     ctx.usuario = s.usuario; ctx.sessao = s.sessao;
   };

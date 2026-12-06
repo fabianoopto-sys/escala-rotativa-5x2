@@ -1,5 +1,5 @@
 """Executa toda a bateria de testes da escala (Windows e Linux).
-Uso: python -X utf8 testes/rodar_todos.py
+Uso: python -X utf8 testes/rodar_todos.py [--navegadores]
 Sobe o servidor local na porta 8765 automaticamente. Retorna código 1 se algum teste falhar.
 """
 import os, sys, subprocess
@@ -10,6 +10,9 @@ AQUI = os.path.dirname(os.path.abspath(__file__))
 BATERIA = [["e2e_testes.py", "http://localhost:8765/index.html"], ["v236_testes.py"],
            ["check_auto.py"], ["check_teams.py"], ["check_teams.py", "ferias"], ["repro_dez.py"], ["sizes.py"], ["beta_check.py"], ["plataforma_e2e.py"], ["plataforma_ux.py"]]
 
+# Opcional (RC1 §2): --navegadores repete os fluxos da plataforma em Chromium, Chrome, Edge, Firefox e WebKit (~30 min).
+if "--navegadores" in sys.argv:
+    BATERIA.append(["plataforma_navegadores.py"])
 srv = servidor()
 falhas = []
 # Plataforma: testes unitários e de integração do servidor Node (sem navegador).

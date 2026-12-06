@@ -134,5 +134,7 @@ const PM = (() => {
     for (const f of filhos.flat()) if (f != null) el.append(f instanceof Node ? f : document.createTextNode(String(f)));
     return el;
   }
-  return { svg, icone, trocar, api, h, br, brHora, toast, erroTexto, dialogo, etiqueta, detalhe, botaoAcao, tabela, ajustarTabelas, campo, opcoes, definirCsrf, definirLoja, lojaAtual, comLoja };
+  // Data de hoje no fuso LOCAL do navegador (toISOString usaria UTC: após 21h em Brasília já seria o dia seguinte).
+  const hojeLocal = (somarDias = 0) => { const d = new Date(Date.now() + somarDias * 864e5); return new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+  return { hojeLocal, svg, icone, trocar, api, h, br, brHora, toast, erroTexto, dialogo, etiqueta, detalhe, botaoAcao, tabela, ajustarTabelas, campo, opcoes, definirCsrf, definirLoja, lojaAtual, comLoja };
 })();

@@ -8,17 +8,48 @@ const CR = require('./competencias_regras');
 
 const TIPOS_AUSENCIA = { licenca: 'Licença', afastamento: 'Afastamento', dispensa: 'Dispensa autorizada', banco_horas: 'Folga de banco de horas', treinamento: 'Treinamento externo', atestado: 'Atestado', outra: 'Outra ausência justificada' };
 
+// Feriados nacionais renovados automaticamente (revisão independente RC1): os mesmos da carga inicial, para o ano atual e os
+// dois seguintes. Datas fixas + Sexta-feira Santa (Páscoa − 2, algoritmo de Meeus/Jones/Butcher). Municipais/estaduais: cadastrar.
+const FIXOS = [['01-01', 'Confraternização Universal'], ['04-21', 'Tiradentes'], ['05-01', 'Dia do Trabalho'], ['09-07', 'Independência do Brasil'], ['10-12', 'Nossa Senhora Aparecida'],
+  ['11-02', 'Finados'], ['11-15', 'Proclamação da República'], ['11-20', 'Dia Nacional de Zumbi e da Consciência Negra'], ['12-25', 'Natal']];
+function pascoa(ano) {
+  const a = ano % 19, b = Math.floor(ano / 100), c = ano % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const mes = Math.floor((h + l - 7 * m + 114) / 31), dia = ((h + l - 7 * m + 114) % 31) + 1;
+  return `${ano}-${String(mes).padStart(2, '0')}-${String(dia).padStart(2, '0')}`;
+}
+const feriadosNacionais = ano => [...FIXOS.map(([md, n]) => [`${ano}-${md}`, n]), [D.somarDias(pascoa(ano), -2), 'Sexta-feira Santa']].sort();
+function garantirFeriadosNacionais(db, hoje = D.hoje()) {
+  const ano = Number(hoje.slice(0, 4)); let n = 0;
+  const existe = db.prepare('SELECT 1 FROM feriados WHERE data = ? AND estabelecimento_id IS NULL'), ins = db.prepare('INSERT INTO feriados (id, data, nome) VALUES (?,?,?)');
+  for (const a of [ano, ano + 1, ano + 2]) for (const [data, nome] of feriadosNacionais(a)) if (!existe.get(data)) { ins.run(novoId(), data, nome); n++; }
+  return n;
+}
 function configFerias(db) { return { ...R.PADRAO, ...obterConfig(db, 'ferias', {}) }; }
 function feriadosDe(db, estabelecimentoId) {
   return new Set(db.prepare('SELECT data FROM feriados WHERE estabelecimento_id IS NULL OR estabelecimento_id = ?').all(estabelecimentoId || null).map(r => r.data));
 }
 
 // Cria os períodos aquisitivos que faltam a partir da admissão (não altera períodos informados pelo contador).
+// Correção da admissão (RC1, revisão independente): períodos CALCULADOS que não correspondem mais à admissão e não têm férias
+// vinculadas são removidos; nenhum período novo é criado sobrepondo um período mantido (importado ou com férias), evitando saldo em dobro.
 function sincronizarPeriodos(db, funcionarioId, hoje = D.hoje()) {
   const f = db.prepare('SELECT id, admissao FROM funcionarios WHERE id = ?').get(funcionarioId);
   if (!f || !D.valida(f.admissao)) return [];
-  const ins = db.prepare('INSERT OR IGNORE INTO periodos_aquisitivos (id, funcionario_id, inicio, fim) VALUES (?,?,?,?)');
-  for (const p of R.periodosAquisitivos(f.admissao, hoje)) ins.run(novoId(), f.id, p.inicio, p.fim);
+  const esperados = R.periodosAquisitivos(f.admissao, hoje), chave = p => `${p.inicio}|${p.fim}`, setEsp = new Set(esperados.map(chave));
+  transacao(db, () => {
+    for (const p of db.prepare("SELECT p.* FROM periodos_aquisitivos p WHERE p.funcionario_id = ? AND p.origem = 'calculado'").all(f.id)) {
+      if (setEsp.has(chave(p))) continue;
+      if (!db.prepare('SELECT 1 FROM ferias WHERE periodo_id = ?').get(p.id)) db.prepare('DELETE FROM periodos_aquisitivos WHERE id = ?').run(p.id);
+    }
+    const mantidos = db.prepare('SELECT inicio, fim FROM periodos_aquisitivos WHERE funcionario_id = ?').all(f.id);
+    const ins = db.prepare('INSERT OR IGNORE INTO periodos_aquisitivos (id, funcionario_id, inicio, fim) VALUES (?,?,?,?)');
+    for (const p of esperados) {
+      if (mantidos.some(m => m.inicio === p.inicio && m.fim === p.fim)) continue;
+      if (mantidos.some(m => m.inicio <= p.fim && m.fim >= p.inicio)) continue; // sobreposição: o período mantido prevalece
+      ins.run(novoId(), f.id, p.inicio, p.fim);
+    }
+  });
   return db.prepare('SELECT * FROM periodos_aquisitivos WHERE funcionario_id = ? ORDER BY inicio').all(f.id);
 }
 
@@ -35,7 +66,7 @@ function situacaoFuncionario(db, f, hoje = D.hoje()) {
   });
 }
 
-function programar(db, ctx, dados, { simular = false } = {}) {
+function programar(db, ctx, dados, { simular = false, hoje = D.hoje() } = {}) { // "hoje" nunca vem da requisição (prazo legal não pode ser contornado)
   const f = db.prepare('SELECT * FROM funcionarios WHERE id = ?').get(dados.funcionario_id);
   if (!f) throw erro(404, 'Funcionário não encontrado.');
   sincronizarPeriodos(db, f.id);
@@ -53,7 +84,7 @@ function programar(db, ctx, dados, { simular = false } = {}) {
     concordancia_fracionamento: dados.concordancia_fracionamento ? 1 : 0, aviso_em: dados.aviso_em || null, pagamento_em: dados.pagamento_em || null };
   const ausencias = db.prepare('SELECT * FROM ausencias WHERE funcionario_id = ?').all(f.id);
   const criticos = db.prepare('SELECT * FROM periodos_criticos WHERE ativo = 1 AND (estabelecimento_id IS NULL OR estabelecimento_id = ?)').all(f.estabelecimento_id);
-  const v = R.validarProgramacao({ periodo, existentes, nova, hoje: dados.hoje || D.hoje(), feriados: feriadosDe(db, f.estabelecimento_id), dsrDiasSemana: cfg.dsrDiasSemana, ausencias, periodosCriticos: criticos, config: cfg });
+  const v = R.validarProgramacao({ periodo, existentes, nova, hoje, feriados: feriadosDe(db, f.estabelecimento_id), dsrDiasSemana: cfg.dsrDiasSemana, ausencias, periodosCriticos: criticos, config: cfg });
   const impacto = simularImpacto(db, { funcionarioId: f.id, inicio: nova.inicio, fim: v.calculado.fim || nova.inicio });
   if (simular) return { ...v, impacto };
   if (v.erros.length) throw erro(422, 'A programação não atende às regras legais.', { ...v, impacto });
@@ -197,4 +228,4 @@ function importar(db, linhas, { aplicar = false, usuarioId = null } = {}) {
   return { previa: false, resumo, aplicadas, linhas: resultado, usuarioId };
 }
 
-module.exports = { TIPOS_AUSENCIA, configFerias, feriadosDe, sincronizarPeriodos, situacaoFuncionario, programar, registrarAusencia, ausente, simularImpacto, calendarioAnual, COLUNAS_IMPORTACAO, modeloImportacao, importar };
+module.exports = { pascoa, feriadosNacionais, garantirFeriadosNacionais, TIPOS_AUSENCIA, configFerias, feriadosDe, sincronizarPeriodos, situacaoFuncionario, programar, registrarAusencia, ausente, simularImpacto, calendarioAnual, COLUNAS_IMPORTACAO, modeloImportacao, importar };

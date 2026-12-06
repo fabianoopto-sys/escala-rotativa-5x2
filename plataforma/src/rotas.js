@@ -33,6 +33,21 @@ const path = require('node:path');
 const fs = require('node:fs');
 
 const ADM = auth.exigir('admin'), GES = auth.exigir('admin', 'gerente'), AVA = auth.exigir('admin', 'gerente', 'avaliador'), TODOS = auth.exigir();
+// Validação das configurações gravadas pela administração (revisão independente RC1): números finitos e não negativos,
+// antecedência legal mínima das férias (CLT art. 135: 30 dias) e endereço público http(s).
+function validarConfig(chave, v) {
+  const ruins = [];
+  const ver = (o, cam) => { for (const [k, x] of Object.entries(o)) { if (typeof x === 'number' && (!Number.isFinite(x) || x < 0)) ruins.push(cam + k); else if (x && typeof x === 'object') ver(x, cam + k + '.'); } };
+  ver(v, '');
+  if (ruins.length) throw erro(400, `Valores inválidos (use números não negativos): ${ruins.slice(0, 5).join(', ')}.`);
+  if (chave === 'ferias' && v.avisoDias !== undefined && !(Number.isInteger(v.avisoDias) && v.avisoDias >= 30)) throw erro(400, 'A comunicação das férias exige pelo menos 30 dias de antecedência (CLT, art. 135).');
+  if (chave === 'ferias' && v.dsrDiasSemana !== undefined && !(Array.isArray(v.dsrDiasSemana) && v.dsrDiasSemana.every(d => Number.isInteger(d) && d >= 0 && d <= 6))) throw erro(400, 'Dias de DSR inválidos.');
+  if (chave === 'comunicacao' && v.linkBase !== undefined && v.linkBase !== '' && !/^https?:\/\/[^\s/?#]+(\/[^\s?#]*)?$/.test(String(v.linkBase))) throw erro(400, 'Endereço público inválido (ex.: https://mundial.empresa.com.br).');
+}
+// Ninguém registra avaliação oficial (nível, observação) de si mesmo: conflito de interesse e independência do espelho.
+function semAutoavaliacao(ctx, funcionarioId) {
+  if (ctx.usuario.funcionario_id && ctx.usuario.funcionario_id === funcionarioId) throw erro(403, 'Ninguém registra avaliação oficial de si mesmo.');
+}
 const FUNC = auth.exigir('funcionario'), QUI = auth.exigirQuiosque();
 
 function arquivo(ctx, nome, tipo, conteudo) {
@@ -97,7 +112,9 @@ function criarRotas() {
     if (!auth.conferirSenha(ctx.corpo.atual, u.senha_hash)) throw erro(400, 'Senha atual incorreta.');
     if (!auth.senhaForte(ctx.corpo.nova)) throw erro(400, 'A nova senha precisa ter pelo menos 10 caracteres, com letras e números.');
     if (!ctx.demo && IMP.senhaDeDemonstracao(ctx.corpo.nova)) throw erro(400, 'Senhas de demonstração não são aceitas em produção.');
+    if (auth.conferirSenha(ctx.corpo.nova, u.senha_hash)) throw erro(400, 'A nova senha precisa ser diferente da atual.');
     ctx.db.prepare('UPDATE usuarios SET senha_hash = ?, trocar_senha = 0 WHERE id = ?').run(auth.hashSenha(ctx.corpo.nova), u.id);
+    ctx.db.prepare('UPDATE sessoes SET encerrada = 1 WHERE usuario_id = ? AND token_hash <> ?').run(u.id, ctx.sessao.token_hash); // outras sessões encerradas
     log(ctx, 'senha_alterada', 'usuario', u.id); return { ok: true };
   });
 
@@ -133,8 +150,10 @@ function criarRotas() {
     if (ctx.corpo.id) {
       escopoFunc(ctx, ctx.corpo.id);
       // Desligamento e readmissão são eventos funcionais exclusivos da administração (mesma regra do histórico funcional).
-      const atual = ctx.db.prepare('SELECT ativo FROM funcionarios WHERE id = ?').get(ctx.corpo.id);
+      const atual = ctx.db.prepare('SELECT ativo, nivel_carreira FROM funcionarios WHERE id = ?').get(ctx.corpo.id);
       if (ctx.usuario.papel !== 'admin' && atual && ctx.corpo.ativo !== undefined && Boolean(Number(ctx.corpo.ativo)) !== Boolean(atual.ativo)) throw erro(403, 'Somente a administração registra desligamentos e readmissões.');
+      // Progressão de carreira só pela aprovação da administração (/carreira/aprovar, com justificativa), nunca pelo cadastro.
+      if (ctx.usuario.papel !== 'admin' && atual && ctx.corpo.nivel_carreira !== undefined && (ctx.corpo.nivel_carreira || '') !== (atual.nivel_carreira || '')) throw erro(403, 'A progressão de carreira é aprovada pela administração.');
     }
     const f = cadastro.salvarFuncionario(ctx.db, ctx.corpo, ctx.usuario.id);
     log(ctx, ctx.corpo.id ? 'funcionario_alterado' : 'funcionario_criado', 'funcionario', f.id); return f;
@@ -150,12 +169,38 @@ function criarRotas() {
   });
   r.get('/api/usuarios', ADM, ctx => ctx.db.prepare('SELECT id, login, nome, papel, funcionario_id, estabelecimento_id, ativo, criado_em FROM usuarios ORDER BY nome').all());
   r.post('/api/usuarios', ADM, ctx => {
-    const c = ctx.corpo;
-    if (c.id) { ctx.db.prepare('UPDATE usuarios SET nome = ?, papel = ?, funcionario_id = ?, estabelecimento_id = ?, ativo = ? WHERE id = ?').run(c.nome, c.papel, c.funcionario_id || null, c.estabelecimento_id || null, c.ativo === false ? 0 : 1, c.id); log(ctx, 'usuario_alterado', 'usuario', c.id); return { id: c.id }; }
-    if (c.papel === 'funcionario' && !c.funcionario_id) throw erro(400, 'Usuário de funcionário precisa estar vinculado ao cadastro.');
-    if (!ctx.demo && IMP.senhaDeDemonstracao(c.senha)) throw erro(400, 'Senhas de demonstração não são aceitas em produção.');
-    const id = auth.criarUsuario(ctx.db, { login: c.login, nome: c.nome, senha: c.senha, papel: c.papel, funcionarioId: c.funcionario_id || null, estabelecimentoId: c.estabelecimento_id || null, trocarSenha: true });
-    log(ctx, 'usuario_criado', 'usuario', id, { papel: c.papel }); return { id };
+    const c = ctx.corpo, papel = c.papel;
+    if (!auth.PAPEIS.includes(papel)) throw erro(400, 'Papel inválido.');
+    if (!String(c.nome || '').trim()) throw erro(400, 'Informe o nome.');
+    if (papel === 'funcionario' && !c.funcionario_id) throw erro(400, 'Usuário de funcionário precisa estar vinculado ao cadastro.');
+    // Gerente e avaliador atuam numa loja: sem loja definida teriam acesso a todas (SEGURANCA_LGPD).
+    if (['gerente', 'avaliador'].includes(papel) && !c.estabelecimento_id) throw erro(400, 'Gerente e avaliador precisam estar vinculados a um estabelecimento.');
+    if (c.estabelecimento_id && !ctx.db.prepare('SELECT 1 FROM estabelecimentos WHERE id = ?').get(c.estabelecimento_id)) throw erro(400, 'Estabelecimento inválido.');
+    if (c.funcionario_id && !ctx.db.prepare('SELECT 1 FROM funcionarios WHERE id = ?').get(c.funcionario_id)) throw erro(400, 'Funcionário inválido.');
+    const senhaNova = c.id ? c.nova_senha : c.senha;
+    if (senhaNova !== undefined && senhaNova !== null && senhaNova !== '') {
+      if (!auth.senhaForte(senhaNova)) throw erro(400, 'A senha precisa ter pelo menos 10 caracteres, com letras e números.');
+      if (!ctx.demo && IMP.senhaDeDemonstracao(senhaNova)) throw erro(400, 'Senhas de demonstração não são aceitas em produção.');
+    }
+    if (c.id) {
+      const atual = ctx.db.prepare('SELECT * FROM usuarios WHERE id = ?').get(c.id);
+      if (!atual) throw erro(404, 'Usuário não encontrado.');
+      const ativo = c.ativo === false ? 0 : 1;
+      // Nunca deixar o sistema sem administrador ativo (inclusive rebaixando ou desativando a si mesmo).
+      if (atual.papel === 'admin' && atual.ativo && (papel !== 'admin' || !ativo) && !ctx.db.prepare("SELECT 1 FROM usuarios WHERE papel = 'admin' AND ativo = 1 AND id <> ?").get(c.id))
+        throw erro(409, 'É preciso manter pelo menos um administrador ativo.');
+      return transacao(ctx.db, () => {
+        ctx.db.prepare('UPDATE usuarios SET nome = ?, papel = ?, funcionario_id = ?, estabelecimento_id = ?, ativo = ? WHERE id = ?').run(c.nome, papel, c.funcionario_id || null, c.estabelecimento_id || null, ativo, c.id);
+        // Redefinição pela administração: senha provisória, troca obrigatória no próximo acesso e sessões abertas encerradas.
+        if (senhaNova) { ctx.db.prepare('UPDATE usuarios SET senha_hash = ?, trocar_senha = 1, falhas = 0, bloqueado_ate = NULL WHERE id = ?').run(auth.hashSenha(senhaNova), c.id); ctx.db.prepare('UPDATE sessoes SET encerrada = 1 WHERE usuario_id = ?').run(c.id); }
+        if (!ativo || papel !== atual.papel || (c.estabelecimento_id || null) !== atual.estabelecimento_id) ctx.db.prepare('UPDATE sessoes SET encerrada = 1 WHERE usuario_id = ?').run(c.id);
+        log(ctx, senhaNova ? 'usuario_senha_redefinida' : 'usuario_alterado', 'usuario', c.id); return { id: c.id };
+      });
+    }
+    if (!String(c.login || '').trim()) throw erro(400, 'Informe o login.');
+    if (ctx.db.prepare('SELECT 1 FROM usuarios WHERE login = ? COLLATE NOCASE').get(String(c.login).trim())) throw erro(409, 'Este login já está em uso.');
+    const id = auth.criarUsuario(ctx.db, { login: String(c.login).trim(), nome: c.nome, senha: c.senha, papel, funcionarioId: c.funcionario_id || null, estabelecimentoId: c.estabelecimento_id || null, trocarSenha: true });
+    log(ctx, 'usuario_criado', 'usuario', id, { papel }); return { id };
   });
 
   // ---------- Férias e ausências ----------
@@ -186,7 +231,11 @@ function criarRotas() {
   r.get('/api/ausencias', GES, ctx => { escopoFunc(ctx, ctx.query.funcionario_id); return ctx.db.prepare('SELECT * FROM ausencias WHERE funcionario_id = ? ORDER BY inicio DESC').all(ctx.query.funcionario_id); });
   r.post('/api/ausencias', GES, ctx => { escopoFunc(ctx, ctx.corpo.funcionario_id); const res = ferias.registrarAusencia(ctx.db, ctx.corpo); log(ctx, 'ausencia_registrada', 'ausencia', res.id, { tipo: ctx.corpo.tipo }); return res; });
   r.get('/api/feriados', TODOS, ctx => ctx.db.prepare('SELECT * FROM feriados ORDER BY data').all());
-  r.post('/api/feriados', ADM, ctx => { if (!D.valida(ctx.corpo.data) || !ctx.corpo.nome) throw erro(400, 'Data e nome obrigatórios.'); const id = novoId(); ctx.db.prepare('INSERT INTO feriados (id, data, nome, estabelecimento_id) VALUES (?,?,?,?)').run(id, ctx.corpo.data, ctx.corpo.nome, ctx.corpo.estabelecimento_id || null); log(ctx, 'feriado', 'feriado', id); return { id }; });
+  r.delete('/api/feriados/:id', ADM, ctx => { const f = ctx.db.prepare('SELECT * FROM feriados WHERE id = ?').get(ctx.params.id); if (!f) throw erro(404, 'Feriado não encontrado.'); ctx.db.prepare('DELETE FROM feriados WHERE id = ?').run(f.id); log(ctx, 'feriado_excluido', 'feriado', f.id, { data: f.data, nome: f.nome }); return { ok: true }; });
+  r.post('/api/feriados', ADM, ctx => { if (!D.valida(ctx.corpo.data) || !String(ctx.corpo.nome || '').trim()) throw erro(400, 'Data e nome obrigatórios.');
+    if (ctx.corpo.estabelecimento_id && !ctx.db.prepare('SELECT 1 FROM estabelecimentos WHERE id = ?').get(ctx.corpo.estabelecimento_id)) throw erro(400, 'Estabelecimento inválido.');
+    if (ctx.db.prepare('SELECT 1 FROM feriados WHERE data = ? AND (estabelecimento_id IS NULL OR estabelecimento_id IS ?)').get(ctx.corpo.data, ctx.corpo.estabelecimento_id || null)) throw erro(409, 'Já existe feriado cadastrado nesta data para este âmbito.');
+    const id = novoId(); ctx.db.prepare('INSERT INTO feriados (id, data, nome, estabelecimento_id) VALUES (?,?,?,?)').run(id, ctx.corpo.data, ctx.corpo.nome, ctx.corpo.estabelecimento_id || null); log(ctx, 'feriado', 'feriado', id); return { id }; });
   r.get('/api/periodos-criticos', TODOS, ctx => ctx.db.prepare('SELECT * FROM periodos_criticos ORDER BY inicio').all());
   r.post('/api/periodos-criticos', ADM, ctx => {
     const c = ctx.corpo; if (!c.nome || !D.valida(c.inicio) || !D.valida(c.fim) || c.inicio > c.fim) throw erro(400, 'Nome e período válidos são obrigatórios.');
@@ -204,6 +253,7 @@ function criarRotas() {
   r.put('/api/config/:chave', ADM, ctx => {
     if (!['ferias', 'aprendizagem', 'comunicacao', 'times', 'carreira', 'duracoes', 'reavaliacao', 'cobertura', 'coletivo', 'lembretes', 'escala'].includes(ctx.params.chave)) throw erro(404, 'Configuração inexistente.');
     if (ctx.corpo == null || typeof ctx.corpo !== 'object' || Array.isArray(ctx.corpo)) throw erro(400, 'Configuração inválida.');
+    validarConfig(ctx.params.chave, ctx.corpo);
     gravarConfig(ctx.db, ctx.params.chave, ctx.corpo); log(ctx, 'config', 'config', ctx.params.chave, ctx.corpo); return { ok: true };
   });
 
@@ -239,7 +289,7 @@ function criarRotas() {
     log(ctx, 'requisito', 'competencia', c.competencia_id, c); return { ok: true };
   });
   r.post('/api/niveis', AVA, ctx => {
-    const c = ctx.corpo; escopoFunc(ctx, c.funcionario_id);
+    const c = ctx.corpo; escopoFunc(ctx, c.funcionario_id); semAutoavaliacao(ctx, c.funcionario_id);
     const estado = ['avaliado', 'nao_avaliado', 'nao_se_aplica'].includes(c.estado) ? c.estado : 'avaliado';
     if (estado === 'avaliado' && !(Number(c.nivel) >= 1 && Number(c.nivel) <= 5)) throw erro(400, 'Nível entre 1 e 5.');
     if (estado === 'avaliado' && !String(c.evidencia || '').trim()) throw erro(400, 'Registre a evidência observada.');
@@ -318,7 +368,7 @@ function criarRotas() {
   r.get('/api/estilos/questionario', TODOS, () => conteudoBase.estilos);
 
   // ---------- Avaliações ----------
-  r.post('/api/provas', GES, ctx => { escopoFunc(ctx, ctx.corpo.funcionario_id); const res = avaliacao.criarProva(ctx.db, { funcionarioId: ctx.corpo.funcionario_id, tipo: ctx.corpo.tipo || 'diagnostica', modulo: ctx.corpo.modulo, geradaPor: ctx.usuario.id }); log(ctx, 'prova_gerada', 'prova', res.id); return res; });
+  r.post('/api/provas', GES, ctx => { escopoFunc(ctx, ctx.corpo.funcionario_id); semAutoavaliacao(ctx, ctx.corpo.funcionario_id); /* quem vê o banco de questões não gera prova para si */ const res = avaliacao.criarProva(ctx.db, { funcionarioId: ctx.corpo.funcionario_id, tipo: ctx.corpo.tipo || 'diagnostica', modulo: ctx.corpo.modulo, geradaPor: ctx.usuario.id }); log(ctx, 'prova_gerada', 'prova', res.id); return res; });
   r.get('/api/provas', AVA, ctx => {
     if (ctx.query.funcionario_id) escopoFunc(ctx, ctx.query.funcionario_id);
     const f = filtro(ctx);
@@ -337,11 +387,20 @@ function criarRotas() {
     const res = avaliacao.revisaoHumana(ctx.db, { provaId: ctx.params.id, item: Number(ctx.corpo.item), pontuacao: Number(ctx.corpo.pontuacao), comentario: ctx.corpo.comentario, avaliadorId: ctx.usuario.id });
     log(ctx, 'revisao_humana', 'prova', ctx.params.id, { item: ctx.corpo.item }); return res;
   });
-  r.post('/api/sessoes-avaliacao', GES, ctx => { escopoFunc(ctx, ctx.corpo.funcionario_id); const res = avaliacao.criarSessaoAvaliacao(ctx.db, { funcionarioId: ctx.corpo.funcionario_id, provaId: ctx.corpo.prova_id || null, criadaPor: ctx.usuario.id, etapas: ctx.corpo.etapas }); log(ctx, 'sessao_avaliacao_criada', 'funcionario', ctx.corpo.funcionario_id); return res; });
+  r.post('/api/sessoes-avaliacao', GES, ctx => { escopoFunc(ctx, ctx.corpo.funcionario_id); semAutoavaliacao(ctx, ctx.corpo.funcionario_id); const res = avaliacao.criarSessaoAvaliacao(ctx.db, { funcionarioId: ctx.corpo.funcionario_id, provaId: ctx.corpo.prova_id || null, criadaPor: ctx.usuario.id, etapas: ctx.corpo.etapas }); log(ctx, 'sessao_avaliacao_criada', 'funcionario', ctx.corpo.funcionario_id); return res; });
   r.get('/api/avaliacoes-observadas', AVA, ctx => { escopoFunc(ctx, ctx.query.funcionario_id); return ctx.db.prepare('SELECT * FROM avaliacoes_observadas WHERE funcionario_id = ? ORDER BY criada_em DESC').all(ctx.query.funcionario_id).map(a => ({ ...a, itens: json(a.itens, []) })); });
   r.post('/api/avaliacoes-observadas', AVA, ctx => {
     const c = ctx.corpo; escopoFunc(ctx, c.funcionario_id);
     if (!['pratica', 'gerencia'].includes(c.tipo)) throw erro(400, 'Tipo inválido.');
+    semAutoavaliacao(ctx, c.funcionario_id);
+    // Observação da gerência (libera a comparação com a autoavaliação) só pela liderança, nunca pelo avaliador.
+    if (c.tipo === 'gerencia' && !['admin', 'gerente'].includes(ctx.usuario.papel)) throw erro(403, 'A observação da gerência é registrada pela liderança.');
+    if (c.id) { // continuar um rascunho: precisa ser do mesmo funcionário, do mesmo autor e ainda em aberto (sem IDOR)
+      const ex = ctx.db.prepare('SELECT funcionario_id, avaliador_id, tipo, status FROM avaliacoes_observadas WHERE id = ?').get(c.id);
+      if (!ex || ex.funcionario_id !== c.funcionario_id || ex.tipo !== c.tipo) throw erro(404, 'Avaliação não encontrada.');
+      if (ex.avaliador_id !== ctx.usuario.id) throw erro(403, 'Somente quem iniciou a avaliação pode continuá-la.');
+      if (ex.status === 'concluida') throw erro(409, 'Avaliação já concluída.');
+    }
     if (!Array.isArray(c.itens) || !c.itens.length) throw erro(400, 'Preencha os critérios observados.');
     for (const it of c.itens) if (it.resultado && !['atende', 'parcial', 'nao_atende', 'nao_observado'].includes(it.resultado)) throw erro(400, 'Resultado de critério inválido.');
     const idComp = AC.codigos(ctx.db).idDe; c.itens = c.itens.map(it => it.competencia_id ? it : { ...it, competencia_id: idComp[(conteudoBase.checklistAtendimento.itens.find(x => x.id === it.id) || {}).competencia] || undefined });
@@ -352,7 +411,7 @@ function criarRotas() {
       .run(id, c.funcionario_id, c.tipo, ctx.usuario.id, JSON.stringify(c.itens), c.observacoes || null, avaliacao.ciclo(), concluir ? 'concluida' : 'rascunho', agora(), concluir ? agora() : null);
     log(ctx, 'avaliacao_observada', 'funcionario', c.funcionario_id, { tipo: c.tipo, concluir }); return { id, status: concluir ? 'concluida' : 'rascunho' };
   });
-  r.get('/api/funcionarios/:id/comparativo', AVA, ctx => { escopoFunc(ctx, ctx.params.id); return avaliacao.comparativo(ctx.db, ctx.params.id, ctx.usuario.id); });
+  r.get('/api/funcionarios/:id/comparativo', GES, ctx => { escopoFunc(ctx, ctx.params.id); return avaliacao.comparativo(ctx.db, ctx.params.id, ctx.usuario.id); });
   r.get('/api/funcionarios/:id/plano', GES, ctx => { escopoFunc(ctx, ctx.params.id); const pl = ctx.db.prepare("SELECT * FROM planos WHERE funcionario_id = ? AND status = 'ativo' ORDER BY criado_em DESC LIMIT 1").get(ctx.params.id); return pl ? avaliacao.planoPublico(ctx.db, pl) : null; });
   r.get('/api/treinamentos/sugestoes', GES, ctx => {
     const f = filtro(ctx, 'fn.estabelecimento_id');
@@ -367,7 +426,16 @@ function criarRotas() {
     log(ctx, 'treinamento_programado', 'treinamento', t.id, { modalidade: t.modalidade, participantes: t.participantes.length, inicio: t.inicio }); return t;
   });
   const escopoTreino = ctx => { const t = treinos.detalhe(ctx.db, ctx.params.id); if (!t) throw erro(404, 'Treinamento não encontrado.'); for (const p of t.participantes) if (ctx.usuario.papel !== 'admin') escopoFunc(ctx, p.funcionario_id); return t; };
-  r.get('/api/treinamentos/:id', GES, ctx => escopoTreino(ctx));
+  // Leitura: treinamento entre lojas aparece na lista do gerente; ele vê o detalhe com os participantes da própria loja.
+  // Alterações (registrar, cancelar, reagendar, confirmar) continuam exigindo todos os participantes no escopo.
+  r.get('/api/treinamentos/:id', GES, ctx => {
+    const t = treinos.detalhe(ctx.db, ctx.params.id); if (!t) throw erro(404, 'Treinamento não encontrado.');
+    if (ctx.usuario.papel === 'admin') return t;
+    const pode = id => { try { escopoFunc(ctx, id); return true; } catch { return false; } };
+    const meus = t.participantes.filter(p => pode(p.funcionario_id));
+    if (!meus.length) throw erro(404, 'Treinamento não encontrado.');
+    return { ...t, participantes: meus, outrasLojas: t.participantes.length - meus.length, somenteLeitura: meus.length < t.participantes.length };
+  });
   r.post('/api/treinamentos/:id/registrar', GES, ctx => { escopoTreino(ctx); const t = treinos.registrar(ctx.db, ctx.usuario, ctx.params.id, ctx.corpo); log(ctx, 'treinamento_registrado', 'treinamento', t.id, { presentes: t.participantes.filter(p => p.presenca === 'presente').length }); return t; });
   r.post('/api/treinamentos/:id/cancelar', GES, ctx => { escopoTreino(ctx); const t = treinos.cancelar(ctx.db, ctx.params.id, ctx.corpo.motivo); log(ctx, 'treinamento_cancelado', 'treinamento', t.id, { motivo: ctx.corpo.motivo }); return t; });
   // ---------- BETA 0.5: Agenda Inteligente, disponibilidade, horários e integração com a escala ----------
@@ -532,6 +600,10 @@ function criarRotas() {
     log(ctx, 'revisao_solicitada', 'funcionario', ctx.usuario.funcionario_id); return { id };
   });
   r.get('/api/meu/conteudos/:id', FUNC, ctx => { const c = ctx.db.prepare("SELECT id, titulo, tipo, corpo, url, minutos, arquivo_id, objetivos, referencias FROM conteudos WHERE id = ? AND status = 'aprovado'").get(ctx.params.id); if (!c) throw erro(404, 'Conteúdo não disponível.');
+    // Só material da própria trilha (curso aplicável à função) ou indicado no próprio plano ativo (revisão independente RC1).
+    const fid = ctx.usuario.funcionario_id, planos = ctx.db.prepare("SELECT itens FROM planos WHERE funcionario_id = ? AND status = 'ativo'").all(fid);
+    const noPlano = planos.some(p => json(p.itens, []).some(i => [...(i.materiais || []), ...(i.exercicios || [])].some(m => m.id === c.id)));
+    if (!noPlano && !AE.materialPermitido(ctx.db, fid, c.id)) throw erro(404, 'Conteúdo não disponível.');
     return { ...c, arquivo: c.arquivo_id ? ctx.db.prepare('SELECT id, nome, mime FROM acad_arquivos WHERE id = ?').get(c.arquivo_id) : null }; });
   // Metodologia Mundial de Autoconhecimento — Meu Espelho Profissional (dados individuais protegidos).
   const filtrosEspelho = q => ({ competencia_id: q.competencia_id || null, escola_id: q.escola_id || null, curso_id: q.curso_id || null, de: q.de || null, ate: q.ate || null });
@@ -568,7 +640,12 @@ function criarRotas() {
   });
 
   // ---------- Certificados ----------
-  const urlValidacao = (ctx, token) => `${obterConfig(ctx.db, 'comunicacao', {}).linkBase || comunicacao.CONFIG_PADRAO.linkBase}/validar/${token}`;
+  // Endereço público (Comunicação › Endereço da plataforma). Na demonstração, sem configuração, usa o endereço acessado.
+  const urlValidacao = (ctx, token) => {
+    const cfg = obterConfig(ctx.db, 'comunicacao', {}).linkBase;
+    const base = cfg || (ctx.demo && /^[\w.:-]+$/.test(ctx.req.headers.host || '') ? `${ctx.https ? 'https' : 'http'}://${ctx.req.headers.host}` : comunicacao.CONFIG_PADRAO.linkBase);
+    return `${String(base).replace(/\/+$/, '')}/validar/${token}`;
+  };
   // Identidade institucional dos certificados: configuração PRIVADA da administração (base local; imagens nunca vão para o log).
   r.get('/api/certificados/identidade', ADM, ctx => certificados.identidadePublica(certificados.obterIdentidade(ctx.db)));
   r.put('/api/certificados/identidade', ADM, ctx => {
@@ -605,9 +682,11 @@ function criarRotas() {
     cond.push(ctx.query.status ? 'a.status = ?' : "a.status IN ('aberto','em_andamento')"); if (ctx.query.status) args.push(ctx.query.status);
     return ctx.db.prepare(`SELECT a.*, f.nome AS funcionario FROM alertas a LEFT JOIN funcionarios f ON f.id = a.funcionario_id WHERE ${cond.join(' AND ')} ORDER BY a.prioridade, a.atualizado_em DESC LIMIT 500`).all(...args);
   });
-  r.get('/api/alertas/:id/historico', GES, ctx => ctx.db.prepare('SELECT * FROM alerta_historico WHERE alerta_id = ? ORDER BY id').all(ctx.params.id));
+  // Escopo dos alertas: gerente só os da própria loja; alertas gerais (sistema, banco de questões) são da administração.
+  const lojasAlerta = ctx => { if (ctx.usuario.papel === 'admin') { const s = lojaSel(ctx); return s ? [s, null] : null; } const s = lojaSel(ctx); return s ? [s] : null; };
+  r.get('/api/alertas/:id/historico', GES, ctx => { alertas.obterNoEscopo(ctx.db, ctx.params.id, lojasAlerta(ctx)); return ctx.db.prepare('SELECT * FROM alerta_historico WHERE alerta_id = ? ORDER BY id').all(ctx.params.id); });
   r.post('/api/alertas/gerar', GES, ctx => alertas.gerar(ctx.db));
-  r.post('/api/alertas/:id/status', GES, ctx => { const res = alertas.alterarStatus(ctx.db, ctx.params.id, ctx.corpo.status, ctx.usuario.id, ctx.corpo.comentario); log(ctx, 'alerta_status', 'alerta', ctx.params.id, res); return res; });
+  r.post('/api/alertas/:id/status', GES, ctx => { const res = alertas.alterarStatus(ctx.db, ctx.params.id, ctx.corpo.status, ctx.usuario.id, ctx.corpo.comentario, lojasAlerta(ctx)); log(ctx, 'alerta_status', 'alerta', ctx.params.id, res); return res; });
   r.get('/api/notificacoes', ADM, ctx => { const f = filtro(ctx); return ctx.db.prepare(`SELECT n.*, f.nome FROM notificacoes n JOIN funcionarios f ON f.id = n.funcionario_id WHERE ${f.sql} ORDER BY n.criada_em DESC LIMIT 300`).all(...f.args); });
   r.post('/api/notificacoes/processar', ADM, async ctx => comunicacao.processarFila(ctx.db, ctx.adaptadorMensagens, { horaLocal: ctx.corpo.horaLocal }));
 
@@ -641,10 +720,10 @@ function criarRotas() {
       revisoesPendentes: q(`SELECT COUNT(*) n FROM provas p JOIN funcionarios f ON f.id = p.funcionario_id WHERE p.pendente_revisao = 1 AND ${f.sql}`),
       questoes: Object.fromEntries(ctx.db.prepare('SELECT status, COUNT(*) n FROM questoes GROUP BY status').all().map(x => [x.status, x.n])),
       certificados: q(`SELECT COUNT(*) n FROM certificados c JOIN funcionarios f ON f.id = c.funcionario_id WHERE c.status = 'emitido' AND ${f.sql}`),
-      feriasProximas: q(`SELECT COUNT(*) n FROM ferias fe JOIN funcionarios f ON f.id = fe.funcionario_id WHERE fe.status IN ('programada','aprovada') AND fe.inicio BETWEEN date('now') AND date('now','+60 days') AND ${f.sql}`),
+      feriasProximas: q(`SELECT COUNT(*) n FROM ferias fe JOIN funcionarios f ON f.id = fe.funcionario_id WHERE fe.status IN ('programada','aprovada') AND fe.inicio BETWEEN date('now','localtime') AND date('now','localtime','+60 days') AND ${f.sql}`),
       // Atividades de desenvolvimento programadas (próximos 30 dias) e agenda resumida.
-      treinamentos: q(`SELECT COUNT(*) n FROM agendamentos a JOIN funcionarios f ON f.id = a.funcionario_id WHERE a.status = 'agendado' AND substr(a.inicio, 1, 10) BETWEEN date('now') AND date('now','+30 days') AND ${f.sql}`),
-      agenda: ctx.db.prepare(`SELECT a.id, a.tipo, a.titulo, a.inicio, a.funcionario_id, f.nome, f.estabelecimento_id FROM agendamentos a JOIN funcionarios f ON f.id = a.funcionario_id WHERE a.status = 'agendado' AND substr(a.inicio, 1, 10) >= date('now') AND ${f.sql} ORDER BY a.inicio LIMIT 6`).all(...f.args),
+      treinamentos: q(`SELECT COUNT(*) n FROM agendamentos a JOIN funcionarios f ON f.id = a.funcionario_id WHERE a.status = 'agendado' AND substr(a.inicio, 1, 10) BETWEEN date('now','localtime') AND date('now','localtime','+30 days') AND ${f.sql}`),
+      agenda: ctx.db.prepare(`SELECT a.id, a.tipo, a.titulo, a.inicio, a.funcionario_id, f.nome, f.estabelecimento_id FROM agendamentos a JOIN funcionarios f ON f.id = a.funcionario_id WHERE a.status = 'agendado' AND substr(a.inicio, 1, 10) >= date('now','localtime') AND ${f.sql} ORDER BY a.inicio LIMIT 6`).all(...f.args),
     };
   });
   // Relatório de equipe SEM notas individuais (apto a ser compartilhado).

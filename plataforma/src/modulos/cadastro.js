@@ -117,7 +117,7 @@ function importarEscala5x2(db, backup, { estabelecimentoId, aplicar = false }) {
         H.registrarAutomatico(db, nid, 'admissao', { vigencia: adm || D.hoje(), estabelecimento_id: estabelecimentoId, funcao_id: funcao?.id || null }, 'Admissão registrada pela migração da Escala 5×2', null);
       }
     }
-    gravarConfig(db, 'escala5x2_semanas', st.weeks || {});
+    gravarConfig(db, `escala5x2_semanas:${estabelecimentoId}`, st.weeks || {}); // por loja: a importação de uma loja não sobrescreve a outra
   });
   return { previa: false, linhas: linhas.filter(x => ['novo', 'atualizar'].includes(x.situacao)).length, ignoradas: linhas.filter(x => !['novo', 'atualizar'].includes(x.situacao)), semanas: Object.keys(st.weeks || {}).length };
 }
@@ -167,7 +167,30 @@ function exportarDadosTitular(db, funcionarioId) {
     certificados: um('SELECT numero, titulo, categoria, carga_horaria, concluido_em, emitido_em, status FROM certificados WHERE funcionario_id = ?'),
     notificacoes: um('SELECT canal, modelo, texto, status, criada_em, enviada_em FROM notificacoes WHERE funcionario_id = ?'),
     ponto: um('SELECT data, marcacoes, origem, situacao FROM ponto_registros WHERE funcionario_id = ?'),
+    usuario: db.prepare('SELECT login, nome, papel, ativo, criado_em FROM usuarios WHERE funcionario_id = ?').all(funcionarioId),
+    // Completo por construção (revisão independente RC1): todas as demais tabelas com vínculo ao titular, sem segredos nem gabaritos.
+    demaisRegistros: demaisDoTitular(db, funcionarioId),
   };
 }
+const JA_EXPORTADAS = new Set(['funcionarios', 'ferias', 'ausencias', 'niveis_demonstrados', 'autoavaliacoes', 'provas', 'avaliacoes_observadas', 'estilos_respostas', 'planos', 'agendamentos', 'certificados', 'notificacoes', 'ponto_registros', 'usuarios', 'sessoes']);
+const COLUNAS_VINCULO = ['funcionario_id', 'mentor_id', 'aprendiz_id', 'participante_id'];
+const COLUNA_SIGILOSA = /hash|token|csrf|senha|gabarito|^itens$|chave_acesso/i;
+function demaisDoTitular(db, fid) {
+  const out = {};
+  for (const { name } of db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND substr(name, 1, 1) <> '_' ORDER BY name").all()) {
+    if (JA_EXPORTADAS.has(name)) continue;
+    const cols = db.prepare(`PRAGMA table_info("${name}")`).all().map(c => c.name), vinc = cols.filter(c => COLUNAS_VINCULO.includes(c));
+    if (!vinc.length) continue;
+    const visiveis = cols.filter(c => !COLUNA_SIGILOSA.test(c)).map(c => `"${c}"`).join(', ');
+    const linhas = db.prepare(`SELECT ${visiveis} FROM "${name}" WHERE ${vinc.map(c => `"${c}" = ?`).join(' OR ')}`).all(...vinc.map(() => fid));
+    if (linhas.length) out[name] = linhas;
+  }
+  return out;
+}
 
-module.exports = { CAMPOS, MARCOS, salvarFuncionario, importarEscala5x2, passaporte, exportarDadosTitular };
+// Semanas da migração legada da Escala 5×2 de uma loja (com leitura da chave global antiga, de bases anteriores).
+function semanasLegado(db, estabelecimentoId) {
+  const { obterConfig } = require('../db');
+  return obterConfig(db, `escala5x2_semanas:${estabelecimentoId}`, null) || obterConfig(db, 'escala5x2_semanas', null);
+}
+module.exports = { semanasLegado, CAMPOS, MARCOS, salvarFuncionario, importarEscala5x2, passaporte, exportarDadosTitular };

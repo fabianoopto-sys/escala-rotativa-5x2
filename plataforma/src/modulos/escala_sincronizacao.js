@@ -66,7 +66,9 @@ function alteracoes(db, texto, estabelecimentoId) {
       out.alterados++; ex('alteracao', a.nome, n.data, `${desc(a)} → ${desc(n)}.`);
     }
   }
-  for (const [k, a] of atuais) if (!vistos.has(k)) { out.removidos++; ex('remocao', a.nome, a.data, `Dia deixa de constar no arquivo (${desc(a)}).`); }
+  // Remoção só dentro das semanas presentes no arquivo (as lacunas são preservadas na aplicação).
+  const segDe = d => D.somarDias(d, -((D.diaSemana(d) + 6) % 7)), semanasArq = new Set(novos.map(n => segDe(n.data)));
+  for (const [k, a] of atuais) if (!vistos.has(k) && semanasArq.has(segDe(a.data))) { out.removidos++; ex('remocao', a.nome, a.data, `Dia deixa de constar no arquivo (${desc(a)}).`); }
   return out;
 }
 

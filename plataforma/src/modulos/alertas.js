@@ -12,7 +12,9 @@ const PRIORIDADE = { vermelho: 1, laranja: 2, azul: 3, verde: 4 };
 function upsert(db, a) {
   const t = agora(), existente = db.prepare('SELECT * FROM alertas WHERE chave = ?').get(a.chave);
   if (existente) {
-    if (['resolvido', 'descartado'].includes(existente.status)) return existente.id; // não reabre o que foi tratado (nova faixa = nova chave)
+    if (existente.status === 'descartado') return existente.id; // descartado com justificativa: não reabre (nova faixa = nova chave)
+    // "Resolvido", mas a condição continua presente: reabre (um risco legal não some só porque foi marcado como resolvido).
+    if (existente.status === 'resolvido') { db.prepare("UPDATE alertas SET status = 'aberto', atualizado_em = ? WHERE id = ?").run(t, existente.id); db.prepare('INSERT INTO alerta_historico (alerta_id, quando, status, comentario) VALUES (?,?,?,?)').run(existente.id, t, 'aberto', 'Reaberto automaticamente: a condição continua presente'); }
     db.prepare('UPDATE alertas SET titulo=?, descricao=?, sugestao=?, cor=?, prioridade=?, atualizado_em=? WHERE id=?').run(a.titulo, a.descricao, a.sugestao || null, a.cor, PRIORIDADE[a.cor], t, existente.id);
     return existente.id;
   }
@@ -71,23 +73,39 @@ function gerar(db, hoje = D.hoje()) {
   }
   // 6) Backup (só em instalações com banco em disco): nenhum backup, atrasado (> 2 dias) ou última tentativa com falha.
   const { obterConfig } = require('../db');
+  // 7) Produção sem endereço público: QR/links de certificados e mensagens apontariam para um endereço inexistente.
+  if (obterConfig(db, 'ambiente_base', null) === 'producao' && !obterConfig(db, 'comunicacao', {}).linkBase)
+    add({ chave: 'endereco_publico', categoria: 'Sistema', cor: 'laranja', titulo: 'Endereço público da plataforma não configurado', descricao: 'O QR Code de validação dos certificados e os links das mensagens usam esse endereço.', sugestao: 'Defina o endereço em Comunicação › Endereço da plataforma antes de emitir certificados.' });
   if (obterConfig(db, 'backup_monitorar', false)) {
     const ult = obterConfig(db, 'backup_ultimo', null), falha = obterConfig(db, 'backup_falha', null);
     const dias = ult ? D.diasEntre(ult.em.slice(0, 10), hoje) : null;
-    if (!ult || dias > 2) add({ chave: `backup_atrasado:${hoje}`, categoria: 'Sistema', cor: 'vermelho', titulo: ult ? `Último backup há ${dias} dias` : 'Nenhum backup realizado', descricao: 'O backup integral protege banco, materiais, logo, assinaturas e configurações.', sugestao: 'Abra Usuários e sistema › Backup e restauração e faça um backup agora.' });
+    if (!ult || dias > 2) add({ chave: 'backup_atrasado', categoria: 'Sistema', cor: 'vermelho', titulo: ult ? `Último backup há ${dias} dias` : 'Nenhum backup realizado', descricao: 'O backup integral protege banco, materiais, logo, assinaturas e configurações.', sugestao: 'Abra Usuários e sistema › Backup e restauração e faça um backup agora.' });
     if (falha && (!ult || falha.em > ult.em)) add({ chave: `backup_falha:${falha.em}`, categoria: 'Sistema', cor: 'vermelho', titulo: 'Falha no backup automático', descricao: String(falha.erro).slice(0, 200), sugestao: 'Verifique espaço em disco e a chave de backup; faça um backup manual.' });
   }
-  return { gerados: ativos.size };
+  // Condição que deixou de existir (ex.: férias programadas, funcionário desligado, backup feito): encerra automaticamente, com registro.
+  const t = agora(); let encerrados = 0;
+  for (const a of db.prepare("SELECT id, chave FROM alertas WHERE status IN ('aberto','em_andamento')").all()) {
+    if (ativos.has(a.chave)) continue;
+    db.prepare("UPDATE alertas SET status = 'resolvido', atualizado_em = ? WHERE id = ?").run(t, a.id);
+    db.prepare('INSERT INTO alerta_historico (alerta_id, quando, status, comentario) VALUES (?,?,?,?)').run(a.id, t, 'resolvido', 'Encerrado automaticamente: a condição não existe mais');
+    encerrados++;
+  }
+  return { gerados: ativos.size, encerrados };
 }
 
-function alterarStatus(db, id, status, usuarioId, comentario) {
-  if (!['aberto', 'em_andamento', 'resolvido', 'descartado'].includes(status)) throw erro(400, 'Status inválido.');
+// lojas: estabelecimentos permitidos (null = todos, administração). Alertas gerais (sem loja) só a administração altera.
+function obterNoEscopo(db, id, lojas) {
   const a = db.prepare('SELECT * FROM alertas WHERE id = ?').get(id);
-  if (!a) throw erro(404, 'Alerta não encontrado.');
-  if (a.cor === 'vermelho' && status === 'descartado' && !String(comentario || '').trim()) throw erro(400, 'Alertas vermelhos só podem ser descartados com justificativa.');
+  if (!a || (lojas && !lojas.includes(a.estabelecimento_id))) throw erro(404, 'Alerta não encontrado.');
+  return a;
+}
+function alterarStatus(db, id, status, usuarioId, comentario, lojas = null) {
+  if (!['aberto', 'em_andamento', 'resolvido', 'descartado'].includes(status)) throw erro(400, 'Status inválido.');
+  const a = obterNoEscopo(db, id, lojas);
+  if (a.cor === 'vermelho' && ['descartado', 'resolvido'].includes(status) && !String(comentario || '').trim()) throw erro(400, 'Alertas vermelhos só podem ser resolvidos ou descartados com justificativa.');
   db.prepare('UPDATE alertas SET status = ?, atualizado_em = ? WHERE id = ?').run(status, agora(), id);
   db.prepare('INSERT INTO alerta_historico (alerta_id, quando, usuario_id, status, comentario) VALUES (?,?,?,?,?)').run(id, agora(), usuarioId, status, comentario || null);
   return { id, status };
 }
 
-module.exports = { PRIORIDADE, gerar, upsert, alterarStatus };
+module.exports = { PRIORIDADE, gerar, upsert, alterarStatus, obterNoEscopo };

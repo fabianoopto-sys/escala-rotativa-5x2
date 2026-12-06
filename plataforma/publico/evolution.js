@@ -301,14 +301,14 @@ Object.assign(TELAS, {
     function formColaboracao(lista) {
       const tipo = h('select', {}, opcoes([['mentoria', 'Mentoria'], ['treinamento_ministrado', 'Treinamento ministrado'], ['compartilhamento', 'Compartilhamento de conhecimento']], 'mentoria'));
       const mentor = h('select', {}, opcoes(lista.map(f => [f.id, `${f.nome} (${f.estabelecimento})`]), '', 'Selecione')), aprendiz = h('select', {}, opcoes(lista.map(f => [f.id, `${f.nome} (${f.estabelecimento})`]), '', 'Equipe / não se aplica'));
-      const data = h('input', { type: 'date', value: new Date().toISOString().slice(0, 10) }), desc = h('input', { placeholder: 'O que foi ensinado ou compartilhado' });
+      const data = h('input', { type: 'date', value: PM.hojeLocal() }), desc = h('input', { placeholder: 'O que foi ensinado ou compartilhado' });
       return h('div', {}, h('div', { class: 'duas-colunas' }, campo('Tipo', tipo), campo('Data', data), campo('Responsável (mentor)', mentor), campo('Aprendiz', aprendiz)), campo('Descrição (evidência)', desc),
         h('div', { class: 'linha-acoes' }, h('button', { type: 'button', onclick: async () => { try { await api('POST', '/api/evolution/colaboracoes', { tipo: tipo.value, mentor_id: mentor.value, aprendiz_id: aprendiz.value || null, data: data.value, descricao: desc.value }); toast('Colaboração validada.'); recarregar(); } catch (e) { toast(erroTexto(e)); } } }, 'Registrar e validar')));
     }
     function alterarElegibilidade(tipo, p) {
       const alvo = tipo === 'funcao' ? h('select', {}, opcoes(ESTRUTURA.funcoes.map(f => [f.id, f.nome]), '', 'Selecione a função')) : null;
       const participa = h('select', {}, opcoes([['1', 'Participa da competição'], ['0', 'Não participa (só desenvolvimento individual)']], p && !p.elegivel ? '1' : '0'));
-      const hoje = new Date().toISOString().slice(0, 10), inicio = h('input', { type: 'date', value: hoje, min: hoje }), fim = h('input', { type: 'date' }), j = h('textarea', { placeholder: 'Justificativa (obrigatória)' });
+      const hoje = PM.hojeLocal(), inicio = h('input', { type: 'date', value: hoje, min: hoje }), fim = h('input', { type: 'date' }), j = h('textarea', { placeholder: 'Justificativa (obrigatória)' });
       const d = dialogo(tipo === 'funcao' ? 'Regra de elegibilidade por função' : `Elegibilidade — ${p.nome}`, h('div', {}, alvo ? campo('Função', alvo) : null, campo('Situação', participa), h('div', { class: 'duas-colunas' }, campo('Início (hoje ou futuro)', inicio), campo('Encerramento (opcional)', fim)), campo('Justificativa', j)),
         [h('button', { class: 'primario', onclick: async () => { try { await api('POST', '/api/evolution/elegibilidade', { alvo_tipo: tipo, alvo_id: alvo ? alvo.value : p.id, participa: participa.value === '1', inicio: inicio.value, fim: fim.value || null, justificativa: j.value }); toast('Elegibilidade registrada.'); d.close(); recarregar(); } catch (e) { toast(erroTexto(e)); } } }, 'Registrar')]);
     }

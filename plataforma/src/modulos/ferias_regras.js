@@ -96,6 +96,9 @@ function validarProgramacao({ periodo, existentes = [], nova, hoje = D.hoje(), f
     const saldoRestante = direito - usado;
     const temQuatorze = todas.some(f => Number(f.dias) >= 14);
     if (!temQuatorze && saldoRestante < 14) erros.push('No fracionamento, um dos períodos precisa ter pelo menos 14 dias corridos (CLT, art. 134, §1º).');
+    // Saldo que sobraria (revisão independente RC1): no 3º período não há mais fração possível; antes dele, a sobra precisa caber em um período de 5+ dias.
+    if (saldoRestante > 0 && todas.length >= 3) erros.push(`Sobrariam ${saldoRestante} dia(s) sem possibilidade de gozo: o limite é de 3 períodos (CLT, art. 134, §1º). Programe o saldo integral neste período.`);
+    else if (saldoRestante > 0 && saldoRestante < 5) erros.push(`Sobrariam ${saldoRestante} dia(s): os demais períodos precisam ter pelo menos 5 dias corridos (CLT, art. 134, §1º).`);
     else if (!temQuatorze) alertas.push('Nenhum período tem 14 dias ainda: o saldo restante precisa ser programado com pelo menos 14 dias corridos.');
     if (!todas.every(f => Number(f.concordancia_fracionamento))) erros.push('O fracionamento exige a concordância do empregado (registre a concordância).');
   } else if (dias < direito - abono) {
@@ -106,8 +109,9 @@ function validarProgramacao({ periodo, existentes = [], nova, hoje = D.hoje(), f
   }
 
   // Abono pecuniário (art. 143)
+  const abonoTotal = todas.reduce((a, f) => a + Number(f.abono_dias || 0), 0); // limite vale para a SOMA do abono no período
   if (abono > 0) {
-    if (abono > Math.floor(direito / 3)) erros.push(`O abono pecuniário é limitado a 1/3 do período (${Math.floor(direito / 3)} dias) (CLT, art. 143).`);
+    if (abonoTotal > Math.floor(direito / 3)) erros.push(`O abono pecuniário é limitado a 1/3 do período (${Math.floor(direito / 3)} dias) (CLT, art. 143).`);
     const limiteReq = D.somarDias(periodo.fim, -15);
     alertas.push(`Abono pecuniário: o requerimento do empregado deveria ocorrer até ${D.br(limiteReq)} (15 dias antes do fim do período aquisitivo, art. 143, §1º); depois disso depende de concordância do empregador.`);
   }

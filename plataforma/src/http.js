@@ -25,7 +25,9 @@ function lerCookies(req) {
   const out = {};
   for (const parte of (req.headers.cookie || '').split(';')) {
     const i = parte.indexOf('=');
-    if (i > 0) out[parte.slice(0, i).trim()] = decodeURIComponent(parte.slice(i + 1).trim());
+    if (i <= 0) continue;
+    // Cookie malformado (ex.: "%E0%A4%A", gravado por outro aplicativo em localhost) é ignorado: nunca derruba o servidor.
+    try { out[parte.slice(0, i).trim()] = decodeURIComponent(parte.slice(i + 1).trim()); } catch { /* ignorado */ }
   }
   return out;
 }
@@ -43,7 +45,8 @@ class Roteador {
   constructor() { this.rotas = []; }
   adicionar(metodo, padrao, ...handlers) {
     const nomes = [];
-    const re = new RegExp('^' + padrao.replace(/\/:([a-zA-Z_]+)/g, (_, n) => { nomes.push(n); return '/([^/]+)'; }) + '$');
+    // Parâmetros depois de "/" ou de "." (ex.: /api/ferias/modelo.:formato); pontos literais são escapados.
+    const re = new RegExp('^' + padrao.replace(/([/.]):([a-zA-Z_]+)|\./g, (m, sep, n) => { if (!n) return '\\.'; nomes.push(n); return sep === '.' ? '\\.([^/.]+)' : '/([^/]+)'; }) + '$');
     this.rotas.push({ metodo, re, nomes, handlers });
   }
   get(p, ...h) { this.adicionar('GET', p, ...h); }
@@ -54,7 +57,7 @@ class Roteador {
     for (const r of this.rotas) {
       if (r.metodo !== metodo) continue;
       const m = r.re.exec(caminho);
-      if (m) { const params = {}; r.nomes.forEach((n, i) => { params[n] = decodeURIComponent(m[i + 1]); }); return { rota: r, params }; }
+      if (m) { const params = {}; try { r.nomes.forEach((n, i) => { params[n] = decodeURIComponent(m[i + 1]); }); } catch { throw erro(400, 'Endereço inválido.'); } return { rota: r, params }; }
     }
     return null;
   }
@@ -78,7 +81,9 @@ function servirEstatico(res, raiz, caminho) {
 function criarManipulador({ roteador, raizPublica, https = false, contexto }) {
   return async (req, res) => {
     cabecalhosSeguranca(res, https);
-    const url = new URL(req.url, 'http://local');
+    let url;
+    try { url = new URL(req.url, 'http://local'); if (!req.url.startsWith('/')) throw new Error(); }
+    catch { if (!res.headersSent) enviarJson(res, 400, { erro: 'Endereço inválido.' }); return; }
     const ctx = { req, res, url, query: Object.fromEntries(url.searchParams), cookies: lerCookies(req), ip: req.socket.remoteAddress, ...contexto };
     try {
       if (contexto.manutencao) throw erro(503, 'Sistema em manutenção (restauração de backup em andamento). Tente novamente em instantes.');
@@ -105,6 +110,10 @@ function criarManipulador({ roteador, raizPublica, https = false, contexto }) {
       for (const h of achado.rota.handlers) { resultado = await h(ctx); if (res.writableEnded) return; }
       if (!res.writableEnded) enviarJson(res, resultado && resultado.__status ? resultado.__status : 200, resultado && resultado.__status ? resultado.dados : (resultado ?? { ok: true }));
     } catch (e) {
+      // Restrições do banco violadas por dado inválido (duplicidade, referência inexistente, valor fora do permitido): erro do pedido, não do servidor.
+      if (!(e instanceof ErroHttp) && e?.code === 'ERR_SQLITE_ERROR' && /constraint failed/i.test(e.message || '')) {
+        e = /UNIQUE/i.test(e.message) ? erro(409, 'Registro duplicado: já existe um item com estes dados.') : erro(400, /FOREIGN KEY/i.test(e.message) ? 'Referência inexistente (item relacionado não encontrado).' : 'Dados inválidos para este registro.');
+      } else if (!(e instanceof ErroHttp) && e instanceof SyntaxError && /JSON/.test(e.message)) e = erro(400, 'Arquivo ou conteúdo JSON inválido.');
       const status = e instanceof ErroHttp ? e.status : 500;
       if (status === 500 && !process.env.SILENCIAR_ERROS) console.error('[erro]', e);
       if (!res.headersSent) enviarJson(res, status, { erro: status === 500 ? 'Erro interno. Consulte o registro do servidor.' : e.message, detalhes: e.detalhes });

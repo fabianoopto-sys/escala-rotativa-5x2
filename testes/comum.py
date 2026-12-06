@@ -42,9 +42,28 @@ def caminho_navegador():
     return None  # usa o Chromium baixado pelo Playwright
 
 
-def abrir_navegador(p):
-    exe = caminho_navegador()
+EDGE = [r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe", r"C:\Program Files\Microsoft\Edge\Application\msedge.exe"]
+CHROME = _CANDIDATOS[:3]
+
+
+def abrir_navegador(p, nome=None):
+    """Abre o navegador de teste. NAVEGADOR (ou `nome`): padrao (Chrome/Edge instalado ou Chromium), chromium (Playwright),
+    chrome, edge, firefox ou webkit (motor do Safari no Playwright — NÃO é o Safari)."""
+    nome = (nome or os.environ.get("NAVEGADOR") or "padrao").lower()
+    if nome == "firefox":
+        return p.firefox.launch()
+    if nome == "webkit":
+        return p.webkit.launch()
     kw = {"args": ["--no-sandbox"]}
+    exe = None
+    if nome == "chrome":
+        exe = next((c for c in CHROME if os.path.exists(c)), None) or SystemExit("Google Chrome não encontrado.")
+    elif nome == "edge":
+        exe = next((c for c in EDGE if os.path.exists(c)), None) or SystemExit("Microsoft Edge não encontrado.")
+    elif nome == "padrao":
+        exe = caminho_navegador()
+    if isinstance(exe, SystemExit):
+        raise exe
     if exe:
         kw["executable_path"] = exe
     return p.chromium.launch(**kw)

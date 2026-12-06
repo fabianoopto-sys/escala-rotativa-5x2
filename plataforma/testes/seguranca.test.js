@@ -24,7 +24,8 @@ const db = () => app.db;
 function rotas() {
   return criarRotas().rotas.map(r => {
     const fonte = r.re.source.replace(/^\^|\$$/g, '').replace(/\\\//g, '/').replace(/\\\./g, '.');
-    let i = 0; const url = fonte.replace(/\(\[\^\/\]\+\)/g, () => `x${i++}`);
+    // Parâmetros de caminho (/:id) e de extensão (modelo.:formato → modelo.csv, formato existente).
+    let i = 0; const url = fonte.replace(/\(\[\^\/\.?\]\+\)/g, m => (m.includes('.') ? 'csv' : `x${i++}`));
     return { metodo: r.metodo, url, padrao: fonte };
   });
 }
@@ -120,7 +121,8 @@ test('XSS armazenado chega como dado (JSON) e a política de conteúdo bloqueia 
 test('auditoria e respostas não carregam senhas, hashes nem tokens', async () => {
   const adm = cliente(); await adm.entrar('admin', SENHAS_DEMO.admin);
   await cliente().req('POST', '/api/login', { login: 'admin', senha: 'senha-errada-123' });
-  await adm.req('POST', '/api/usuarios', { login: 'novo.teste', nome: 'Novo Teste', senha: 'SenhaNova2027x', papel: 'avaliador' });
+  const novo = await adm.req('POST', '/api/usuarios', { login: 'novo.teste', nome: 'Novo Teste', senha: 'SenhaNova2027x', papel: 'avaliador', estabelecimento_id: db().prepare('SELECT id FROM estabelecimentos LIMIT 1').get().id });
+  assert.equal(novo.status, 200);
   const aud = JSON.stringify(db().prepare('SELECT detalhes FROM auditoria').all());
   for (const s of ['senha-errada-123', 'SenhaNova2027x', SENHAS_DEMO.admin, 'scrypt']) assert.ok(!aud.includes(s), `auditoria não pode conter ${s}`);
   const us = JSON.stringify((await adm.req('GET', '/api/usuarios')).dados);

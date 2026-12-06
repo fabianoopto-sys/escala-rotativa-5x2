@@ -76,6 +76,7 @@ function emitir(db, { funcionarioId, titulo, categoria, natureza, cargaHoraria, 
   if (!NATUREZAS[natureza]) throw erro(400, 'Natureza inválida (participação, conclusão, competência técnica ou excelência profissional).');
   if (!(Number(cargaHoraria) > 0)) throw erro(400, 'Informe a carga horária efetivamente realizada.');
   if (!D.valida(concluidoEm)) throw erro(400, 'Data de conclusão inválida.');
+  if (concluidoEm > D.hoje()) throw erro(400, 'A data de conclusão não pode ser futura: o certificado atesta algo já realizado.');
   if (!String(titulo || '').trim()) throw erro(400, 'Informe o nome da certificação.');
   return transacao(db, () => {
     const f = db.prepare('SELECT id, nome FROM funcionarios WHERE id = ?').get(funcionarioId);
@@ -105,6 +106,8 @@ function obter(db, numero) {
 
 function registrarEvento(db, numero, tipo, usuarioId, justificativa) {
   const c = obter(db, numero);
+  // Emissão e aprovação são registradas pelo próprio sistema no ato da emissão; manualmente, só os eventos posteriores.
+  if (!['cancelamento', 'alteracao', 'reimpressao', 'entrega'].includes(tipo)) throw erro(400, 'Evento inválido para registro manual.');
   if (['cancelamento', 'alteracao'].includes(tipo) && !String(justificativa || '').trim()) throw erro(400, 'Informe a justificativa.');
   if (tipo === 'cancelamento') {
     if (c.status === 'cancelado') throw erro(409, 'Certificado já cancelado.');

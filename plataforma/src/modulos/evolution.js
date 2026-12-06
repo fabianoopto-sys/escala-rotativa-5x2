@@ -300,6 +300,10 @@ function registrarColaboracao(db, c, usuario) {
   if (c.aprendiz_id && c.aprendiz_id === c.mentor_id) throw erro(400, 'Mentor e aprendiz devem ser pessoas diferentes.');
   const m = db.prepare('SELECT estabelecimento_id FROM funcionarios WHERE id = ?').get(c.mentor_id), a = c.aprendiz_id ? db.prepare('SELECT estabelecimento_id FROM funcionarios WHERE id = ?').get(c.aprendiz_id) : null;
   if (!m || (c.aprendiz_id && !a)) throw erro(404, 'Funcionário não encontrado.');
+  // Revisão independente RC1: sem data futura, sem validar a própria colaboração (conflito de interesse) e sem duplicidade.
+  if (c.data > D.hoje()) throw erro(400, 'A colaboração só pode ser validada depois de realizada (data futura).');
+  if (usuario.funcionario_id && [c.mentor_id, c.aprendiz_id].includes(usuario.funcionario_id)) throw erro(403, 'Quem participou da colaboração não pode validá-la.');
+  if (db.prepare("SELECT 1 FROM ev_colaboracoes WHERE tipo = ? AND mentor_id = ? AND COALESCE(aprendiz_id, '') = ? AND data = ?").get(c.tipo, c.mentor_id, c.aprendiz_id || '', c.data)) throw erro(409, 'Esta colaboração já foi registrada nesta data.');
   const id = novoId();
   db.prepare('INSERT INTO ev_colaboracoes (id, tipo, mentor_id, aprendiz_id, competencia_id, data, descricao, entre_lojas, validado_por, validado_em, criado_em) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
     .run(id, c.tipo, c.mentor_id, c.aprendiz_id || null, c.competencia_id || null, c.data, c.descricao.trim(), a && a.estabelecimento_id !== m.estabelecimento_id ? 1 : 0, usuario.id, agora(), agora());

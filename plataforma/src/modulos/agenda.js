@@ -34,7 +34,7 @@ function lembretes(db, { origem, id, tipo, titulo, inicio, pessoas }) {
     if (C.enfileirar(db, { funcionarioId: fid, modelo, chave: `ag5:${origem}:${id}:${inicio}:${fid}:criado`, dados: { quando, atividade: TIPOS[tipo] || 'atividade' } }) === 'enfileirada') n++;
     for (const d of c.diasAntes || []) {
       const data = D.somarDias(dia, -d); if (data < D.hoje()) continue;
-      if (C.enfileirar(db, { funcionarioId: fid, modelo: 'lembrete', chave: `ag5:${origem}:${id}:${inicio}:${fid}:${d}d`, dados: { quando: d ? `em ${quando}` : `hoje às ${inicio.slice(11, 16)}` }, agendadaPara: `${data}T08:00:00.000Z` }) === 'enfileirada') n++;
+      if (C.enfileirar(db, { funcionarioId: fid, modelo: 'lembrete', chave: `ag5:${origem}:${id}:${inicio}:${fid}:${d}d`, dados: { quando: d ? `em ${quando}` : `hoje às ${inicio.slice(11, 16)}` }, agendadaPara: C.as8hLocal(data) }) === 'enfileirada') n++;
     }
   }
   return n;

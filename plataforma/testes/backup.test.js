@@ -196,3 +196,43 @@ test('HTTP: só a administração faz backup/validação/teste/restauração; co
     const ap = await adm.req('GET', '/api/sistema/backups'); assert.ok([401, 200].includes(ap.status));
   } finally { await app.parar(); if (env == null) delete process.env.MUNDIAL_CHAVE_BACKUP; else process.env.MUNDIAL_CHAVE_BACKUP = env; }
 });
+
+test('chave de backup (RC1 §7): geração, impressão, perda com backups existentes, rotação explícita e conferência', () => {
+  const CK = require('../ferramentas/chave_backup');
+  const { dir, db } = ambiente(), log = () => {};
+  const salvo = { a: process.env.MUNDIAL_CHAVE_BACKUP, b: process.env.MUNDIAL_ARQUIVO_CHAVE_BACKUP };
+  delete process.env.MUNDIAL_CHAVE_BACKUP; delete process.env.MUNDIAL_ARQUIVO_CHAVE_BACKUP;
+  try {
+    // Geração: o primeiro backup cria a chave fora da pasta de backups; nunca a grava no pacote.
+    const b1 = BK.criar(db, { dirDados: dir, motivo: 'manual' });
+    const arqChave = path.join(dir, 'chaves', 'backup.key'), chave1 = fs.readFileSync(arqChave, 'utf8').trim();
+    assert.equal(CK.executar(['impressao'], { dirDados: dir, log }), b1.impressaoChave);
+    assert.ok(!fs.readFileSync(path.join(dir, 'backups', b1.arquivo)).includes(Buffer.from(chave1)), 'chave nunca dentro do backup');
+    assert.throws(() => CK.executar(['gerar'], { dirDados: dir, log }), /não será sobrescrita/);
+    // Teste/validação: conferência integral com a chave atual; nome com pasta é recusado.
+    assert.ok(CK.executar(['conferir', b1.arquivo], { dirDados: dir, log }));
+    assert.throws(() => CK.executar(['conferir', '../x.mbk'], { dirDados: dir, log }), /sem pasta/);
+    // Perda: com backups existentes, o sistema NÃO cria outra chave em silêncio; backup e restauração falham com orientação.
+    fs.renameSync(arqChave, arqChave + '.copia-separada');
+    assert.throws(() => BK.criar(db, { dirDados: dir, motivo: 'manual' }), /existem 1 backup/);
+    assert.ok(!fs.existsSync(arqChave));
+    // Recuperação: devolver a cópia separada restabelece tudo.
+    fs.renameSync(arqChave + '.copia-separada', arqChave);
+    assert.ok(CK.executar(['conferir', b1.arquivo], { dirDados: dir, log }));
+    // Rotação explícita: chave antiga arquivada (separada), chave nova gerada; backups antigos exigem a chave antiga.
+    const antiga = path.join(tmp('pm_chave_antiga_'), 'backup-antiga.key'); fs.renameSync(arqChave, antiga);
+    const nova = CK.executar(['gerar'], { dirDados: dir, log });
+    assert.notEqual(nova, b1.impressaoChave);
+    const b2 = BK.criar(db, { dirDados: dir, motivo: 'manual' });
+    const lista = CK.executar(['listar'], { dirDados: dir, log });
+    assert.deepEqual(lista.map(i => i.abre).sort(), [false, true], 'listar mostra qual backup abre com a chave atual');
+    assert.throws(() => CK.executar(['conferir', b1.arquivo], { dirDados: dir, log }), /outra chave/);
+    process.env.MUNDIAL_ARQUIVO_CHAVE_BACKUP = antiga; // chave antiga indicada só para ler o backup antigo
+    assert.ok(CK.executar(['conferir', b1.arquivo], { dirDados: dir, log }));
+    assert.throws(() => CK.executar(['conferir', b2.arquivo], { dirDados: dir, log }), /outra chave/);
+  } finally {
+    db.close();
+    if (salvo.a === undefined) delete process.env.MUNDIAL_CHAVE_BACKUP; else process.env.MUNDIAL_CHAVE_BACKUP = salvo.a;
+    if (salvo.b === undefined) delete process.env.MUNDIAL_ARQUIVO_CHAVE_BACKUP; else process.env.MUNDIAL_ARQUIVO_CHAVE_BACKUP = salvo.b;
+  }
+});
