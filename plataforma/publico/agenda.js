@@ -318,7 +318,7 @@ function jornadaPadraoView(jp) {
   const barra = eq => h('div', { class: 'jp-linha' }, h('span', { class: 'jp-rotulo' }, equipeRotulo(eq)),
     h('div', { class: 'jp-barra', role: 'img', 'aria-label': `${equipeRotulo(eq)}: ` + jp.coberturaEquipes.map(f => `${f.inicio}–${f.fim} ${f.atendem.includes(eq) ? 'atende' : 'almoço'}`).join('; ') },
       ...jp.coberturaEquipes.map(f => h('span', { class: 'jp-seg ' + (f.atendem.includes(eq) ? 'jp-atende' : 'jp-almoco'), style: `flex:${f.minutos}`, title: `${f.inicio}–${f.fim}: ${f.atendem.includes(eq) ? 'atendimento' : 'almoço'}` },
-        f.minutos / total >= 0.14 ? `${f.inicio}–${f.fim}` : ''))));
+        f.minutos / total >= 0.25 ? `${f.inicio}–${f.fim}` : ''))));
   const quem = f => f.atendem.length === 2 ? 'Equipes A e B atendem' : f.atendem.length ? `${equipeRotulo(f.atendem[0])} atende (${f.almoco.map(equipeRotulo).join(', ')} em almoço)` : 'Ninguém atende';
   return h('div', { class: 'cartao jp' },
     h('h3', {}, 'Jornada padrão das semanas normais ', etiqueta('Provisória', 'azul')),
