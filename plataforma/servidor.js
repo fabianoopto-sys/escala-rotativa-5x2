@@ -28,7 +28,9 @@ IMPLANTAÇÃO INICIAL: abra o endereço do sistema e informe o token de uso úni
   { const AC = require('./src/modulos/autoconhecimento'); AC.garantirInstrumento(db); AC.garantirUnidade(db); } // autoconhecimento: instrumento e unidade em RASCUNHO
   if (demo) require('./seed/demo').prepararAcademiaDemo(db);       // somente demonstração (dados fictícios)
   if (demo) require('./seed/demo').prepararAutoconhecimentoDemo(db); // cenários fictícios do Meu Espelho Profissional
-  const https = process.env.HTTPS === '1';
+  // HTTPS nativo opcional: MUNDIAL_TLS_CERT e MUNDIAL_TLS_CHAVE (arquivos PEM, fora do Git). HTTPS=1 também vale atrás de proxy reverso com TLS.
+  const tls = process.env.MUNDIAL_TLS_CERT && process.env.MUNDIAL_TLS_CHAVE ? { cert: require('node:fs').readFileSync(process.env.MUNDIAL_TLS_CERT), key: require('node:fs').readFileSync(process.env.MUNDIAL_TLS_CHAVE) } : null;
+  const https = !!tls || process.env.HTTPS === '1';
   if (dirDados) require('./src/db').gravarConfig(db, 'backup_monitorar', true);
   const contexto = { db, demo, ambiente, https, dirDados, arquivoBanco, pastaEscala, adaptadorMensagens, limiteCorpo: 10 * 1024 * 1024, manutencao: false };
   // Restauração da base em uso: modo de manutenção, troca consistente e reabertura (desfeita em caso de falha).
@@ -38,7 +40,8 @@ IMPLANTAÇÃO INICIAL: abra o endereço do sistema e informe o token de uso úni
     catch (e) { if (e.dbAnterior) contexto.db = e.dbAnterior; throw e; }
     finally { contexto.manutencao = false; }
   };
-  const servidor = http.createServer(criarManipulador({ roteador: criarRotas(), raizPublica: path.join(__dirname, 'publico'), https, contexto }));
+  const manipulador = criarManipulador({ roteador: criarRotas(), raizPublica: path.join(__dirname, 'publico'), https, contexto });
+  const servidor = tls ? require('node:https').createServer({ ...tls, minVersion: 'TLSv1.2' }, manipulador) : http.createServer(manipulador);
   let timer = null, ultimoDia = null, ultimaPasta = 0;
   const tarefas = async () => {
     if (contexto.manutencao) return;
@@ -68,7 +71,7 @@ IMPLANTAÇÃO INICIAL: abra o endereço do sistema e informe o token de uso úni
   };
   return new Promise(resolve => servidor.listen(porta, host, () => {
     if (agendador) { tarefas(); timer = setInterval(tarefas, 60e3); timer.unref(); }
-    if (!silencioso) console.log(`Plataforma Mundial em http://${host === '0.0.0.0' ? 'localhost' : host}:${servidor.address().port}${demo ? '  (DEMONSTRAÇÃO — dados fictícios)' : ''}`);
+    if (!silencioso) console.log(`Plataforma Mundial em ${tls ? 'https' : 'http'}://${host === '0.0.0.0' ? 'localhost' : host}:${servidor.address().port}${demo ? '  (DEMONSTRAÇÃO — dados fictícios)' : ''}`);
     resolve({ servidor, get db() { return contexto.db; }, contexto, porta: servidor.address().port, parar: () => new Promise(r => { clearInterval(timer); servidor.close(() => { try { contexto.db.close(); } catch { /* já fechado */ } r(); }); }) });
   }));
 }
