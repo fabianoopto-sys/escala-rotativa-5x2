@@ -22,7 +22,7 @@ const LIMITES = { entradas: 20000, totalBytes: 2 * 1024 ** 3, cabecalho: 64 * 10
 const NOME_BANCO = 'banco.db';
 const NOME_ARQUIVO = /^arquivos\/[A-Za-z0-9-]{1,80}\.(png|jpg|webp|pdf)$/;
 const NOME_BACKUP = /^mundial_[0-9TZ-]+_[a-z_]+_[0-9a-f]{6}\.mbk$/;
-const MOTIVOS = { manual: 'Manual', diario: 'Diário (automático)', antes_migracao: 'Antes de atualização/migração', antes_restauracao: 'Antes de restauração' };
+const MOTIVOS = { manual: 'Manual', diario: 'Diário (automático)', antes_migracao: 'Antes de atualização/migração', antes_restauracao: 'Antes de restauração', antes_importacao: 'Antes de importação pedagógica (Academia)' };
 const POLITICA_PADRAO = { automatico: true, manterDias: null, manterMinimo: 10 };
 
 const sha = b => crypto.createHash('sha256').update(b).digest('hex');

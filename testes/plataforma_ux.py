@@ -72,7 +72,7 @@ TELAS_LOJA = ["painel", "funcionarios", "ferias", "evolution", "agenda"]
 # Diálogos: (tela, texto do botão que abre)
 DIALOGOS = [("funcionarios", "Novo funcionário"), ("ferias", "Programar"), ("academia", "Método de atendimento"), ("academia", "Checklist de observação"),
             ("certificados", "Emitir certificado"), ("certificados", "Livro de registro"), ("sistema", "Novo usuário"), ("agenda", "Nova atividade"), ("treinamentos", "Programar treinamento avulso"),
-            ("academia_estrutura", "Importar estrutura (JSON)"), ("academia_estrutura", "Ver como funcionário"), ("academia_estrutura", "+ Trilha"), ("academia_matriz", "Nova regra")]
+            ("academia_estrutura", "Importar estrutura nova (JSON)"), ("academia_estrutura", "Atualização pedagógica (v2)"), ("academia_estrutura", "Ver como funcionário"), ("academia_estrutura", "+ Trilha"), ("academia_matriz", "Nova regra")]
 DIALOGOS_FUNC = ["Editar cadastro", "Registrar ausência", "Registrar evento", "Registrar nível de competência", "Avaliação prática (checklist)"]
 
 

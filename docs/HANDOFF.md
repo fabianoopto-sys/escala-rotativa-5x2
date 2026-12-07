@@ -2,6 +2,9 @@
 
 Para continuar o trabalho em uma nova sessão. Histórico completo da escala: `../HANDOFF.md`.
 
+- **Academia 1.3 (07/12/2026):** a branch local `academia-1.3-fundamentos` traz as Fases 0–2: identidade permanente e o intercâmbio `academia-mundial/2`. Ver `ACADEMIA_1.3_DECISOES.md`, `ACADEMIA_INTERCAMBIO_V2.md` e `STATUS.md` (fase 23).
+  - **Não migre** as bases da homologação RC1 com essa branch: a base migrada não abre na RC1.
+  - Fases 3–6 e a carga pedagógica dependem de autorização.
 - **Estado:** **Plataforma Mundial 1.0 RC1** (`1.0.0-rc1`) na branch local `v2.36-plataforma`, sem push. A `main` continua com a escala 2.34 publicada. **A RC1 é para homologação: não autoriza a produção.**
 - **Ler primeiro:**
   - `STATUS.md`;

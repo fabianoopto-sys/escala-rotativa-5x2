@@ -145,9 +145,14 @@ const legendaDescansos = () => h('div', { class: 'legenda-descansos detalhe' }, 
   ' — a escala 2.36 não distingue os descansos; a classificação é feita pela administração (Integrações › Escala).');
 
 // ---------- Grade horária semanal ----------
-const PX_MIN = 0.9;
+// Escala vertical: em telas de toque (tablets A9/A9+, celulares) a grade é mais alta e todo bloco tem pelo menos 44 px de altura;
+// blocos curtos que, pela altura mínima, encostariam no seguinte vão para outra faixa (lado a lado), sem sobrepor controles.
+const PX_MIN_PADRAO = 0.9, PX_MIN_TOQUE = 1.6, ALT_MIN = 30, ALT_MIN_TOQUE = 44, MAX_FAIXAS = 3, MAX_FAIXAS_TOQUE = 2;
+const telaDeToque = () => !!(window.matchMedia && window.matchMedia('(pointer: coarse), (any-pointer: coarse)').matches);
 function gradeHoraria(ini, itens, { diaEscala, diaAtivo, aoEscolherDia, aoAbrirDia }) {
+  const toque = telaDeToque(), PX_MIN = toque ? PX_MIN_TOQUE : PX_MIN_PADRAO, altMin = toque ? ALT_MIN_TOQUE : ALT_MIN;
   const minDe = iso => Number(iso.slice(11, 13)) * 60 + Number(iso.slice(14, 16));
+  const fimVisual = i => Math.max(minDe(i.fim), minDe(i.inicio) + Math.ceil((altMin + 2) / PX_MIN)); // minuto em que o bloco termina NA TELA
   const ativos = itens.filter(i => !['cancelada', 'cancelado'].includes(i.status));
   const comeco = Math.min(8 * 60, ...ativos.map(i => Math.floor(minDe(i.inicio) / 60) * 60)), fimG = Math.max(20 * 60, ...ativos.map(i => Math.ceil(minDe(i.fim) / 60) * 60));
   const alturaTotal = (fimG - comeco) * PX_MIN, hoje = isoDia(new Date());
@@ -157,16 +162,22 @@ function gradeHoraria(ini, itens, { diaEscala, diaAtivo, aoEscolherDia, aoAbrirD
   const coluna = d => {
     const l = itens.filter(i => i.inicio.slice(0, 10) === d).sort((a, b) => a.inicio.localeCompare(b.inicio));
     // Faixas para atividades simultâneas (lado a lado, sem sobrepor texto).
-    const faixas = []; for (const i of l) { let k = faixas.findIndex(f => f <= i.inicio); if (k < 0) { k = faixas.length; faixas.push(''); } faixas[k] = i.fim; i._faixa = k; }
-    const n = Math.max(1, faixas.length);
+    const faixas = []; for (const i of l) { const ini = minDe(i.inicio); let k = faixas.findIndex(f => f <= ini); if (k < 0) { k = faixas.length; faixas.push(0); } faixas[k] = fimVisual(i); i._faixa = k; }
+    // Muitas atividades simultâneas: no máximo MAX faixas visíveis; a última vira "+N" (abre o dia), para nenhum controle ficar estreito demais ou sobreposto.
+    const MAX = toque ? MAX_FAIXAS_TOQUE : MAX_FAIXAS, excesso = faixas.length > MAX ? l.filter(i => i._faixa >= MAX - 1) : [];
+    const grupos = []; for (const i of excesso) { const ini = minDe(i.inicio), g = grupos[grupos.length - 1]; if (g && ini < g.fim) { g.itens.push(i); g.fim = Math.max(g.fim, fimVisual(i)); } else grupos.push({ ini, fim: fimVisual(i), itens: [i] }); }
+    const visiveis = excesso.length ? l.filter(i => i._faixa < MAX - 1) : l;
+    const n = excesso.length ? MAX : Math.max(1, faixas.length);
     return h('section', { class: `grade-col${d === diaAtivo ? ' ativo' : ''}${d === hoje ? ' hoje' : ''}`, 'aria-label': `${DIAS_SEM_LONGO[diaSem(d)]} ${br(d)}` },
       h('div', { class: 'grade-cab' }, h('button', { type: 'button', class: 'ag-dia-link', onclick: () => aoAbrirDia(d) }, `${DIAS_SEM[diaSem(d)]} ${d.slice(8)}/${d.slice(5, 7)}`), diaEscala(d)),
       h('div', { class: 'grade-area', style: `height:${alturaTotal}px` }, horas.map(m => h('div', { class: 'grade-linha', style: `top:${(m - comeco) * PX_MIN}px` })),
-        l.map(i => { const top = (minDe(i.inicio) - comeco) * PX_MIN, alt = Math.max(30, (minDe(i.fim) - minDe(i.inicio)) * PX_MIN - 2), loja = i.lojas?.[0];
-          return h('button', { type: 'button', class: `grade-bloco status-${i.status}${['cancelada', 'cancelado'].includes(i.status) ? ' cancelado' : ''}`, style: `--cor-loja:${corLoja(loja)};top:${top}px;height:${alt}px;left:calc(${100 * i._faixa / n}% + 2px);width:calc(${100 / n}% - 4px)`,
+        visiveis.map(i => { const top = (minDe(i.inicio) - comeco) * PX_MIN, alt = Math.max(altMin, (minDe(i.fim) - minDe(i.inicio)) * PX_MIN - 2), loja = i.lojas?.[0];
+          return h('button', { type: 'button', 'data-multilinha': '', class: `grade-bloco status-${i.status}${['cancelada', 'cancelado'].includes(i.status) ? ' cancelado' : ''}`, style: `--cor-loja:${corLoja(loja)};top:${top}px;height:${alt}px;left:calc(${100 * i._faixa / n}% + 2px);width:calc(${100 / n}% - 4px)`,
             onclick: () => verItemAgenda(i), 'aria-label': `${hhmm(i.inicio)} a ${hhmm(i.fim)}, ${i.tipoRotulo}: ${i.titulo}${loja ? ', ' + nomeEst(loja) : ''}. ${i.statusRotulo}` },
             h('span', { class: 'ag-hora' }, `${hhmm(i.inicio)}–${hhmm(i.fim)}`), h('span', { class: 'ag-tipo' }, i.tipoRotulo), h('span', { class: 'ag-titulo' }, i.titulo),
-            loja ? h('span', { class: 'ag-meta' }, siglaLoja(lojaPorId(loja) || { nome: '' })) : null); })));
+            loja ? h('span', { class: 'ag-meta' }, siglaLoja(lojaPorId(loja) || { nome: '' })) : null); }),
+        grupos.map(g => h('button', { type: 'button', class: 'grade-mais', 'data-multilinha': '', style: `top:${(g.ini - comeco) * PX_MIN}px;height:${Math.max(altMin, (g.fim - g.ini) * PX_MIN - 2)}px;left:calc(${100 * (MAX - 1) / n}% + 2px);width:calc(${100 / n}% - 4px)`,
+          onclick: () => aoAbrirDia(d), 'aria-label': `Mais ${g.itens.length} atividade${g.itens.length > 1 ? 's' : ''} a partir de ${hhmm(g.itens[0].inicio)}: abrir o dia` }, `+${g.itens.length}`))));
   };
   return h('div', { class: 'grade-horaria' }, abas, h('div', { class: 'grade-corpo' },
     h('div', { class: 'grade-horas', 'aria-hidden': 'true' }, h('div', { class: 'grade-cab' }), h('div', { class: 'grade-area', style: `height:${alturaTotal}px` }, horas.map(m => h('span', { style: `top:${(m - comeco) * PX_MIN}px` }, `${String(m / 60).padStart(2, '0')}h`)))),

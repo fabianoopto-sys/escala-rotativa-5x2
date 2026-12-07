@@ -85,7 +85,8 @@ test('fluxo 1: admissão → matriz → autoavaliação → Marco Zero → espel
 test('fluxo 3: férias aprovadas → disponibilidade → reagendamento automático para fora das férias', async () => {
   const ger = cliente(); await ger.entrar('gerente1', SENHAS_DEMO.gerente1);
   const fid = db().prepare("SELECT id FROM funcionarios WHERE nome = 'Diego Demo'").get().id;
-  let ini = D.somarDias(D.hoje(), 28); while (D.diaSemana(ini) !== 2) ini = D.somarDias(ini, 1); // terça-feira, longe de feriados próximos
+  // Terça-feira a pelo menos 31 dias: a regra exige aviso de 30 dias (CLT, art. 135). Com +28, o teste falhava às segundas e terças.
+  let ini = D.somarDias(D.hoje(), 31); while (D.diaSemana(ini) !== 2) ini = D.somarDias(ini, 1);
   const per = ok(await ger.req('GET', `/api/ferias/funcionario/${fid}`)).find(p => p.saldo >= 10);
   ok(await ger.req('POST', '/api/ferias', { funcionario_id: fid, periodo_id: per.id, inicio: ini, dias: 10 }), 'programação de férias');
   const disp = ok(await ger.req('GET', `/api/disponibilidade?funcionarios=${fid}&inicio=${D.somarDias(ini, 2)}T10:00&fim=${D.somarDias(ini, 2)}T10:30`), 'disponibilidade');

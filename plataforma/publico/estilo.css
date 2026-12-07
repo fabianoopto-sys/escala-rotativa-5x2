@@ -580,6 +580,7 @@ button.link { background: none; border: 0; padding: .2rem 0; min-height: 44px; c
 .grade-bloco:hover, .grade-bloco:focus-visible { z-index: 3; border-color: var(--tinta); border-left-color: var(--cor-loja); overflow: visible; box-shadow: var(--sombra); }
 .grade-bloco .ag-hora { font-variant-numeric: tabular-nums; font-weight: 700; } .grade-bloco .ag-tipo { font-weight: 600; }
 .grade-bloco .ag-titulo { overflow-wrap: anywhere; }
+.grade-mais { position: absolute; z-index: 1; min-height: 30px; padding: 0 .2rem; font-size: var(--fonte-pp, .78rem); font-weight: 700; background: var(--fundo-ouro, #f6efdf); border: 1px dashed var(--linha-forte); border-radius: var(--raio-p); }
 .grade-bloco.cancelado { opacity: .55; } .grade-bloco.cancelado .ag-titulo { text-decoration: line-through; }
 .movimento-nota { margin-top: .4rem; }
 .verificacao-atual { border-top: 1px solid var(--linha); margin-top: .5rem; padding-top: .3rem; }
@@ -668,3 +669,13 @@ button.link { background: none; border: 0; padding: .2rem 0; min-height: 44px; c
 .jp-legenda i { display: inline-block; width: 1.4rem; height: .9rem; vertical-align: middle; }
 .jp-faixas { margin: .5rem 0 0; padding-left: 1.1rem; font-size: .9rem; }
 @media (max-width: 480px) { .jp-linha { grid-template-columns: 1fr; gap: .15rem; } }
+
+/* Academia 1.3 — atualização pedagógica (academia-mundial/2) */
+.acad-chave code { overflow-wrap: anywhere; font-size: var(--fonte-pp); }
+.v2-itens { max-height: 60vh; overflow: auto; }
+.v2-item { padding: var(--esp-2) 0; border-bottom: 1px solid var(--linha); overflow-wrap: anywhere; }
+.v2-item code { overflow-wrap: anywhere; }
+.v2-diff { display: grid; grid-template-columns: minmax(6rem, max-content) 1fr; gap: .2rem var(--esp-3); margin: var(--esp-2) 0; }
+.v2-diff dd { margin: 0; overflow-wrap: anywhere; }
+.v2-resolucao { display: inline-flex; align-items: center; gap: .4rem; min-height: 44px; }
+@media (max-width: 640px) { .v2-diff { grid-template-columns: 1fr; } }

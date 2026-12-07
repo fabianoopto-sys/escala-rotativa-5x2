@@ -1,6 +1,6 @@
 # STATUS — Projeto Mundial
 
-Atualizado em **06/12/2026**. Branch local: **`v2.36-plataforma`**. Nada foi enviado ao GitHub; `main` intocada (site publicado = 2.34).
+Atualizado em **07/12/2026**. Branch local: **`v2.36-plataforma`** (RC1 congelada) e **`academia-1.3-fundamentos`** (Academia 1.3, Fases 0–2, a partir de `cd062fa`). Nada foi enviado ao GitHub; `main` intocada (site publicado = 2.34).
 
 ## Resumo
 
@@ -34,6 +34,15 @@ Atualizado em **06/12/2026**. Branch local: **`v2.36-plataforma`**. Nada foi env
 | 20 | BETA 0.8 — comando mestre consolidado (§1–48 + Anexo A): jornada padrão, matriz pedagógica, conteúdo preliminar, auditoria de questões, backup/restauração, implantação, segurança, fluxos, HTTPS, carga, instalação | ✅ parâmetros e conteúdo **preliminares** (ver `PENDENCIAS.md` 48–56) |
 | 21 | **1.0 RC1**: comando de conclusão §1–§15 (A1, A2, A3, questões, provas, Marco Zero, chave do backup, Windows Server 2016, lançadores, concorrência, roteiro A–G, matriz) | ✅ ver `RELATORIO_AUDITORIA.md`; pendências 57–66 |
 | 22 | **Congelamento da 1.0 RC1** para homologação (06/12/2026): tag local `plataforma-1.0.0-rc1` em `cd7bff8`; backup cifrado completo da demonstração (chave guardada à parte); central de homologação e pacote de revisão pedagógica fora do repositório (`../HOMOLOGACAO_MUNDIAL_RC1/`); `PENDENCIAS_CONSOLIDADAS_RC1.md`, `DECISOES_ADMINISTRATIVAS_RC1.md` e `INFRAESTRUTURA_COMPARATIVO_RC1.md` | ✅ **sem novas funcionalidades** até a homologação e a aprovação dos conteúdos |
+| 23 | **Academia 1.3 — Fases 0, 1 e 2** (07/12/2026, branch `academia-1.3-fundamentos`, versão `1.1.0-dev.academia13`):
+- **migração 013:**
+  - chaves de `acad_nos` e códigos `MAT-` imutáveis;
+  - históricos de versões e vínculos imutáveis;
+  - lotes e liberações;
+- **revisão humana protegida** e snapshot da AT-9001;
+- **testes e interface:** `fluxo 3` estável; Agenda com 44 px em toque e sem blocos sobrepostos;
+- **importador e exportador `academia-mundial/2`:** plano, diff de três vias, simulação, aplicação administrativa com backup e transação única, reversão, portões com liberação por hash;
+- **documentação:** decisões em `ACADEMIA_1.3_DECISOES.md`; formato em `ACADEMIA_INTERCAMBIO_V2.md` | ✅ Node 202/202 • e2e 203/203 • UX 693/0 • 5 navegadores. **Sem carga pedagógica real; Fases 3–6 não iniciadas.** A base migrada não abre na RC1 |
 | 11 | Homologação | ⏳ Depende do Fabiano: testar a BETA, aprovar conteúdo, informar pendências (ver `PENDENCIAS.md`) |
 
 ## Commits locais (não enviados)

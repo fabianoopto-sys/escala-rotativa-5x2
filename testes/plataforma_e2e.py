@@ -369,7 +369,7 @@ def main():
             pg.locator(".acad-no:has-text('Excelência')").first.click(); pg.wait_for_selector("#acad-detalhe h2")
             t = pg.inner_text("#acad-detalhe")
             checar("Materiais vinculados" in t and "Histórico de versões" in t and "Objetivos de aprendizagem" in t, "academia: editor com materiais, objetivos e versões")
-            pg.click("button:has-text('Importar estrutura (JSON)')"); pg.wait_for_selector("dialog[open] textarea")
+            pg.click("button:has-text('Importar estrutura nova (JSON)')"); pg.wait_for_selector("dialog[open] textarea")
             pg.click("dialog[open] button:has-text('Validar (prévia)')"); pg.wait_for_selector("dialog[open] .aviso")
             checar("Prévia válida" in pg.inner_text("dialog[open]"), "academia: importação estruturada com prévia")
             pg.keyboard.press("Escape")

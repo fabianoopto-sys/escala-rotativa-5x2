@@ -52,6 +52,7 @@ function revisar(db) {
         r.novas++; return;
       }
       if (atual.autor !== AUTOR && atual.autor !== 'Gerado como rascunho preliminar') return; // questão criada ou assumida pela equipe: não sobrescrever
+      if (atual.revisao_humana_em) { r.preservadas = (r.preservadas || 0) + 1; return; } // Academia 1.3 (R4): revisada por pessoa ou por pacote pedagógico — nunca sobrescrever
       const f = campos(q);
       if (Object.keys(f).every(k => String(atual[k] ?? '') === String(f[k] ?? ''))) return;
       // Garante que a versão vigente esteja preservada antes de alterar.

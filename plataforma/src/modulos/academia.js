@@ -49,12 +49,15 @@ function salvarQuestao(db, dados, usuario) {
       if (!atual) throw erro(404, 'Questão não encontrada.');
       // Provas já aplicadas guardam o snapshot da versão antiga; a edição gera nova versão e, se aprovada, volta para revisão.
       const novaVersao = atual.versao + 1;
-      db.prepare(`UPDATE questoes SET modulo=?, competencia_id=?, subcompetencia=?, dificuldade=?, tipo=?, enunciado=?, alternativas=?, gabarito=?, justificativa=?, referencia=?, versao=?, status=?, atualizado_em=? WHERE id=?`)
-        .run(q.modulo, q.competencia_id || null, q.subcompetencia || null, q.dificuldade, q.tipo, q.enunciado, JSON.stringify(q.alternativas || []), JSON.stringify(q.gabarito), q.justificativa || null, q.referencia || null, novaVersao, atual.status === 'aprovado' ? 'revisao' : atual.status, t, q.id);
+      // Edição humana (Academia 1.3, R4): marca revisao_humana_em — o banco preliminar do código não sobrescreve mais esta questão.
+      db.prepare(`UPDATE questoes SET modulo=?, competencia_id=?, subcompetencia=?, dificuldade=?, tipo=?, enunciado=?, alternativas=?, gabarito=?, justificativa=?, referencia=?, versao=?, status=?, revisao_humana_em=?, atualizado_em=? WHERE id=?`)
+        .run(q.modulo, q.competencia_id || null, q.subcompetencia || null, q.dificuldade, q.tipo, q.enunciado, JSON.stringify(q.alternativas || []), JSON.stringify(q.gabarito), q.justificativa || null, q.referencia || null, novaVersao, atual.status === 'aprovado' ? 'revisao' : atual.status, t, t, q.id);
       versionar(db, q.id, usuario);
       return { id: q.id, versao: novaVersao, voltouParaRevisao: atual.status === 'aprovado' };
     }
     const id = novoId();
+    // Código informado e já existente: conflito explícito (antes: erro genérico de UNIQUE). O código nunca é reaproveitado.
+    if (dados.codigo && db.prepare('SELECT 1 FROM questoes WHERE codigo = ?').get(dados.codigo)) throw erro(409, `Já existe uma questão com o código ${dados.codigo}. Edite a existente ou use outro código.`);
     db.prepare(`INSERT INTO questoes (id, codigo, modulo, competencia_id, subcompetencia, dificuldade, tipo, enunciado, alternativas, gabarito, justificativa, referencia, autor, status, criado_em, atualizado_em) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'rascunho',?,?)`)
       .run(id, dados.codigo || proximoCodigo(db, q.modulo), q.modulo, q.competencia_id || null, q.subcompetencia || null, q.dificuldade, q.tipo, q.enunciado, JSON.stringify(q.alternativas || []), JSON.stringify(q.gabarito), q.justificativa || null, q.referencia || null, dados.autor || usuario?.nome || 'Sistema', t, t);
     versionar(db, id, usuario);
@@ -99,10 +102,10 @@ function salvarConteudo(db, dados, usuario) {
       return { id: dados.id, voltouParaRevisao: atual.status === 'aprovado' };
     }
     const id = novoId();
-    db.prepare(`INSERT INTO conteudos (id, modulo, competencia_id, titulo, tipo, corpo, url, dificuldade, funcoes, minutos, arquivo_id, objetivos, referencias, autor, status, criado_em, atualizado_em) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'rascunho', ?, ?)`)
-      .run(id, dados.modulo, dados.competencia_id || null, dados.titulo, dados.tipo, dados.corpo || null, dados.url || null, Number(dados.dificuldade || 1), JSON.stringify(dados.funcoes || []), dados.minutos ? Number(dados.minutos) : null,
+    db.prepare(`INSERT INTO conteudos (id, codigo, modulo, competencia_id, titulo, tipo, corpo, url, dificuldade, funcoes, minutos, arquivo_id, objetivos, referencias, autor, status, criado_em, atualizado_em) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'rascunho', ?, ?)`)
+      .run(id, require('./academia_identidade').proximoCodigoMaterial(db, dados.modulo), dados.modulo, dados.competencia_id || null, dados.titulo, dados.tipo, dados.corpo || null, dados.url || null, Number(dados.dificuldade || 1), JSON.stringify(dados.funcoes || []), dados.minutos ? Number(dados.minutos) : null,
         dados.arquivo_id || null, dados.objetivos || null, dados.referencias || null, dados.autor || usuario?.nome || 'Sistema', t, t);
-    return { id };
+    return { id, codigo: db.prepare('SELECT codigo FROM conteudos WHERE id = ?').get(id).codigo };
   });
 }
 

@@ -23,6 +23,7 @@ IMPLANTAÇÃO INICIAL: abra o endereço do sistema e informe o token de uso úni
   ${tk}
 (também gravado em ${dirDados ? path.join(dirDados, 'TOKEN_IMPLANTACAO.txt') : 'memória'})
 `); }
+  require('./src/modulos/academia_identidade').garantirChaves(db); // Academia 1.3: chaves estáveis dos itens já existentes (migração 013), antes de criar novos
   require('./src/modulos/academia_estrutura').garantirEstrutura(db); // escolas, modelos e organização dos materiais existentes (idempotente)
   require('./src/modulos/matriz_pedagogica').garantirRegrasIniciais(db); // matriz pedagógica inicial PRELIMINAR (uma vez)
   require('./src/modulos/horarios').garantirPadraoJornada(db); // jornada padrão provisória (vigência futura, sem retroatividade)
@@ -33,6 +34,7 @@ IMPLANTAÇÃO INICIAL: abra o endereço do sistema e informe o token de uso úni
   require('./src/modulos/banco_questoes').vincularAutoconhecimento(db); // questões de compreensão do autoconhecimento (sem nota)
   if (demo) require('./seed/demo').prepararAcademiaDemo(db);       // somente demonstração (dados fictícios)
   if (demo) require('./seed/demo').prepararAutoconhecimentoDemo(db); // cenários fictícios do Meu Espelho Profissional
+  require('./src/modulos/academia_identidade').garantir(db); // Academia 1.3: códigos permanentes dos materiais e snapshots iniciais de questões (idempotente)
   // HTTPS nativo opcional: MUNDIAL_TLS_CERT e MUNDIAL_TLS_CHAVE (arquivos PEM, fora do Git). HTTPS=1 também vale atrás de proxy reverso com TLS.
   const tls = process.env.MUNDIAL_TLS_CERT && process.env.MUNDIAL_TLS_CHAVE ? { cert: require('node:fs').readFileSync(process.env.MUNDIAL_TLS_CERT), key: require('node:fs').readFileSync(process.env.MUNDIAL_TLS_CHAVE) } : null;
   const https = !!tls || process.env.HTTPS === '1';

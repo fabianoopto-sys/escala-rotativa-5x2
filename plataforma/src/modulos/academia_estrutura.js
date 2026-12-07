@@ -30,9 +30,9 @@ const LISTAS = ['prerequisitos', 'funcoes', 'competencias', 'obrigatoria_para'];
 
 const lista = v => Array.isArray(v) ? v.map(String).filter(Boolean) : [];
 const obterNo = (db, id) => { const n = db.prepare('SELECT * FROM acad_nos WHERE id = ?').get(id); if (!n) throw erro(404, 'Item da estrutura não encontrado.'); return n; };
-function versionar(db, id, evento, usuario) {
+function versionar(db, id, evento, usuario, loteId = null) {
   const n = db.prepare('SELECT * FROM acad_nos WHERE id = ?').get(id);
-  db.prepare('INSERT INTO acad_no_versoes (no_id, versao, evento, snapshot, quando, usuario_id) VALUES (?,?,?,?,?,?)').run(id, n.versao, evento, JSON.stringify(n), agora(), usuario?.id || null);
+  db.prepare('INSERT INTO acad_no_versoes (no_id, versao, evento, snapshot, quando, usuario_id, lote_id) VALUES (?,?,?,?,?,?,?)').run(id, n.versao, evento, JSON.stringify(n), agora(), usuario?.id || null, loteId || null);
 }
 
 // ---------- Estrutura inicial (idempotente) ----------
@@ -59,7 +59,10 @@ function inserirNo(db, d, usuario, origem = 'manual') {
     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'rascunho', ?,?,?,?)`).run(id, d.escola_id, d.pai_id || null, d.nivel, String(d.titulo).trim(), d.descricao || null, d.objetivos || null,
     JSON.stringify(lista(d.prerequisitos)), d.carga_min ? Number(d.carga_min) : null, d.criterios || null, JSON.stringify(lista(d.funcoes)), JSON.stringify(lista(d.competencias)),
     JSON.stringify(lista(d.obrigatoria_para)), d.modelo ? 1 : 0, Number(d.ordem) || 0, origem, d.autor || usuario?.nome || 'Sistema', t, t);
-  versionar(db, id, 'criacao', usuario);
+  // Chave estável (migração 013): informada pela importação v2 (já validada) ou calculada como na exportação RC1.
+  if (d.chave_estavel) db.prepare('UPDATE acad_nos SET chave = ? WHERE id = ?').run(d.chave_estavel, id);
+  else require('./academia_identidade').garantirChaveDe(db, { id, escola_id: d.escola_id, pai_id: d.pai_id || null, nivel: d.nivel, titulo: String(d.titulo).trim() });
+  versionar(db, id, 'criacao', usuario, d.lote_id);
   return id;
 }
 
@@ -179,7 +182,7 @@ function desvincular(db, materialId) {
 function materiais(db, noId) {
   return db.prepare(`SELECT m.id, m.tipo, m.ref_id, m.ordem,
       CASE m.tipo WHEN 'conteudo' THEN c.titulo ELSE q.codigo || ' — ' || substr(q.enunciado, 1, 90) END AS titulo,
-      CASE m.tipo WHEN 'conteudo' THEN c.status ELSE q.status END AS status, c.tipo AS tipo_conteudo, c.minutos, c.versao AS versao_conteudo, q.versao AS versao_questao
+      CASE m.tipo WHEN 'conteudo' THEN c.status ELSE q.status END AS status, CASE m.tipo WHEN 'conteudo' THEN c.codigo ELSE q.codigo END AS codigo, c.tipo AS tipo_conteudo, c.minutos, c.versao AS versao_conteudo, q.versao AS versao_questao
     FROM acad_materiais m LEFT JOIN conteudos c ON m.tipo = 'conteudo' AND c.id = m.ref_id LEFT JOIN questoes q ON m.tipo = 'questao' AND q.id = m.ref_id
     WHERE m.no_id = ? ORDER BY m.ordem`).all(noId);
 }
@@ -263,6 +266,13 @@ function importar(db, dados, { aplicar = false, usuario } = {}) {
       });
     });
   });
+  // Academia 1.3: o formato /1 sempre CRIA itens. Para não duplicar, recusa trilhas cuja chave estável já existe nesta escola
+  // (atualizações de estrutura existente usam o formato academia-mundial/2, com plano, simulação, lote e reversão).
+  if (esc) {
+    const AI = require('./academia_identidade');
+    const repetidas = trilhas.filter(tr => String(tr?.titulo || '').trim() && db.prepare('SELECT 1 FROM acad_nos WHERE chave = ?').get(`${esc.codigo}/trilha:${AI.slug(tr.titulo)}`)).map(tr => tr.titulo);
+    if (repetidas.length) erros.push(`Já existe(m) na escola a(s) trilha(s): ${repetidas.join('; ')}. O formato "${FORMATO_IMPORTACAO}" só cria itens novos e duplicaria o conteúdo; para atualizar, use o formato "academia-mundial/2".`);
+  }
   if (erros.length || !aplicar) return { valido: !erros.length, erros: erros.slice(0, 100), contagem: cont, aplicado: false };
   const t = agora();
   transacao(db, () => {
@@ -274,8 +284,8 @@ function importar(db, dados, { aplicar = false, usuario } = {}) {
             (au.atividades || []).forEach((x, i) => no({ nivel: 'atividade', titulo: x.titulo, descricao: x.descricao, ordem: i + 1 }, aId));
             (au.materiais || []).forEach((x, i) => {
               const cid = novoId();
-              db.prepare(`INSERT INTO conteudos (id, modulo, titulo, tipo, corpo, url, dificuldade, minutos, autor, status, criado_em, atualizado_em) VALUES (?,?,?,?,?,?,1,?,?, 'rascunho', ?, ?)`)
-                .run(cid, modulo, x.titulo, x.tipo, x.corpo || null, x.url || null, x.minutos || null, `Importação (${usuario?.nome || 'Sistema'})`, t, t);
+              db.prepare(`INSERT INTO conteudos (id, codigo, modulo, titulo, tipo, corpo, url, dificuldade, minutos, autor, status, criado_em, atualizado_em) VALUES (?,?,?,?,?,?,?,1,?,?, 'rascunho', ?, ?)`)
+                .run(cid, require('./academia_identidade').proximoCodigoMaterial(db, modulo), modulo, x.titulo, x.tipo, x.corpo || null, x.url || null, x.minutos || null, `Importação (${usuario?.nome || 'Sistema'})`, t, t);
               db.prepare('INSERT INTO acad_materiais (id, no_id, tipo, ref_id, ordem, criado_em) VALUES (?,?,?,?,?,?)').run(novoId(), aId, 'conteudo', cid, i + 1, t);
             });
             (au.questoes || []).forEach((q, i) => {
@@ -371,4 +381,5 @@ function materialPermitido(db, funcionarioId, conteudoId) {
 }
 
 module.exports = { ESCOLAS, NIVEIS, PAIS, STATUS, MODULO_PARA_ESCOLA, ESCOLA_PARA_MODULO, FORMATO_IMPORTACAO, TIPOS_MATERIAL, garantirEstrutura, organizarExistentes, criarNo, editarNo, mudarStatus,
-  vincular, desvincular, materiais, clonarModelo, escolas, arvore, detalheNo, modeloImportacao, importar, visiveis, experiencia, registrarProgresso, materialPermitido };
+  vincular, desvincular, materiais, clonarModelo, escolas, arvore, detalheNo, modeloImportacao, importar, visiveis, experiencia, registrarProgresso, materialPermitido,
+  _inserirNoImportado: (db, d, usuario) => inserirNo(db, d, usuario, 'importacao'), _versionarNo: versionar };

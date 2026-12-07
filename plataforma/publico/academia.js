@@ -35,7 +35,8 @@ TELAS.academia_estrutura = async function () {
   return [tituloVisao('Academia Mundial'),
     h('p', { class: 'lema-discreto' }, 'MISSÃO MUNDIAL — “Juntos Somos Mais Fortes, Unidos Somos Invencíveis”'),
     h('p', { class: 'muted' }, 'Academia → Escola → Trilha → Curso → Módulo → Aula → Atividade → Avaliação → Certificação. Estrutura editável e versionada. Nada é aprovado automaticamente: somente a administração aprova, e materiais não aprovados nunca aparecem para os funcionários.'),
-    h('div', { class: 'linha-acoes' }, h('button', { type: 'button', onclick: () => importarEstrutura(escolas) }, 'Importar estrutura (JSON)'),
+    h('div', { class: 'linha-acoes' }, h('button', { type: 'button', onclick: () => atualizacaoPedagogica() }, 'Atualização pedagógica (v2)'),
+      h('button', { type: 'button', onclick: () => importarEstrutura(escolas) }, 'Importar estrutura nova (JSON)'),
       h('button', { type: 'button', onclick: () => verComoFuncionario() }, 'Ver como funcionário'), h('a', { class: 'botao', href: '#academia' }, 'Biblioteca e questões')),
     grade, h('div', { class: 'acad-layout' }, arvoreEl, detalheEl)];
 
@@ -59,6 +60,7 @@ TELAS.academia_estrutura = async function () {
     trocar(detalheEl, h('p', { class: 'acad-caminho' }, [...n.caminho.map(c => `${P.niveis[c.nivel]}: ${c.titulo}`), `${P.niveis[n.nivel]}`].join(' › ')),
       h('h2', {}, n.titulo), h('div', { class: 'resumo' }, seloAcad(n.status), etiqueta(`Versão ${n.versao}`), n.modelo ? etiqueta('Modelo', 'azul') : null, etiqueta({ manual: 'Criado manualmente', migracao: 'Organização inicial', importacao: 'Importado', modelo: 'Criado de modelo' }[n.origem] || n.origem),
         n.revisor && n.status === 'aprovado' ? etiqueta(`Aprovado por ${n.revisor}`, 'verde') : null),
+      n.chave ? h('p', { class: 'detalhe acad-chave' }, 'Chave estável (não muda ao renomear): ', h('code', {}, n.chave)) : null,
       !admin ? h('p', { class: 'detalhe' }, 'Gerência edita e envia para revisão; a aprovação é exclusiva da administração.') : null,
       h('div', { class: 'linha-acoes' }, botoesStatus),
       h('div', { class: 'grade-form' }, campo('Título', titulo), campo('Descrição', descricao), campo('Objetivos de aprendizagem', objetivos), campo('Carga horária (minutos)', carga),
@@ -158,6 +160,70 @@ async function importarEstrutura(escolas) {
     campo('Arquivo JSON (opcional)', arq), texto, saida),
     [h('button', { onclick: () => enviar(false) }, 'Validar (prévia)'), h('button', { class: 'primario', onclick: () => enviar(true) }, 'Importar em rascunho'),
      h('button', { onclick: () => { const b = new Blob([JSON.stringify(modelo, null, 2)], { type: 'application/json' }); const a = h('a', { href: URL.createObjectURL(b), download: 'modelo_importacao_academia.json' }); document.body.append(a); a.click(); a.remove(); } }, 'Baixar modelo')]);
+}
+// ---------- Academia 1.3: atualização pedagógica "academia-mundial/2" ----------
+// Plano (contagens, motivos e diferenças) → simulação sem gravar → aplicação pela administração, com o hash do plano aprovado,
+// backup prévio e lote reversível. Conflitos exigem resolução explícita; itens bloqueados nunca são aplicados.
+const ACAO_V2 = { INSERIR: ['Inserir', 'verde'], ATUALIZAR: ['Atualizar', 'azul'], IGNORAR: ['Sem mudança', 'neutro'], CONFLITO: ['Conflito', 'laranja'], BLOQUEAR: ['Bloqueado', 'vermelho'] };
+const TIPO_V2 = { no: 'Estrutura', material: 'Material', questao: 'Questão', vinculo: 'Vínculo', matriz: 'Matriz', arquivar: 'Arquivamento' };
+const baixarJson = (obj, nome) => { const b = new Blob([JSON.stringify(obj, null, 2)], { type: 'application/json' }); const a = h('a', { href: URL.createObjectURL(b), download: nome }); document.body.append(a); a.click(); a.remove(); };
+async function atualizacaoPedagogica() {
+  const admin = EU.usuario.papel === 'admin';
+  const arq = h('input', { type: 'file', accept: 'application/json,.json', 'aria-label': 'Pacote academia-mundial/2 (JSON)' }), saida = h('div', { 'aria-live': 'polite' }), lotesEl = h('div');
+  let pacote = null, plano = null; const resolucoes = {};
+  const filtro = h('select', { 'aria-label': 'Mostrar itens' }, opcoes([['mudancas', 'Somente o que muda ou precisa de decisão'], ['todos', 'Todos os itens'], ['CONFLITO', 'Conflitos'], ['BLOQUEAR', 'Bloqueados']]));
+  const valorTxt = v => v == null ? '—' : typeof v === 'string' ? (v.length > 160 ? v.slice(0, 160) + '…' : v) : JSON.stringify(v).slice(0, 160);
+  const desenharPlano = () => {
+    if (!plano) return;
+    if (!plano.valido) { trocar(saida, h('div', { class: 'aviso erro' }, h('strong', {}, 'Pacote inválido: nada foi analisado. '), h('ul', {}, (plano.erros || []).slice(0, 60).map(e => h('li', {}, e))))); return; }
+    const f = filtro.value, itens = plano.itens.filter(i => f === 'todos' ? true : f === 'mudancas' ? i.acao !== 'IGNORAR' : i.acao === f);
+    const resumo = tabela([{ titulo: 'Tipo', valor: ([t]) => TIPO_V2[t] || t }, ...Object.keys(ACAO_V2).map(a => ({ titulo: ACAO_V2[a][0], tipo: 'numero', valor: ([, c]) => String(c[a]) }))],
+      Object.entries(plano.contagens).filter(([, c]) => Object.values(c).some(Boolean)));
+    const itemEl = i => h('li', { class: 'v2-item' }, etiqueta(...ACAO_V2[i.acao]), ' ', h('strong', {}, `${TIPO_V2[i.tipo] || i.tipo}: `), h('code', {}, i.id),
+      i.versao_atual != null ? detalhe(`Versão atual ${i.versao_atual}${i.versao_base != null ? ` • versão-base do pacote ${i.versao_base}` : ''}${i.status_atual ? ` • situação: ${i.status_atual}` : ''}${i.portao ? ` • portão: ${i.portao}${i.liberacao ? ' (liberado)' : ''}` : ''}`) : i.portao ? detalhe(`Portão: ${i.portao}${i.liberacao ? ' (liberado)' : ''}`) : null,
+      i.motivos?.length ? h('ul', {}, i.motivos.map(m => h('li', {}, m))) : null,
+      i.diff?.length ? h('details', {}, h('summary', {}, `${i.diff.length} campo(s) diferente(s)`), h('dl', { class: 'v2-diff' }, i.diff.flatMap(d => [h('dt', {}, d.campo), h('dd', {}, h('div', {}, 'Atual: ', valorTxt(d.atual)), h('div', {}, 'Pacote: ', valorTxt(d.proposto)))]))) : null,
+      i.acao === 'BLOQUEAR' && i.hash_proposto && i.portao ? detalhe(`Hash do conteúdo (para registrar a liberação): ${i.hash_proposto}`) : null,
+      i.acao === 'CONFLITO' ? h('label', { class: 'v2-resolucao' }, h('input', { type: 'checkbox', checked: resolucoes[`${i.tipo}:${i.id}`] === 'manter_atual', onchange: ev => { if (ev.target.checked) resolucoes[`${i.tipo}:${i.id}`] = 'manter_atual'; else delete resolucoes[`${i.tipo}:${i.id}`]; } }), ' Manter o atual (não aplicar este item)') : null);
+    trocar(saida, h('div', { class: `aviso${plano.conflitosPendentes.length ? '' : ' ok'}` }, h('strong', {}, `Plano: ${plano.total.INSERIR} a inserir, ${plano.total.ATUALIZAR} a atualizar, ${plano.total.IGNORAR} sem mudança, ${plano.total.CONFLITO} conflito(s), ${plano.total.BLOQUEAR} bloqueado(s).`),
+        detalhe(`Hash do plano: ${plano.hash_plano}`), plano.jaAplicado ? detalhe(`Este pacote já foi aplicado antes (${plano.jaAplicado.length} vez(es)). Reaplicar só grava o que estiver diferente.`) : null,
+        plano.conflitosPendentes.length ? detalhe('Conflitos precisam de decisão explícita: marque "Manter o atual" ou corrija o pacote. Depois, gere o plano de novo.') : null),
+      resumo, campo('Mostrar', filtro), itens.length ? h('ul', { class: 'lista-simples v2-itens' }, itens.slice(0, 300).map(itemEl)) : h('p', { class: 'muted' }, 'Nenhum item neste filtro.'),
+      itens.length > 300 ? h('p', { class: 'muted' }, `Mostrando 300 de ${itens.length}. Baixe o plano para ver todos.`) : null);
+  };
+  filtro.onchange = desenharPlano;
+  const ler = async () => { if (!arq.files[0]) { trocar(saida, h('div', { class: 'aviso erro' }, 'Escolha o arquivo do pacote.')); return false; } try { pacote = JSON.parse(await arq.files[0].text()); return true; } catch { trocar(saida, h('div', { class: 'aviso erro' }, 'O arquivo não é um JSON válido.')); return false; } };
+  const gerarPlano = async () => { if (!pacote && !(await ler())) return; try { plano = await api('POST', '/api/academia/v2/plano', { pacote, resolucoes }); desenharPlano(); } catch (e) { trocar(saida, h('div', { class: 'aviso erro' }, erroTexto(e))); } };
+  arq.onchange = async () => { pacote = null; plano = null; Object.keys(resolucoes).forEach(k => delete resolucoes[k]); if (await ler()) gerarPlano(); };
+  const simular = async () => { if (!pacote) return gerarPlano(); try { const r = await api('POST', '/api/academia/v2/simular', { pacote, resolucoes }); plano = r; desenharPlano();
+    saida.prepend(h('div', { class: `aviso${r.simulado && r.inalterado ? ' ok' : ' erro'}` }, r.simulado ? `Simulação concluída: ${r.aplicariam} item(ns) seriam gravados; a base ${r.inalterado ? 'permaneceu inalterada' : 'MUDOU (avise a equipe técnica)'}.` : `Simulação não executada: ${r.falha || 'pacote inválido'}.`)); } catch (e) { toast(erroTexto(e)); } };
+  const aplicar = async () => {
+    if (!plano?.valido) return gerarPlano();
+    if (plano.conflitosPendentes.length) { toast('Resolva os conflitos antes de aplicar.'); return; }
+    if (!plano.aplicaveis) { toast('Nada a aplicar: a base já corresponde ao pacote.'); return; }
+    const aceitar = h('input', { type: 'checkbox', id: 'v2-aceitar' });
+    const d = dialogo('Aplicar atualização pedagógica', h('div', {}, h('p', {}, `Serão gravados ${plano.total.INSERIR} item(ns) novo(s) e ${plano.total.ATUALIZAR} atualização(ões), sempre em rascunho ou revisão — nada é aprovado. Um backup cifrado é criado antes; o lote pode ser revertido.`),
+      plano.bloqueados ? h('label', {}, aceitar, ` Entendo que ${plano.bloqueados} item(ns) bloqueado(s) NÃO serão aplicados.`) : null, detalhe(`Hash do plano aprovado: ${plano.hash_plano}`)),
+      [h('button', { class: 'primario', onclick: async () => { try { const r = await api('POST', '/api/academia/v2/aplicar', { pacote, resolucoes, hash_plano: plano.hash_plano, aceitar_bloqueios: aceitar.checked, confirmar: true });
+        d.close(); toast(r.aplicado ? `Lote aplicado: ${r.itensAplicados} item(ns). Backup: ${r.backup}` : r.mensagem); plano = null; await gerarPlano(); carregarLotes(); } catch (e) { toast(erroTexto(e)); } } }, 'Aplicar plano aprovado')]);
+  };
+  const carregarLotes = async () => {
+    let l; try { l = await api('GET', '/api/academia/v2/lotes'); } catch (e) { trocar(lotesEl, h('div', { class: 'aviso erro' }, erroTexto(e))); return; }
+    trocar(lotesEl, h('h3', {}, 'Lotes aplicados'), l.length ? tabela([{ titulo: 'Quando', valor: x => brHora(x.criado_em) }, { titulo: 'Tipo', valor: x => x.tipo === 'reversao' ? 'Reversão' : 'Aplicação' },
+      { titulo: 'Pacote', valor: x => x.pacote_id || '—' }, { titulo: 'Itens', tipo: 'numero', valor: x => String(x.itens) }, { titulo: 'Por', valor: x => x.usuario_nome || '—' },
+      { titulo: 'Situação', valor: x => x.revertido_em ? etiqueta('Revertido', 'neutro') : x.tipo === 'aplicacao' && admin ? botaoAcao('Reverter', () => reverterLote(x)) : '—' }], l) : h('p', { class: 'muted' }, 'Nenhum lote aplicado.'));
+  };
+  const reverterLote = x => { const d = dialogo('Reverter lote', h('p', {}, 'A reversão é compensatória: itens inseridos pelo lote são ARQUIVADOS e itens atualizados recebem uma nova versão com o conteúdo anterior. Nada é apagado; históricos, provas e progresso ficam intactos. Um backup é criado antes. Itens editados depois do lote impedem a reversão automática.'),
+    [h('button', { class: 'perigo', onclick: async () => { try { const r = await api('POST', `/api/academia/v2/lotes/${x.id}/reverter`, { confirmar: true }); d.close(); toast(`Lote revertido: ${r.itens} item(ns).`); carregarLotes(); } catch (e) { toast(erroTexto(e)); } } }, 'Reverter lote')]); };
+  const modelo = await api('GET', '/api/academia/v2/modelo');
+  dialogo('Atualização pedagógica (academia-mundial/2)', h('div', {},
+    h('p', { class: 'muted' }, 'Envie um pacote no formato "academia-mundial/2". O plano mostra o que seria inserido, atualizado, ignorado, em conflito ou bloqueado, sem gravar nada. Só a administração aplica, com backup prévio e lote reversível. A importação nunca aprova conteúdo.'),
+    campo('Pacote (JSON)', arq), saida, lotesEl),
+    [h('button', { onclick: gerarPlano }, 'Gerar plano'), h('button', { onclick: simular }, 'Simular (sem gravar)'), h('button', { onclick: () => plano && baixarJson(plano, 'plano_academia_v2.json') }, 'Baixar plano'),
+      admin ? h('button', { class: 'primario', onclick: aplicar }, 'Aplicar…') : null,
+      admin ? h('button', { onclick: async () => { try { baixarJson(await api('GET', '/api/academia/v2/exportar'), `academia_mundial_v2_${new Date().toISOString().slice(0, 10)}.json`); } catch (e) { toast(erroTexto(e)); } } }, 'Exportar (v2)') : null,
+      h('button', { onclick: () => baixarJson(modelo, 'exemplo_academia_v2.json') }, 'Baixar exemplo')].filter(Boolean));
+  carregarLotes();
 }
 async function verComoFuncionario() {
   const funcs = await api('GET', '/api/funcionarios');

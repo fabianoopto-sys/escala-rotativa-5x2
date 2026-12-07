@@ -1,5 +1,31 @@
 # Changelog — Escala Rotativa 5×2
 
+## Plataforma Mundial `1.1.0-dev.academia13` — 07/12/2026 (branch local `academia-1.3-fundamentos`, não publicada)
+
+Academia 1.3, Fases 0–2. Não substitui a RC1 em homologação.
+
+- **Migração 013 (aditiva):**
+  - chaves estáveis e imutáveis em `acad_nos`, iguais à `chave_origem` da exportação RC1;
+  - códigos `MAT-XX-NNNN` permanentes nos materiais;
+  - código de questão imutável;
+  - históricos de versões e de vínculos imutáveis;
+  - registro de lotes de importação e de liberações de portão.
+- **Revisão humana:** marcada em `questoes.revisao_humana_em`; o banco preliminar não a sobrescreve mais. AT-9001 com snapshot inicial. Código de questão repetido → 409 com mensagem clara.
+- **Importador `/1`:** não duplica estrutura existente; orienta usar o `/2`.
+- **Intercâmbio `academia-mundial/2`:**
+  - plano com diff de três vias e simulação sem persistência;
+  - aplicação só pela administração, com confirmação explícita, backup prévio e transação única;
+  - lotes e reversão compensatória;
+  - portões com liberação por hash exato;
+  - status do pacote recusado;
+  - exportação completa;
+  - interface em Academia › Estrutura.
+- **Agenda:** grade com 1,6 px/min e blocos de 44 px em telas de toque. No máximo 3 faixas (2 em toque); o excesso vira "+N", que abre o dia. Corrige blocos sobrepostos com muitas atividades simultâneas, defeito já presente na RC1.
+- **Testes:**
+  - `fluxo 3` independente do dia da semana (regra de férias inalterada);
+  - novos: `academia_v2.test.js` (19 testes).
+- **Ferramentas:** `academia_colisoes.js` e `academia_rc1_para_v2.js`.
+
 ## Plataforma Mundial 1.0 RC1 (`1.0.0-rc1`) — 06/12/2026 (pasta `plataforma/`, branch local, não publicada)
 - Versão candidata para **homologação**. Não autoriza a produção. A escala (`index.html`) não foi alterada.
 - **Auditorias:** escala, cadastro, histórico e férias (A1); fluxos completos em Chromium, Chrome, Edge, Firefox e WebKit (A2); revisão independente em cinco rodadas, com todos os achados classificados e corrigidos ou registrados (A3).

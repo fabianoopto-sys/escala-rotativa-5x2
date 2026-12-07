@@ -352,6 +352,30 @@ function criarRotas() {
   r.post('/api/academia/modelos/:id/usar', GES, ctx => { const res = AE.clonarModelo(ctx.db, ctx.params.id, ctx.corpo, ctx.usuario); log(ctx, 'acad_modelo_usado', 'acad_no', res.id, { modelo: ctx.params.id }); return res; });
   r.get('/api/academia/importacao/modelo', GES, () => AE.modeloImportacao());
   r.post('/api/academia/importacao', GES, ctx => { const res = AE.importar(ctx.db, ctx.corpo.dados, { aplicar: ctx.corpo.aplicar === true, usuario: ctx.usuario }); if (res.aplicado) log(ctx, 'acad_importacao', 'academia', null, res.contagem); return res; });
+  // Academia 1.3 — intercâmbio "academia-mundial/2": plano e simulação (gestão); aplicação, reversão, exportação com gabaritos e liberações (somente administração).
+  const AX = require('./modulos/academia_intercambio');
+  r.get('/api/academia/v2/modelo', GES, () => AX.modelo());
+  r.post('/api/academia/v2/plano', GES, ctx => AX.planejar(ctx.db, ctx.corpo.pacote, { resolucoes: ctx.corpo.resolucoes || {} }));
+  r.post('/api/academia/v2/simular', GES, ctx => AX.simular(ctx.db, ctx.corpo.pacote, { resolucoes: ctx.corpo.resolucoes || {}, usuario: ctx.usuario })); // dry-run: nada gravado, sem auditoria
+  r.post('/api/academia/v2/aplicar', ADM, ctx => {
+    if (ctx.corpo.confirmar !== true) throw erro(400, 'Confirme explicitamente a aplicação do plano aprovado.');
+    const res = AX.aplicar(ctx.db, ctx.corpo.pacote, { hash_plano: ctx.corpo.hash_plano, resolucoes: ctx.corpo.resolucoes || {}, aceitar_bloqueios: ctx.corpo.aceitar_bloqueios === true, usuario: ctx.usuario, dirDados: ctx.dirDados, ambiente: ctx.ambiente });
+    if (res.aplicado) log(ctx, 'acad_v2_aplicado', 'acad_importacao', res.lote, { hash_plano: res.hash_plano, total: res.total, backup: res.backup });
+    return res;
+  });
+  r.get('/api/academia/v2/lotes', GES, ctx => AX.lotes(ctx.db));
+  r.get('/api/academia/v2/lotes/:id', GES, ctx => AX.lote(ctx.db, ctx.params.id));
+  r.post('/api/academia/v2/lotes/:id/reverter', ADM, ctx => {
+    if (ctx.corpo.confirmar !== true) throw erro(400, 'Confirme explicitamente a reversão do lote.');
+    const res = AX.reverter(ctx.db, ctx.params.id, { usuario: ctx.usuario, dirDados: ctx.dirDados, ambiente: ctx.ambiente });
+    log(ctx, 'acad_v2_revertido', 'acad_importacao', ctx.params.id, { reversao: res.reversao, itens: res.itens, backup: res.backup });
+    return res;
+  });
+  r.get('/api/academia/v2/exportar', ADM, ctx => { const p = AX.exportar(ctx.db, { usuario: ctx.usuario }); log(ctx, 'acad_v2_exportado', 'academia', null, p.informativo.contagens); return p; });
+  r.get('/api/academia/v2/termos', GES, ctx => ({ termos: AX.termosInstitucionais(ctx.db), padrao: AX.TERMOS_PADRAO }));
+  r.post('/api/academia/v2/termos', ADM, ctx => { const res = AX.definirTermos(ctx.db, ctx.corpo.termos, ctx.usuario); log(ctx, 'acad_v2_termos', 'academia', null, res); return res; });
+  r.get('/api/academia/v2/liberacoes', GES, ctx => AX.liberacoes(ctx.db));
+  r.post('/api/academia/v2/liberacoes', ADM, ctx => { const res = AX.registrarLiberacao(ctx.db, ctx.corpo, ctx.usuario); log(ctx, 'acad_v2_liberacao', 'acad_liberacao', res.id, { item_tipo: ctx.corpo.item_tipo, identificador: ctx.corpo.identificador, portao: ctx.corpo.portao }); return res; });
   r.get('/api/academia/experiencia/:fid', GES, ctx => { escopoFunc(ctx, ctx.params.fid); return AE.experiencia(ctx.db, ctx.params.fid); });
   r.get('/api/conteudos/:id', GES, ctx => { const c = ctx.db.prepare('SELECT * FROM conteudos WHERE id = ?').get(ctx.params.id); if (!c) throw erro(404, 'Conteúdo não encontrado.');
     return { ...c, arquivo: c.arquivo_id ? ctx.db.prepare('SELECT id, nome, mime, tamanho FROM acad_arquivos WHERE id = ?').get(c.arquivo_id) : null,

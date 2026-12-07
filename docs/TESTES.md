@@ -37,9 +37,10 @@ Requisitos: Node.js ≥ 22.5; Python 3 com Playwright (`pip install playwright`;
 | `plataforma/testes/matriz_pedagogica.test.js` | Matriz: regras iniciais, precedência, vigência, validação, imutabilidade, API; conteúdo preliminar em rascunho e idempotente | 5/5 |
 | `plataforma/testes/questoes_auditoria.test.js` | Banco de questões sem erros objetivos, gabarito balanceado, versões preservadas, controle de repetição e exposição | 5/5 |
 | `testes/plataforma_e2e.py` | Navegador: todas as telas por perfil, simulação de férias, quiosque, passaporte, validação pública, layout de férias, **seletor global (separação, persistência após recarregar, Evolution filtrado) em 320/390/768/901/1024/1280/1366/1920 px**, Missão Mundial com o lema, galeria, reconhecimentos, **histórico do IEM (linhas, meta, metodologia, dica, 5 agregações), Marco Zero, fechamentos, linha do tempo funcional**, painel coletivo sem nomes, seletor fixo do gerente, **BETA 0.4: tela cheia e atualização do coletivo, Missão Mundial A × B no painel, indicador clicável, volta ao topo, menu recolhível e persistente, nomenclatura Equipe, comparativo A × B, mapa da matriz (6 ordenações e detalhe), Central de treinamentos (6 etapas, filtro, programar), férias Cartões com preferência salva, passaporte com trajetória/trilhas/lema**, **BETA 0.5: agenda diária/semanal/mensal, situação da escala, nova atividade com sugestão, horários provisórios, parâmetros, integração da escala, 3 signatários**, **BETA 0.6: sincronização e versão da escala, legenda DSR e classificação, grade horária, detalhe com situação atual, Academia Mundial (9 escolas, editor, prévia de importação), Minha Academia (carla) e marcar como estudada**, **BETA 0.7: painel de desenvolvimento, espelho do funcionário pela liderança, feedback em 8 partes, Meu Espelho Profissional (destaques, medalha, aviso, reflexão)**, **BETA 0.8: matriz pedagógica (regras, justificativa obrigatória), backup criado e validado pela interface, implantação na demonstração, jornada padrão com barras**, sem erros de JS | 203/203 |
+| `plataforma/testes/academia_v2.test.js` | Academia 1.3 (branch `academia-1.3-fundamentos`): Fase 1 (chaves e códigos imutáveis, revisão humana, AT-9001, importador /1 sem duplicar) e importador v2 T1–T15 (idempotência, `versao_base`, conflito de três vias, aprovado intocado, colisões, portões, rollback, reversão, permissões, backup obrigatório, simulação, concorrência), mesclagem AT-0073 e Fundadores | 19/19 |
 | `testes/plataforma_ux.py` | Auditoria de UX (docs/PADRAO_VISUAL.md): todas as telas e diálogos por perfil, também com uma loja selecionada, em 12 aparelhos (notebooks, iPad, Galaxy Tab A9/A9+, celular, 320, 901, 1920 px): rolagem lateral, botões quebrados, alvos de toque, datas/códigos/valores quebrados, contraste AA, erros de JS e (BETA 0.6) **tabela larga no instante da inserção** (observador de mutações captura o quadro transitório antes do ResizeObserver) | 681 verificações, 0 problemas (inclui matriz pedagógica, backup e implantação) |
 
-Só a plataforma: `cd plataforma && node --test testes/` (183 testes).
+Só a plataforma: `cd plataforma && node --test testes/` (183 testes na RC1; 202 na branch `academia-1.3-fundamentos`).
 
 **Navegadores (RC1 §2, A2)** — fluxo completo `plataforma_e2e.py` (203 verificações) e auditoria de UX `plataforma_ux.py` (681 telas e diálogos em 12 aparelhos) em cada navegador, 06/12/2026 (`--navegadores`, registro em `testes/capturas/navegadores.json`):
 
@@ -60,3 +61,19 @@ O WebKit do Playwright **não é o Safari** do iPhone/iPad: o teste físico cont
 ## Não coberto (manual)
 
 Agenda e certificado com imagens reais de assinatura em impressora física; Safari/iOS real (WebKit do Playwright não substitui), tablets Samsung A9/A9+ físicos (ver `ROTEIRO_HOMOLOGACAO.md`, parte E) (só emulação de tamanho e toque), leitores de tela, impressão física, rede local com HTTPS.
+
+## Branch `academia-1.3-fundamentos` (07/12/2026)
+
+Bateria completa com `--navegadores`:
+- **Node:** 202/202.
+- **Escala:** 48/48 e 29/29; verificações da escala aprovadas.
+- **Plataforma e2e:** 203/203.
+- **UX:** 693 telas e diálogos, 0 problemas (a mais: o diálogo da atualização pedagógica v2).
+- **Navegadores:** os 5 (Chromium 159, Chrome 158, Edge 158, Firefox 159, WebKit 27.2) com e2e 203/203 e UX 693/0.
+
+**Teste `fluxo 3`:** agora estável em qualquer dia da semana (férias a ≥ 31 dias). Verificado com data simulada nos 7 dias.
+
+**Grade da Agenda:**
+- no máximo 3 faixas (2 em toque) e "+N" para o excesso;
+- corrige blocos sobrepostos que já ocorriam na RC1 com muitas atividades simultâneas;
+- 0 sobreposições em 1366, 800, 1024 (toque) e 390 px.
