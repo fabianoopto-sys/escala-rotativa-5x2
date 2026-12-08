@@ -2,6 +2,9 @@
 
 Para continuar o trabalho em uma nova sessão. Histórico completo da escala: `../HANDOFF.md`.
 
+- **Academia 2.2 (08/12/2026):** a branch local `academia-2.2-excelencia-pedagogica` (a partir de `faf2881`) traz o Lab ampliado, o Mundial Cinema (`sequencia`) e o selo da Academia. Esquema 15. Ver `ACADEMIA_2.2.md`.
+  - Ambiente de homologação 2.2: porta 8098, com `BANCO=dados/academia_testes_22/academia_testes.db`.
+  - Entrega fora do repositório: `ACADEMIA_MUNDIAL_RETORNO_2.2.zip` e o pacote restrito de questões, separado.
 - **Academia 2.1 (08/12/2026):** a branch local `academia-2.1-homologacao-integrada` (a partir de `37c747a`) traz Mundial Talentos, Fase 4 (matrícula, prática, requisitos, proposta de certificação) e Fase 5 (Aula Mundial, Mundial Lab, revisões). Esquema 15. Ver `ACADEMIA_2.1_FASES_4_5.md`.
   - **Não migre** bases reais nem a da homologação RC1 com essa branch.
   - Ambiente de testes da Academia: `node servidor.js --academia-testes` (porta 8095). Uma base de testes aberta pela 2.1 passa a ter o esquema 15.

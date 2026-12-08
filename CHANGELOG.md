@@ -1,5 +1,27 @@
 # Changelog — Escala Rotativa 5×2
 
+## Plataforma Mundial `1.1.0-dev.academia22` — Academia 2.2: excelência pedagógica e preparação para homologação — 08/12/2026 (branch local `academia-2.2-excelencia-pedagogica`, não publicada)
+
+Esquema 15, sem migração nova. RC1, Escala 5×2 e Mundial Alertas não foram alterados. Detalhes em `docs/ACADEMIA_2.2.md`.
+
+- **Mundial Lab:** 9 ferramentas novas.
+  - **Matemáticas (5):** contribuição, giro e cobertura, curva ABC, ponto de equilíbrio e composição de metais.
+  - **Demonstrativas (4), sempre com aviso:** vergência, ponto remoto, espessura de lente e resistência à água.
+  - Canetas e multifocais ficaram bloqueados por falta de fonte validada.
+- **Mundial Cinema:**
+  - bloco `sequencia` (storyboard animado nativo, sem HTML nem URL);
+  - transcrição completa;
+  - respeita "reduzir movimento".
+- **Identidade educacional:** cores e fontes institucionais, sem fonte externa. O selo mostra "Academia 2.2 · homologação".
+- **Homologação 2.2:** ambiente próprio na porta 8098, com banco próprio fora do Git.
+- **Conteúdo fora do repositório (proposta, tudo em rascunho e com portão):**
+  - apostilas revisadas;
+  - 34 aulas com 2 decisões;
+  - trilha "Administração Comercial e Financeira";
+  - 12 roteiros convertidos;
+  - banco de questões revisado, em pacote restrito separado.
+- **Testes:** Node 223/223; e2e 208/208 e UX 693/0 em cada um dos 5 navegadores.
+
 ## Plataforma Mundial `1.1.0-dev.academia21` — Academia 2.1: Talentos, Fases 4 e 5 — 08/12/2026 (branch local `academia-2.1-homologacao-integrada`, não publicada)
 
 Desenvolvimento integrado para homologação. Não houve carga pedagógica real nem aprovação simulada. RC1, Escala e Mundial Alertas não foram alterados. Detalhes em `docs/ACADEMIA_2.1_FASES_4_5.md`.

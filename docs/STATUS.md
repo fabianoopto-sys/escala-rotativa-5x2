@@ -1,6 +1,6 @@
 # STATUS — Projeto Mundial
 
-Atualizado em **08/12/2026**. Branches locais: **`v2.36-plataforma`** (RC1 congelada), **`academia-1.3-fundamentos`** (Academia 1.3, Fases 0–2 e preparação da Fase 3, a partir de `cd062fa`) e **`academia-2.1-homologacao-integrada`** (Academia 2.1, a partir de `37c747a`). Nada foi enviado ao GitHub; `main` intocada (site publicado = 2.34).
+Atualizado em **08/12/2026**. Branches locais: **`v2.36-plataforma`** (RC1 congelada), **`academia-1.3-fundamentos`** (Academia 1.3, Fases 0–2 e preparação da Fase 3, a partir de `cd062fa`) e **`academia-2.1-homologacao-integrada`** (Academia 2.1, a partir de `37c747a`) e **`academia-2.2-excelencia-pedagogica`** (Academia 2.2, a partir de `faf2881`). Nada foi enviado ao GitHub; `main` intocada (site publicado = 2.34).
 
 ## Resumo
 
@@ -57,6 +57,12 @@ Atualizado em **08/12/2026**. Branches locais: **`v2.36-plataforma`** (RC1 conge
 - **certificação:** proposta → conferência por outra pessoa → emissão;
 - **Aula Mundial** (blocos validados, exibidos só como texto), **Mundial Lab** e **Mundial Recall**; intercâmbio v2 com `estrutura`;
 - ver `ACADEMIA_2.1_FASES_4_5.md`. Conteúdo revisado (34 aulas 2.1, 16 materiais 1.4, revisão das 124 questões) entregue **fora do repositório**, como proposta | ✅ Node 213/213 (ver `TESTES.md`). **Nada aprovado, liberado ou publicado; instrumento Talentos e questões aguardam aprovação humana** |
+| 26 | **Academia 2.2 — excelência pedagógica** (08/12/2026, branch `academia-2.2-excelencia-pedagogica`, versão `1.1.0-dev.academia22`, esquema 15):
+- **Mundial Lab:** 9 ferramentas novas (matemáticas e demonstrativas);
+- **Mundial Cinema:** bloco `sequencia`;
+- identidade educacional e selo da Academia;
+- ambiente de homologação 2.2 (porta 8098);
+- ver `ACADEMIA_2.2.md`. Apostilas, aulas, roteiros, banco revisado (restrito), segurança, backup e certificação foram entregues **fora do repositório** | ✅ Node 223/223; e2e 208/208 e UX 693/0 nos 5 navegadores (ver `TESTES.md`). **Nada aprovado, liberado ou publicado** |
 | 11 | Homologação | ⏳ Depende do Fabiano: testar a BETA, aprovar conteúdo, informar pendências (ver `PENDENCIAS.md`) |
 
 ## Commits locais (não enviados)

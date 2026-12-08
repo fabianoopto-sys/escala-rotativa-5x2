@@ -102,3 +102,27 @@ Bateria completa com `--navegadores`:
 - 0 erros de console e 0 violações de CSP.
 
 **Não executado:** aparelhos físicos (Samsung A9/A9+, iPhone/iPad).
+
+## Branch `academia-2.2-excelencia-pedagogica` (08/12/2026)
+
+Bateria completa com `--navegadores` no commit `1dce287`, o último commit funcional:
+
+- **Node:** 223/223. Inclui `academia22.test.js`: catálogo do Lab, limites de entrada, ferramentas novas e bloco `sequencia`.
+- **Escala:** verificações aprovadas.
+- **Plataforma e2e:** 208/208.
+- **UX:** 693 telas e diálogos, 0 problemas.
+- **Navegadores:** os 5 (Chromium 159, Chrome 158, Edge 158, Firefox 159, WebKit 27.2), com e2e 208/208 e UX 693/0 em cada um.
+
+**Ensaios fora do repositório:**
+
+| Ensaio | Onde | Resultado |
+|---|---|---|
+| Sondagem de segurança (sessão, papéis, gabaritos, loja, CSRF, CSP, Talentos) | 8098 | 55/55 |
+| Backup cifrado, restauração completa, 3 falhas simuladas, 5 rejeições | Cópia descartável | 13/13 |
+| Simulação dos pacotes de proposta e restrito: plano, liberação simulada, aplicação, reimportação idempotente, reversão exata | Cópia descartável | Sem erros |
+
+**Não executado:**
+
+- aparelhos físicos (roteiro entregue);
+- leitor de tela real;
+- certificação e aplicação dos pacotes na base 8098, que dependem de decisão humana.
