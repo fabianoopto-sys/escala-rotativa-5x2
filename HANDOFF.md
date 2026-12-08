@@ -9,6 +9,9 @@ Gerado em **05/12/2026**, a partir da conversa no claude.ai (16/11 a 05/12/2026)
 >
 > **Atualização (05/12/2026, Claude Code):** a escala está na **2.36** (branch local `v2.36-plataforma`) e foi criada a **Plataforma Mundial BETA 0.1** em `plataforma/` (gestão de pessoas, férias CLT, competências, Academia, avaliações no quiosque, certificados, alertas). Estado atualizado, como executar e testes: **`docs/STATUS.md`**. Pendências: **`docs/PENDENCIAS.md`**. Nada foi enviado ao GitHub. As seções abaixo descrevem a escala até a 2.35 e continuam válidas como referência das regras.
 
+> **Atualização (07/12/2026):** branch local `academia-1.3-fundamentos` — Academia 1.3, Fases 0–2 e preparação da Fase 3 (ambiente de testes da Academia `--academia-testes`, permissões D-A7, liberação em lote editorial, termos institucionais). Ver `docs/STATUS.md` (linhas 23 e 24) e `docs/ACADEMIA_1.3_DECISOES.md`. Sem carga pedagógica real.
+
+
 ## 1. Situação do projeto (em 05/12/2026)
 
 | Item | Situação |

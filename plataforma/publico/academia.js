@@ -26,8 +26,8 @@ TELAS.academia_estrutura = async function () {
       h('span', { class: 'nivel' }, P.niveis[n.nivel]), h('span', { class: 'titulo' }, n.titulo), seloAcad(n.status), n.materiais ? h('span', { class: 'detalhe' }, `${n.materiaisAprovados}/${n.materiais} material(is) aprovado(s)`) : null),
       n.filhos.length ? h('ul', {}, n.filhos.map(item)) : null);
     trocar(arvoreEl, h('h2', {}, a.escola.nome), h('p', { class: 'detalhe' }, a.escola.descricao || ''),
-      h('div', { class: 'linha-acoes' }, h('button', { type: 'button', onclick: () => novoNo({ nivel: 'escola', escola_id: a.escola.id }, P) }, '+ Trilha'),
-        h('button', { type: 'button', onclick: () => usarModelo(a, modelosEsc) }, 'Criar curso a partir de modelo')),
+      EU.usuario.papel === 'admin' ? h('div', { class: 'linha-acoes' }, h('button', { type: 'button', onclick: () => novoNo({ nivel: 'escola', escola_id: a.escola.id }, P) }, '+ Trilha'),
+        h('button', { type: 'button', onclick: () => usarModelo(a, modelosEsc) }, 'Criar curso a partir de modelo')) : null,
       a.nos.length ? h('ul', { class: 'acad-arvore' }, a.nos.map(item)) : h('p', { class: 'muted' }, 'Escola sem trilhas. Crie uma trilha ou importe uma estrutura.'));
     if (noSel) detalheNo(noSel, P, comp, () => carregar()); else trocar(detalheEl, h('p', { class: 'muted' }, 'Selecione um item da estrutura para ver e editar detalhes, materiais, versões e aprovação.'));
   };
@@ -36,7 +36,8 @@ TELAS.academia_estrutura = async function () {
     h('p', { class: 'lema-discreto' }, 'MISSÃO MUNDIAL — “Juntos Somos Mais Fortes, Unidos Somos Invencíveis”'),
     h('p', { class: 'muted' }, 'Academia → Escola → Trilha → Curso → Módulo → Aula → Atividade → Avaliação → Certificação. Estrutura editável e versionada. Nada é aprovado automaticamente: somente a administração aprova, e materiais não aprovados nunca aparecem para os funcionários.'),
     h('div', { class: 'linha-acoes' }, h('button', { type: 'button', onclick: () => atualizacaoPedagogica() }, 'Atualização pedagógica (v2)'),
-      h('button', { type: 'button', onclick: () => importarEstrutura(escolas) }, 'Importar estrutura nova (JSON)'),
+      EU.usuario.papel === 'admin' ? h('button', { type: 'button', onclick: () => importarEstrutura(escolas) }, 'Importar estrutura nova (JSON)') : null,
+      h('button', { type: 'button', onclick: () => listaPropostas() }, 'Propostas de melhoria'),
       h('button', { type: 'button', onclick: () => verComoFuncionario() }, 'Ver como funcionário'), h('a', { class: 'botao', href: '#academia' }, 'Biblioteca e questões')),
     grade, h('div', { class: 'acad-layout' }, arvoreEl, detalheEl)];
 
@@ -49,31 +50,33 @@ TELAS.academia_estrutura = async function () {
     const funcoes = multi('Funções aplicáveis', ESTRUTURA.funcoes.map(f => [f.id, f.nome]), n.funcoes), obrig = multi('Obrigatório para', ESTRUTURA.funcoes.map(f => [f.id, f.nome]), n.obrigatoria_para);
     const comps = multi('Competências', comp.competencias.filter(c => c.ativo !== 0).map(c => [c.id, c.nome]), n.competencias);
     const valores = s => [...s.selectedOptions].map(o => o.value);
+    if (!admin) for (const x of [titulo, descricao, objetivos, carga, criterios, ordem, funcoes, obrig, comps]) x.disabled = true; // D-A7: gerência consulta
     const saida = h('div');
     const salvar = async () => { try { const r = await api('POST', `/api/academia/nos/${id}`, { titulo: titulo.value, descricao: descricao.value, objetivos: objetivos.value, carga_min: carga.value || null, criterios: criterios.value, ordem: ordem.value,
       funcoes: valores(funcoes), obrigatoria_para: valores(obrig), competencias: valores(comps) }); toast(r.voltouParaRevisao ? 'Nova versão salva: voltou para revisão (aprovação necessária).' : `Versão ${r.versao} salva.`); aoMudar(); } catch (e) { trocar(saida, h('div', { class: 'aviso erro' }, erroTexto(e))); } };
     const status = novo => async () => { try { const r = await api('POST', `/api/academia/nos/${id}/status`, { status: novo }); toast(['Situação: ' + ST_ACAD[novo][0], ...(r.avisos || [])].join(' • ')); aoMudar(); } catch (e) { toast(erroTexto(e)); } };
     const TRANS = { rascunho: [['revisao', 'Enviar para revisão']], revisao: [['aprovado', 'Aprovar'], ['rascunho', 'Devolver ao rascunho']], aprovado: [['revisao', 'Reabrir revisão']], arquivado: [['rascunho', 'Restaurar como rascunho']] };
-    const botoesStatus = (TRANS[n.status] || []).filter(([s]) => s !== 'aprovado' || (admin && !n.modelo)).map(([s, t]) => h('button', { type: 'button', class: s === 'aprovado' ? 'primario' : '', onclick: status(s) }, t));
-    if (n.status !== 'arquivado') botoesStatus.push(h('button', { type: 'button', class: 'perigo', onclick: status('arquivado') }, 'Arquivar'));
+    const botoesStatus = !admin ? [] : (TRANS[n.status] || []).filter(([s]) => s !== 'aprovado' || (admin && !n.modelo)).map(([s, t]) => h('button', { type: 'button', class: s === 'aprovado' ? 'primario' : '', onclick: status(s) }, t));
+    if (admin && n.status !== 'arquivado') botoesStatus.push(h('button', { type: 'button', class: 'perigo', onclick: status('arquivado') }, 'Arquivar'));
     const filhos = FILHOS_PERMITIDOS[n.nivel] || [];
     trocar(detalheEl, h('p', { class: 'acad-caminho' }, [...n.caminho.map(c => `${P.niveis[c.nivel]}: ${c.titulo}`), `${P.niveis[n.nivel]}`].join(' › ')),
       h('h2', {}, n.titulo), h('div', { class: 'resumo' }, seloAcad(n.status), etiqueta(`Versão ${n.versao}`), n.modelo ? etiqueta('Modelo', 'azul') : null, etiqueta({ manual: 'Criado manualmente', migracao: 'Organização inicial', importacao: 'Importado', modelo: 'Criado de modelo' }[n.origem] || n.origem),
         n.revisor && n.status === 'aprovado' ? etiqueta(`Aprovado por ${n.revisor}`, 'verde') : null),
       n.chave ? h('p', { class: 'detalhe acad-chave' }, 'Chave estável (não muda ao renomear): ', h('code', {}, n.chave)) : null,
-      !admin ? h('p', { class: 'detalhe' }, 'Gerência edita e envia para revisão; a aprovação é exclusiva da administração.') : null,
+      !admin ? h('div', { class: 'aviso' }, 'A gerência consulta e propõe melhorias; edição, aprovação e publicação são exclusivas da administração.',
+        h('div', { class: 'linha-acoes' }, h('button', { type: 'button', onclick: () => proporMelhoria('no', n.chave || n.id, n.titulo) }, 'Propor melhoria'))) : null,
       h('div', { class: 'linha-acoes' }, botoesStatus),
       h('div', { class: 'grade-form' }, campo('Título', titulo), campo('Descrição', descricao), campo('Objetivos de aprendizagem', objetivos), campo('Carga horária (minutos)', carga),
         campo('Critérios de aprovação', criterios), campo('Ordem', ordem),
         ['curso', 'trilha'].includes(n.nivel) ? [campo('Funções aplicáveis (vazio = todas)', funcoes), campo('Obrigatório para', obrig)] : null, campo('Competências relacionadas', comps)),
-      n.nivel === 'curso' ? campoPrerequisitos(n) : null,
-      h('div', { class: 'linha-acoes' }, h('button', { type: 'button', class: 'primario', onclick: salvar }, 'Salvar nova versão'), filhos.map(f => h('button', { type: 'button', onclick: () => novoNo(n, P, f) }, `+ ${P.niveis[f]}`))), saida,
+      n.nivel === 'curso' && admin ? campoPrerequisitos(n) : null,
+      admin ? h('div', { class: 'linha-acoes' }, h('button', { type: 'button', class: 'primario', onclick: salvar }, 'Salvar nova versão'), filhos.map(f => h('button', { type: 'button', onclick: () => novoNo(n, P, f) }, `+ ${P.niveis[f]}`))) : null, saida,
       h('h3', {}, 'Materiais vinculados'), h('p', { class: 'detalhe' }, 'Cada material mantém sua própria versão e aprovação na biblioteca. Desvincular não apaga o material.'),
       n.materiais.length ? tabela([{ titulo: 'Material', valor: m => h('div', {}, h('strong', {}, m.titulo || '—'), detalhe(m.tipo === 'conteudo' ? `${P.tiposMaterial[m.tipo_conteudo] || m.tipo_conteudo}${m.minutos ? ` • ${m.minutos} min` : ''} • v${m.versao_conteudo}` : `Questão • v${m.versao_questao}`)) },
         { titulo: 'Situação', valor: m => seloAcad(m.status) },
-        { titulo: '', valor: m => h('div', { class: 'linha-acoes' }, m.tipo === 'conteudo' ? botaoAcao('Editar', () => editorConteudo({ id: m.ref_id }, n, aoMudar)) : null,
+        { titulo: '', valor: m => !admin ? botaoAcao('Propor melhoria', () => proporMelhoria(m.tipo === 'conteudo' ? 'material' : 'questao', m.codigo || m.ref_id, m.titulo)) : h('div', { class: 'linha-acoes' }, m.tipo === 'conteudo' ? botaoAcao('Editar', () => editorConteudo({ id: m.ref_id }, n, aoMudar)) : null,
           botaoAcao('Desvincular', async () => { try { await api('POST', `/api/academia/materiais/${m.id}/remover`, {}); aoMudar(); } catch (e) { toast(erroTexto(e)); } })) }], n.materiais) : h('p', { class: 'muted' }, 'Nenhum material vinculado.'),
-      !n.modelo ? h('div', { class: 'linha-acoes' }, h('button', { type: 'button', onclick: () => editorConteudo(null, n, aoMudar) }, 'Novo material'), h('button', { type: 'button', onclick: () => vincularExistente(n, aoMudar) }, 'Vincular material existente')) : null,
+      !n.modelo && admin ? h('div', { class: 'linha-acoes' }, h('button', { type: 'button', onclick: () => editorConteudo(null, n, aoMudar) }, 'Novo material'), h('button', { type: 'button', onclick: () => vincularExistente(n, aoMudar) }, 'Vincular material existente')) : null,
       h('details', {}, h('summary', {}, `Histórico de versões (${n.versoes.length})`), h('ul', { class: 'lista-simples' }, n.versoes.map(v => h('li', {}, `${brHora(v.quando)} • versão ${v.versao} • ${v.evento.replace('status:', 'situação: ')}`)))));
   }
 };
@@ -187,7 +190,8 @@ async function atualizacaoPedagogica() {
       i.acao === 'CONFLITO' ? h('label', { class: 'v2-resolucao' }, h('input', { type: 'checkbox', checked: resolucoes[`${i.tipo}:${i.id}`] === 'manter_atual', onchange: ev => { if (ev.target.checked) resolucoes[`${i.tipo}:${i.id}`] = 'manter_atual'; else delete resolucoes[`${i.tipo}:${i.id}`]; } }), ' Manter o atual (não aplicar este item)') : null);
     trocar(saida, h('div', { class: `aviso${plano.conflitosPendentes.length ? '' : ' ok'}` }, h('strong', {}, `Plano: ${plano.total.INSERIR} a inserir, ${plano.total.ATUALIZAR} a atualizar, ${plano.total.IGNORAR} sem mudança, ${plano.total.CONFLITO} conflito(s), ${plano.total.BLOQUEAR} bloqueado(s).`),
         detalhe(`Hash do plano: ${plano.hash_plano}`), plano.jaAplicado ? detalhe(`Este pacote já foi aplicado antes (${plano.jaAplicado.length} vez(es)). Reaplicar só grava o que estiver diferente.`) : null,
-        plano.conflitosPendentes.length ? detalhe('Conflitos precisam de decisão explícita: marque "Manter o atual" ou corrija o pacote. Depois, gere o plano de novo.') : null),
+        plano.conflitosPendentes.length ? detalhe('Conflitos precisam de decisão explícita: marque "Manter o atual" ou corrija o pacote. Depois, gere o plano de novo.') : null,
+        (plano.avisos || []).map(a => h('div', { class: 'aviso' }, a))),
       resumo, campo('Mostrar', filtro), itens.length ? h('ul', { class: 'lista-simples v2-itens' }, itens.slice(0, 300).map(itemEl)) : h('p', { class: 'muted' }, 'Nenhum item neste filtro.'),
       itens.length > 300 ? h('p', { class: 'muted' }, `Mostrando 300 de ${itens.length}. Baixe o plano para ver todos.`) : null);
   };
@@ -221,9 +225,64 @@ async function atualizacaoPedagogica() {
     campo('Pacote (JSON)', arq), saida, lotesEl),
     [h('button', { onclick: gerarPlano }, 'Gerar plano'), h('button', { onclick: simular }, 'Simular (sem gravar)'), h('button', { onclick: () => plano && baixarJson(plano, 'plano_academia_v2.json') }, 'Baixar plano'),
       admin ? h('button', { class: 'primario', onclick: aplicar }, 'Aplicar…') : null,
+      admin ? h('button', { onclick: async () => { if (!pacote && !(await ler())) return; liberarEmLote(pacote, () => { plano = null; gerarPlano(); }); } }, 'Liberar em lote (editorial)…') : null,
+      h('button', { onclick: () => termosDialogo() }, 'Termos institucionais'),
       admin ? h('button', { onclick: async () => { try { baixarJson(await api('GET', '/api/academia/v2/exportar'), `academia_mundial_v2_${new Date().toISOString().slice(0, 10)}.json`); } catch (e) { toast(erroTexto(e)); } } }, 'Exportar (v2)') : null,
       h('button', { onclick: () => baixarJson(modelo, 'exemplo_academia_v2.json') }, 'Baixar exemplo')].filter(Boolean));
   carregarLotes();
+}
+// ---------- RR4: liberação administrativa em lote (somente portão editorial; somente para importação) ----------
+async function liberarEmLote(pacote, aoConcluir) {
+  const escolas = await api('GET', '/api/academia/escolas');
+  const escola = h('select', { 'aria-label': 'Escola' }, opcoes(escolas.map(e => [e.codigo, e.nome]), '', 'Escolha a escola'));
+  const curso = h('input', { 'aria-label': 'Curso (chave, opcional)', placeholder: 'chave do curso (opcional)' });
+  const tipo = h('select', { 'aria-label': 'Tipo de item' }, opcoes([['no', 'Itens da estrutura'], ['material', 'Materiais'], ['questao', 'Questões']], '', 'Todos os tipos'));
+  const lista = h('div'), saida = h('div', { 'aria-live': 'polite' }), just = h('textarea', { rows: 3, 'aria-label': 'Justificativa' }), conf = h('input', { type: 'checkbox', id: 'lote-conf' });
+  let prev = null; const marcados = new Set();
+  const filtros = () => ({ escola: escola.value, curso: curso.value.trim() || null, tipo: tipo.value || null, portao: 'editorial' });
+  const desenhar = () => {
+    if (!prev) return;
+    const f = prev.fora;
+    trocar(lista, h('p', { class: 'detalhe' }, `${prev.candidatos.length} item(ns) elegível(is). Fora do lote: ${f.portao_nao_editorial} com portão jurídico, institucional ou de especialista (liberação individual), ${f.outra_escola_ou_curso} de outra escola ou curso, ${f.outro_tipo} de outro tipo, ${f.ja_liberado} já liberado(s).`),
+      prev.candidatos.length ? h('div', { class: 'linha-acoes' }, h('button', { type: 'button', onclick: () => { prev.candidatos.slice(0, prev.limite).forEach(c => marcados.add(`${c.tipo}:${c.id}`)); desenhar(); } }, `Marcar os listados (até ${prev.limite})`),
+        h('button', { type: 'button', onclick: () => { marcados.clear(); desenhar(); } }, 'Desmarcar todos')) : null,
+      h('ul', { class: 'lista-simples v2-itens' }, prev.candidatos.map(c => { const k = `${c.tipo}:${c.id}`;
+        return h('li', { class: 'v2-item' }, h('label', { class: 'v2-resolucao' }, h('input', { type: 'checkbox', checked: marcados.has(k), onchange: ev => { if (ev.target.checked) marcados.add(k); else marcados.delete(k); } }),
+          ' ', h('strong', {}, `${TIPO_V2[c.tipo] || c.tipo}: `), h('code', {}, c.id)), c.titulo ? detalhe(c.titulo) : null, c.depende_de_bloqueado ? detalhe('Depende de item superior bloqueado: só será aplicado quando ele também puder.') : null, detalhe(`Hash: ${c.hash}`)); })));
+  };
+  const previa = async () => { marcados.clear(); try { prev = await api('POST', '/api/academia/v2/liberacoes/lote/previa', { pacote, filtros: filtros() }); trocar(saida); desenhar(); } catch (e) { prev = null; trocar(lista); trocar(saida, h('div', { class: 'aviso erro' }, erroTexto(e))); } };
+  const d = dialogo('Liberação em lote — portão editorial', h('div', {},
+    h('div', { class: 'aviso' }, 'Somente para IMPORTAÇÃO: os itens continuam em rascunho. Aprovação pedagógica e publicação são atos separados. Portões jurídico, institucional e de especialista nunca entram em lote. Cada item fica liberado só para o conteúdo exato (hash): se mudar, a liberação deixa de valer.'),
+    h('div', { class: 'grade-form' }, campo('Escola', escola), campo('Curso (chave, opcional)', curso), campo('Tipo', tipo)),
+    h('div', { class: 'linha-acoes' }, h('button', { type: 'button', onclick: previa }, 'Pré-visualizar')), lista,
+    campo('Justificativa (quem revisou, com base em quê e o alcance)', just), h('label', {}, conf, ' Confirmo que revisei os itens selecionados e que esta liberação vale somente para a importação.'), saida),
+    [h('button', { class: 'primario', onclick: async () => {
+      if (!prev) return toast('Gere a pré-visualização.');
+      if (!marcados.size) return toast('Selecione os itens explicitamente.');
+      if (!conf.checked) return toast('Confirme a liberação.');
+      const itens = prev.candidatos.filter(c => marcados.has(`${c.tipo}:${c.id}`)).map(c => ({ tipo: c.tipo, id: c.id, hash: c.hash }));
+      try { const r = await api('POST', '/api/academia/v2/liberacoes/lote', { pacote, filtros: filtros(), itens, justificativa: just.value, confirmar: true }); toast(`Liberação registrada: ${r.quantidade} item(ns).`); d.close(); aoConcluir?.(); }
+      catch (e) { trocar(saida, h('div', { class: 'aviso erro' }, erroTexto(e))); }
+    } }, 'Liberar selecionados')]);
+}
+// ---------- RR7: termos sob validação institucional (lista-base preservada + adicionais por categoria) ----------
+async function termosDialogo() {
+  const admin = EU.usuario.papel === 'admin';
+  const cfg = await api('GET', '/api/academia/v2/termos');
+  const linhas = cfg.adicionais.map(t => ({ ...t }));
+  const cont = h('div'), saida = h('div', { 'aria-live': 'polite' }), teste = h('textarea', { rows: 3, 'aria-label': 'Texto para testar' }), res = h('div', { 'aria-live': 'polite' });
+  const novo = h('input', { 'aria-label': 'Novo termo', maxLength: 80, placeholder: 'expressão (ex.: nossa trajetória)' }), cat = h('select', { 'aria-label': 'Categoria' }, opcoes(Object.entries(cfg.categorias), 'historia'));
+  const desenhar = () => trocar(cont, tabela([{ titulo: 'Termo', valor: t => t.termo }, { titulo: 'Categoria', valor: t => cfg.categorias[t.categoria] || t.categoria },
+    { titulo: 'Ativo', valor: t => admin ? h('input', { type: 'checkbox', checked: t.ativo, 'aria-label': `Ativo: ${t.termo}`, onchange: ev => { t.ativo = ev.target.checked; } }) : (t.ativo ? 'Sim' : 'Não') }], linhas));
+  desenhar();
+  dialogo('Termos sob validação institucional', h('div', {},
+    h('p', { class: 'muted' }, 'Conteúdo novo ou alterado que mencione estes termos recebe o portão "institucional" e fica bloqueado até liberação individual. A comparação é por palavras inteiras, sem acento e sem diferenciar maiúsculas. Nenhuma divergência histórica é resolvida automaticamente.'),
+    h('p', {}, h('strong', {}, 'Lista-base (preservada): '), cfg.base.join(', ')),
+    h('h3', {}, 'Termos adicionais'), cont,
+    admin ? h('div', { class: 'linha-acoes' }, novo, cat, h('button', { type: 'button', onclick: () => { if (novo.value.trim()) { linhas.push({ termo: novo.value.trim(), categoria: cat.value, ativo: true }); novo.value = ''; desenhar(); } } }, 'Incluir'),
+      h('button', { type: 'button', class: 'primario', onclick: async () => { try { await api('POST', '/api/academia/v2/termos/adicionais', { adicionais: linhas }); trocar(saida, h('div', { class: 'aviso ok' }, 'Termos salvos.')); } catch (e) { trocar(saida, h('div', { class: 'aviso erro' }, erroTexto(e))); } } }, 'Salvar termos')) : null,
+    saida, h('h3', {}, 'Testar um texto'), teste,
+    h('div', { class: 'linha-acoes' }, h('button', { type: 'button', onclick: async () => { try { const r = await api('POST', '/api/academia/v2/termos/testar', { texto: teste.value }); trocar(res, h('div', { class: `aviso${r.encontrados.length ? '' : ' ok'}` }, r.encontrados.length ? `Seria bloqueado (institucional): ${r.encontrados.join(', ')}` : 'Nenhum termo institucional encontrado.')); } catch (e) { trocar(res, h('div', { class: 'aviso erro' }, erroTexto(e))); } } }, 'Testar')), res));
 }
 async function verComoFuncionario() {
   const funcs = await api('GET', '/api/funcionarios');
@@ -355,4 +414,36 @@ function abrirCurso(c, previa) {
     c.certificacao ? h('p', { class: 'detalhe' }, `Certificação: ${c.certificacao.titulo}. Emitida somente pela administração após aprovação.`) : null,
     h('p', { class: 'detalhe' }, 'Marcar como estudada registra o seu estudo; não conclui treinamentos nem altera seu nível de competência.'),
     !previa && typeof dialogoReflexao === 'function' ? h('div', { class: 'linha-acoes' }, botaoAcao('Reflexão rápida (opcional)', () => dialogoReflexao({ momento: 'apos_conteudo', referencia: 'curso:' + c.id + ':' + PM.hojeLocal() }))) : null));
+}
+
+// ---------- D-A7: propostas de melhoria (gerência propõe; administração responde; acolher não altera conteúdo) ----------
+function proporMelhoria(tipo, ref, titulo) {
+  const texto = h('textarea', { rows: 6, maxLength: 4000, 'aria-label': 'Melhoria proposta' }), saida = h('div', { 'aria-live': 'polite' });
+  const d = dialogo('Propor melhoria', h('div', {},
+    titulo ? h('p', {}, h('strong', {}, String(titulo).slice(0, 160))) : null, ref ? h('p', { class: 'detalhe acad-chave' }, h('code', {}, ref)) : null,
+    campo('O que mudar e por quê (sem dados pessoais)', texto),
+    h('p', { class: 'detalhe' }, 'A proposta fica registrada para a administração, que decide e, se for o caso, faz a alteração (nova versão, revisão e aprovação).'), saida),
+    [h('button', { class: 'primario', onclick: async () => { try { await api('POST', '/api/academia/propostas', { item_tipo: tipo, item_ref: ref, texto: texto.value }); toast('Proposta registrada.'); d.close(); }
+      catch (e) { trocar(saida, h('div', { class: 'aviso erro' }, erroTexto(e))); } } }, 'Registrar proposta')]);
+}
+async function listaPropostas() {
+  const admin = EU.usuario.papel === 'admin', cont = h('div');
+  const ST = { aberta: ['Aberta', 'laranja'], acolhida: ['Acolhida', 'verde'], recusada: ['Recusada', 'neutro'] };
+  const responder = p => {
+    const st = h('select', { 'aria-label': 'Resposta' }, opcoes([['acolhida', 'Acolher'], ['recusada', 'Recusar']], 'acolhida')), txt = h('textarea', { rows: 3, 'aria-label': 'Resposta registrada' }), saida = h('div');
+    const d = dialogo('Responder proposta', h('div', {}, h('p', {}, p.texto), campo('Decisão', st), campo('Resposta (fica registrada)', txt),
+      h('p', { class: 'detalhe' }, 'Acolher não altera nenhum conteúdo: a mudança, se houver, é feita no editor (nova versão, revisão e aprovação).'), saida),
+      [h('button', { class: 'primario', onclick: async () => { try { await api('POST', `/api/academia/propostas/${p.id}/responder`, { status: st.value, resposta: txt.value }); toast('Resposta registrada.'); d.close(); carregar(); }
+        catch (e) { trocar(saida, h('div', { class: 'aviso erro' }, erroTexto(e))); } } }, 'Registrar resposta')]);
+  };
+  const carregar = async () => {
+    let l; try { l = await api('GET', '/api/academia/propostas'); } catch (e) { trocar(cont, h('div', { class: 'aviso erro' }, erroTexto(e))); return; }
+    trocar(cont, l.length ? tabela([{ titulo: 'Data', valor: p => brHora(p.criada_em) }, { titulo: 'Item', valor: p => h('div', {}, p.item_titulo || 'Proposta geral', p.item_ref ? h('div', { class: 'detalhe acad-chave' }, h('code', {}, p.item_ref)) : null) },
+      { titulo: 'Proposta', valor: p => p.texto }, ...(admin ? [{ titulo: 'Autor', valor: p => p.autor_nome || '—' }] : []),
+      { titulo: 'Situação', valor: p => h('div', {}, etiqueta(...ST[p.status]), p.resposta ? h('div', { class: 'detalhe' }, p.resposta) : null) },
+      ...(admin ? [{ titulo: 'Ação', valor: p => p.status === 'aberta' ? botaoAcao('Responder', () => responder(p)) : '—' }] : [])], l) : h('p', { class: 'muted' }, 'Nenhuma proposta registrada.'));
+  };
+  dialogo('Propostas de melhoria', h('div', {}, h('p', { class: 'muted' }, admin ? 'Propostas da gerência. A resposta é registrada uma única vez.' : 'Suas propostas e as respostas da administração.'),
+    !admin ? h('div', { class: 'linha-acoes' }, h('button', { type: 'button', onclick: () => proporMelhoria('geral', null, null) }, 'Nova proposta geral')) : null, cont));
+  await carregar();
 }

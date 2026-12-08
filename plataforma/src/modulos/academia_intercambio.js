@@ -112,6 +112,13 @@ function regraV2(D, r) {
 }
 const hashRegra = r => sha(canon({ escola: r.escola, no: r.no, funcao: r.funcao, loja: r.loja, aplicacao: r.aplicacao, vigencia_inicio: r.vigencia_inicio, justificativa: r.justificativa }));
 
+// Identificação da base (para o plano avisar quando um pacote foi preparado a partir de OUTRA base — RR3).
+function identificacaoBase(db) {
+  const { obterConfig, gravarConfig } = require('../db');
+  let id = obterConfig(db, 'base_id', null);
+  if (!id) { id = crypto.randomUUID(); gravarConfig(db, 'base_id', id); }
+  return { id, ambiente: obterConfig(db, 'ambiente_base', null), esquema: db.prepare('SELECT MAX(versao) v FROM _migracoes').get().v, versao_app: require('../versao').VERSAO_APP, exportado_em: agora() };
+}
 // ---------- Exportação nativa (completa, para revisão pedagógica e para ida e volta) ----------
 function exportar(db, { usuario } = {}) {
   AI.garantir(db);
@@ -124,9 +131,10 @@ function exportar(db, { usuario } = {}) {
   for (const n of nos) situacao[`no:${n.chave}`] = { status: n.status, versao: n.versao, modelo: !!n.modelo };
   for (const c of conteudos) situacao[`material:${c.codigo}`] = { status: c.status, versao: c.versao, arquivo: c.arquivo_id ? db.prepare('SELECT nome, mime, sha256 FROM acad_arquivos WHERE id = ?').get(c.arquivo_id) : null };
   for (const q of questoes) situacao[`questao:${q.codigo}`] = { status: q.status, versao: q.versao, revisao_humana: !!q.revisao_humana_em };
+  const base = identificacaoBase(db);
   const pacote = {
     formato: FORMATO,
-    pacote: { id: `EXPORTACAO-${agora().slice(0, 10)}`, versao: require('../versao').VERSAO_APP, gerado_em: agora(), autor: `Exportação da Plataforma Mundial (${usuario?.nome || 'Sistema'})`, base_esperada: 'a base que gerou esta exportação',
+    pacote: { id: `EXPORTACAO-${agora().slice(0, 10)}`, versao: require('../versao').VERSAO_APP, gerado_em: agora(), autor: `Exportação da Plataforma Mundial (${usuario?.nome || 'Sistema'})`, base_esperada: base.id,
       descricao: 'Exportação completa da Academia Mundial. Para revisar: altere só o necessário, mantenha "chave" e "codigo", informe "versao_base" e nunca inclua situação/aprovação.' },
     nos: nos.map(n => noV2(D, n)),
     materiais: conteudos.map(c => materialV2(D, c, vinculosDe(db, D, 'conteudo', c.id))),
@@ -134,6 +142,7 @@ function exportar(db, { usuario } = {}) {
     matriz: regras.map(r => regraV2(D, r)),
     arquivar: [],
     informativo: { observacao: 'Somente leitura: situação e versão atuais de cada item. A importação ignora este bloco e nunca altera a situação de aprovação.', situacao,
+      base,
       contagens: { nos: nos.length, materiais: conteudos.length, questoes: questoes.length, vinculos: db.prepare('SELECT COUNT(*) n FROM acad_materiais').get().n, matriz: regras.length } },
   };
   return pacote;
@@ -223,16 +232,56 @@ function validarEsquema(p) {
   return e;
 }
 
-// ---------- Termos sob validação institucional (configuráveis pela administração; padrão genérico, sem nomes próprios) ----------
+// ---------- Termos sob validação institucional (D-A1/RR7; configuráveis pela administração; sem nomes próprios) ----------
+// Lista-base preservada da Fase 2 (editável) + termos ADICIONAIS por categoria. Os adicionais padrão são EXPRESSÕES, não palavras
+// soltas: "visão" e "valores" são vocabulário comum da óptica e do comércio; "lema" é comparado como palavra inteira ("problema" não conta).
+// A detecção só marca o item para liberação "institucional": nenhuma divergência histórica é resolvida por inferência.
 const TERMOS_PADRAO = ['fundador', 'fundadora', 'fundadores', 'fundadoras', 'fundação da empresa'];
+const CATEGORIAS_TERMOS = { fundacao: 'Fundação', fundadores: 'Fundadores', historia: 'História empresarial', missao: 'Missão', visao: 'Visão', valores: 'Valores', lema: 'Lema', outro: 'Outro tema institucional' };
+const TERMOS_ADICIONAIS_PADRAO = [
+  ['fundada em', 'fundacao'], ['foi fundada', 'fundacao'], ['data de fundação', 'fundacao'], ['ano de fundação', 'fundacao'],
+  ['fundou a empresa', 'fundadores'], ['fundou a ótica', 'fundadores'],
+  ['história da empresa', 'historia'], ['nossa história', 'historia'], ['história da ótica', 'historia'], ['história da mundial', 'historia'], ['trajetória da empresa', 'historia'],
+  ['missão da empresa', 'missao'], ['nossa missão', 'missao'], ['missão mundial', 'missao'],
+  ['visão da empresa', 'visao'], ['nossa visão', 'visao'],
+  ['valores da empresa', 'valores'], ['nossos valores', 'valores'], ['valores institucionais', 'valores'],
+  ['lema', 'lema'], ['juntos somos mais fortes', 'lema'], ['unidos somos invencíveis', 'lema'],
+].map(([termo, categoria]) => ({ termo, categoria, ativo: true }));
 const semAcento = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-const termosInstitucionais = db => require('../db').obterConfig(db, 'acad_v2_termos_institucionais', TERMOS_PADRAO);
+// Texto em "palavras": minúsculas, sem acento, qualquer separador vira um espaço (comparação sempre por palavras inteiras).
+const palavras = s => ` ${semAcento(s).replace(/[^a-z0-9]+/g, ' ').trim()} `;
+const textoPlano = v => v == null ? '' : typeof v === 'object' ? Object.values(v).map(textoPlano).join(' ') : String(v);
+const RE_TERMO = /^[a-zà-ÿ0-9' -]{3,80}$/i;
+const termosBase = db => require('../db').obterConfig(db, 'acad_v2_termos_institucionais', TERMOS_PADRAO);
+const termosAdicionais = db => require('../db').obterConfig(db, 'acad_v2_termos_adicionais', TERMOS_ADICIONAIS_PADRAO);
+// Lista efetiva (texto): base + adicionais ativos.
+const termosInstitucionais = db => [...new Set([...termosBase(db), ...termosAdicionais(db).filter(t => t.ativo).map(t => t.termo)])];
+const termosConfig = db => ({ termos: termosInstitucionais(db), base: termosBase(db), padrao: TERMOS_PADRAO, adicionais: termosAdicionais(db), adicionais_padrao: TERMOS_ADICIONAIS_PADRAO, categorias: CATEGORIAS_TERMOS });
+function detectarTermos(db, texto, lista = termosInstitucionais(db)) {
+  const alvo = palavras(textoPlano(texto));
+  return lista.filter(t => { const p = palavras(t); return p.trim() && alvo.includes(p); });
+}
 function definirTermos(db, lista, usuario) {
   if (usuario?.papel !== 'admin') throw erro(403, 'Somente a administração define os termos sob validação institucional.');
-  if (!Array.isArray(lista) || lista.some(t => typeof t !== 'string' || t.trim().length < 3 || t.length > 80) || lista.length > 100) throw erro(422, 'Informe uma lista de termos (3 a 80 caracteres cada, até 100).');
+  if (!Array.isArray(lista) || lista.some(t => typeof t !== 'string' || !RE_TERMO.test(t.trim())) || lista.length > 100) throw erro(422, 'Informe uma lista de termos (3 a 80 letras, números, espaços, hífen ou apóstrofo; até 100).');
   const l = [...new Set(lista.map(t => t.trim()))];
   require('../db').gravarConfig(db, 'acad_v2_termos_institucionais', l);
   return { termos: l };
+}
+function definirTermosAdicionais(db, lista, usuario) {
+  if (usuario?.papel !== 'admin') throw erro(403, 'Somente a administração define os termos sob validação institucional.');
+  const e = [];
+  if (!Array.isArray(lista) || lista.length > 200) e.push('Informe uma lista de até 200 termos.');
+  else lista.forEach((t, i) => {
+    if (!t || typeof t.termo !== 'string' || !RE_TERMO.test(t.termo.trim())) e.push(`Termo ${i + 1}: use 3 a 80 letras, números, espaços, hífen ou apóstrofo.`);
+    if (!CATEGORIAS_TERMOS[t?.categoria]) e.push(`Termo ${i + 1}: categoria inválida (use ${Object.keys(CATEGORIAS_TERMOS).join(', ')}).`);
+    if (t && t.ativo !== undefined && typeof t.ativo !== 'boolean') e.push(`Termo ${i + 1}: "ativo" deve ser verdadeiro ou falso.`);
+  });
+  if (e.length) throw erro(422, 'Lista de termos inválida.', { erros: e });
+  const vistos = new Set(), l = [];
+  for (const t of lista) { const k = palavras(t.termo); if (vistos.has(k)) continue; vistos.add(k); l.push({ termo: t.termo.trim(), categoria: t.categoria, ativo: t.ativo !== false }); }
+  require('../db').gravarConfig(db, 'acad_v2_termos_adicionais', l);
+  return { adicionais: l };
 }
 
 // ---------- Plano ----------
@@ -399,11 +448,10 @@ function planejar(db, pacote, { resolucoes = {} } = {}) {
   }
 
   // ----- Termos sob validação institucional (ex.: história e fundadores — D-A1): exigem portão "institucional" -----
-  const termos = termosInstitucionais(db).map(t => ({ t, n: semAcento(t) }));
+  const termos = termosInstitucionais(db);
   if (termos.length) for (const it of itens) {
     if (!['INSERIR', 'ATUALIZAR'].includes(it.acao) || !it._prop) continue;
-    const texto = semAcento(JSON.stringify(Object.fromEntries(CONTEUDO[it.tipo].map(k => [k, it._prop[k]]))));
-    const achados = termos.filter(x => texto.includes(x.n)).map(x => x.t);
+    const achados = detectarTermos(db, CONTEUDO[it.tipo].map(k => it._prop[k]), termos);
     if (achados.length) { it.termos = achados; if (!it.portao || it.portao === 'editorial') { it.portao = 'institucional'; it.motivos.push(`Menciona tema sob validação institucional (${achados.join(', ')}): exige liberação "institucional".`); } }
   }
 
@@ -411,7 +459,7 @@ function planejar(db, pacote, { resolucoes = {} } = {}) {
   for (const it of itens) {
     if (!['INSERIR', 'ATUALIZAR'].includes(it.acao) || !it.portao) continue;
     if (liberado(db, it.tipo, it.id, it.portao, it.hash_proposto)) { it.liberacao = 'registrada'; continue; }
-    it.acao = 'BLOQUEAR'; it.motivos.push(`Portão "${it.portao}" sem liberação registrada para este conteúdo exato.`);
+    it.acao = 'BLOQUEAR'; it.portao_pendente = true; it.motivos.push(`Portão "${it.portao}" sem liberação registrada para este conteúdo exato.`);
   }
   // Filhos de itens bloqueados/conflitantes herdam a situação (não podem ser criados sem o item superior).
   for (const it of itens.filter(x => x.tipo === 'no')) {
@@ -445,6 +493,14 @@ function planejar(db, pacote, { resolucoes = {} } = {}) {
     add(it);
   }
 
+  // Material/questão NOVO cujos vínculos dependem todos de itens da estrutura que não serão aplicados: herda a situação (nada fica órfão).
+  for (const dono of itens.filter(i => ['material', 'questao'].includes(i.tipo) && i.acao === 'INSERIR')) {
+    const vs = itens.filter(v => v.tipo === 'vinculo' && v._dono === dono);
+    if (vs.length && vs.every(v => ['BLOQUEAR', 'CONFLITO'].includes(v.acao) && v.motivos.some(m => m.startsWith('Depende do item da estrutura')))) {
+      dono.acao = vs.some(v => v.acao === 'CONFLITO') ? 'CONFLITO' : 'BLOQUEAR';
+      dono.motivos.push('Depende dos itens da estrutura a que está vinculado, que não serão aplicados (nada fica órfão).');
+    }
+  }
   // ----- Matriz pedagógica: comparação idempotente; regra nova é BLOQUEADA (efeito imediato na obrigatoriedade) -----
   const existentes = new Set(db.prepare('SELECT * FROM acad_matriz WHERE funcionario_id IS NULL').all().map(r => hashRegra(regraV2(D, r))));
   (pacote.matriz || []).forEach((r, i) => {
@@ -496,10 +552,17 @@ function planejar(db, pacote, { resolucoes = {} } = {}) {
   return {
     valido: !erros.length, erros, formato: FORMATO, pacote: pacote.pacote || null, hash_pacote, hash_plano, contagens, total,
     aplicaveis: total.INSERIR + total.ATUALIZAR, conflitosPendentes: pendentes, bloqueados: total.BLOQUEAR,
-    jaAplicado: ja.length ? ja : null,
+    jaAplicado: ja.length ? ja : null, avisos: avisosBase(db, pacote),
     itens: itens.map(({ _prop, _pkg, _atual, _v, _dono, _tipoRef, ...pub }) => pub),
     _interno: itens,
   };
+}
+// Pacote preparado a partir da exportação de OUTRA base (RR3): aviso explícito; a comparação por hash continua protegendo o conteúdo.
+function avisosBase(db, pacote) {
+  const esperada = pacote?.pacote?.base_esperada, atual = require('../db').obterConfig(db, 'base_id', null);
+  if (typeof esperada === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(esperada) && esperada !== atual)
+    return [`Este pacote foi preparado a partir da exportação de outra base (${esperada}). Códigos e versões podem não corresponder: confira os conflitos com atenção.`];
+  return [];
 }
 const semInterno = p => { const { _interno, ...r } = p; return r; };
 
@@ -735,6 +798,128 @@ function registrarLiberacao(db, d, usuario) {
 }
 const liberacoes = db => db.prepare('SELECT * FROM acad_liberacoes ORDER BY criado_em DESC').all();
 
+// ---------- Liberação administrativa EM LOTE (RR4) ----------
+// Só para importação (não aprova nem publica), só do portão "editorial", sempre a partir do plano do pacote enviado:
+// pré-visualização por escola, curso, tipo e portão → seleção explícita (lista com o hash de cada item) → justificativa → confirmação.
+// Cada item recebe a sua própria liberação, presa ao hash exato: se o conteúdo mudar, a liberação deixa de valer.
+// Portões jurídico, institucional e de especialista NUNCA entram em lote (liberação individual, item a item).
+const PORTOES_LOTE = ['editorial'];
+const LIMITE_LOTE = 100;
+const escolaDaChave = c => String(c || '').split('/')[0] || null;
+const cursoDaChave = c => { const seg = String(c || '').split('/'), i = seg.findIndex(x => x.startsWith('curso:')); return i < 0 ? null : seg.slice(0, i + 1).join('/'); };
+function contextoItem(db, pacote, it) {
+  const chaves = new Set();
+  if (it.tipo === 'no') chaves.add(it.id);
+  else {
+    const lista = it.tipo === 'material' ? pacote.materiais || [] : pacote.questoes || [];
+    const pk = lista.find(x => x.codigo === it.id) || {};
+    for (const v of pk.vinculos || []) if (v?.no) chaves.add(v.no);
+    const tabela = it.tipo === 'material' ? 'conteudos' : 'questoes', atual = db.prepare(`SELECT id FROM ${tabela} WHERE codigo = ?`).get(it.id);
+    if (atual) for (const r of db.prepare('SELECT n.chave FROM acad_materiais m JOIN acad_nos n ON n.id = m.no_id WHERE m.ref_id = ?').all(atual.id)) if (r.chave) chaves.add(r.chave);
+  }
+  return { escolas: [...new Set([...chaves].map(escolaDaChave).filter(Boolean))], cursos: [...new Set([...chaves].map(cursoDaChave).filter(Boolean))] };
+}
+function validarFiltrosLote(f = {}) {
+  const e = [];
+  if (!f || typeof f !== 'object') return ['Filtros obrigatórios.'];
+  if (!(typeof f.escola === 'string' && f.escola.trim())) e.push('Escolha a escola (a liberação em lote nunca abrange a Academia inteira).');
+  if (f.portao != null && !PORTOES_LOTE.includes(f.portao)) e.push(`O portão "${f.portao}" não pode ser liberado em lote: jurídico, institucional e de especialista exigem liberação individual, item a item.`);
+  if (f.tipo != null && !['no', 'material', 'questao'].includes(f.tipo)) e.push('Tipo inválido (no, material ou questao).');
+  if (f.curso != null && typeof f.curso !== 'string') e.push('Curso inválido (use a chave do curso).');
+  return e;
+}
+function previaLiberacaoLote(db, pacote, filtros = {}) {
+  const ef = validarFiltrosLote(filtros);
+  if (ef.length) throw erro(422, 'Filtros inválidos para a liberação em lote.', { erros: ef });
+  const plano = planejar(db, pacote);
+  if (!plano.valido) throw erro(422, 'Pacote inválido.', { erros: plano.erros });
+  const candidatos = [], fora = { portao_nao_editorial: 0, outra_escola_ou_curso: 0, outro_tipo: 0, ja_liberado: 0 };
+  for (const it of plano._interno) {
+    if (!['no', 'material', 'questao'].includes(it.tipo)) continue;
+    if (it.liberacao === 'registrada') { fora.ja_liberado++; continue; }
+    if (it.acao !== 'BLOQUEAR' || !it.portao_pendente) continue;
+    if (!PORTOES_LOTE.includes(it.portao)) { fora.portao_nao_editorial++; continue; }
+    if (filtros.tipo && it.tipo !== filtros.tipo) { fora.outro_tipo++; continue; }
+    const ctx = contextoItem(db, pacote, it);
+    if (!ctx.escolas.includes(filtros.escola) || (filtros.curso && !ctx.cursos.includes(filtros.curso))) { fora.outra_escola_ou_curso++; continue; }
+    const titulo = it._prop?.titulo || it._prop?.enunciado || null;
+    candidatos.push({ tipo: it.tipo, id: it.id, portao: it.portao, hash: it.hash_proposto, titulo: titulo ? String(titulo).slice(0, 160) : null, escolas: ctx.escolas, cursos: ctx.cursos, _it: it });
+  }
+  // Dependência (transitiva): o item só poderá ser aplicado quando o item superior (ou a aula vinculada) também puder.
+  const cand = new Set(candidatos.map(c => `${c.tipo}:${c.id}`)), existe = ch => !!db.prepare('SELECT 1 FROM acad_nos WHERE chave = ?').get(ch);
+  const acaoNo = new Map(plano._interno.filter(i => i.tipo === 'no').map(i => [i.id, i]));
+  const memo = new Map();
+  const noBloqueado = ch => {
+    if (memo.has(ch)) return memo.get(ch);
+    memo.set(ch, false);
+    let r = false;
+    if (!existe(ch)) { const n = acaoNo.get(ch); r = !n || (!['INSERIR', 'IGNORAR'].includes(n.acao) && !cand.has(`no:${ch}`)) || (n._pkg?.pai ? noBloqueado(n._pkg.pai) : false); }
+    memo.set(ch, r); return r;
+  };
+  for (const c of candidatos) {
+    const it = c._it; delete c._it;
+    if (c.tipo === 'no') c.depende_de_bloqueado = !!(it._pkg?.pai && noBloqueado(it._pkg.pai));
+    else { const lista = c.tipo === 'material' ? pacote.materiais || [] : pacote.questoes || []; const pk = lista.find(x => x.codigo === c.id) || {}; c.depende_de_bloqueado = (pk.vinculos || []).some(v => v?.no && noBloqueado(v.no)); }
+  }
+  return { finalidade: 'importacao', pacote: { id: pacote.pacote?.id || null, versao: pacote.pacote?.versao || null, hash: plano.hash_pacote }, filtros, candidatos, fora, limite: LIMITE_LOTE,
+    observacao: 'Liberação para IMPORTAÇÃO somente: os itens continuam em rascunho; a aprovação pedagógica e a publicação são atos separados da administração.' };
+}
+function liberarLote(db, d = {}, usuario) {
+  if (usuario?.papel !== 'admin') throw erro(403, 'Somente a administração registra liberações de portão.');
+  if (d.confirmar !== true) throw erro(400, 'Confirme explicitamente a liberação em lote.');
+  const e = validarFiltrosLote(d.filtros);
+  if (!(typeof d.justificativa === 'string' && d.justificativa.trim().length >= 20)) e.push('Justificativa obrigatória (mínimo 20 caracteres): quem revisou, com base em quê e o alcance.');
+  if (!Array.isArray(d.itens) || !d.itens.length) e.push('Selecione explicitamente os itens (lista da pré-visualização).');
+  else if (d.itens.length > LIMITE_LOTE) e.push(`No máximo ${LIMITE_LOTE} itens por lote.`);
+  else if (d.itens.some(x => !x || !['no', 'material', 'questao'].includes(x.tipo) || typeof x.id !== 'string' || !/^[a-f0-9]{64}$/.test(x.hash || ''))) e.push('Cada item selecionado precisa de tipo, identificador e hash (copie da pré-visualização).');
+  if (e.length) throw erro(422, 'Liberação em lote inválida.', { erros: e });
+  return transacao(db, () => {
+    const prev = previaLiberacaoLote(db, d.pacote, d.filtros); // recalculada AGORA: conteúdo alterado depois da pré-visualização é recusado
+    const cand = new Map(prev.candidatos.map(c => [`${c.tipo}:${c.id}`, c]));
+    const vistos = new Set(), recusados = [];
+    for (const x of d.itens) {
+      const k = `${x.tipo}:${x.id}`, c = cand.get(k);
+      if (vistos.has(k)) { recusados.push(`${k}: repetido na seleção.`); continue; }
+      vistos.add(k);
+      if (!c) recusados.push(`${k}: fora da pré-visualização (já liberado, outro portão, fora dos filtros ou não bloqueado).`);
+      else if (c.hash !== x.hash) recusados.push(`${k}: o conteúdo mudou desde a pré-visualização (hash diferente).`);
+    }
+    if (recusados.length) throw erro(409, 'A seleção não corresponde à pré-visualização atual. Gere uma nova pré-visualização.', { erros: recusados });
+    const id = novoId(), t = agora(), just = d.justificativa.trim();
+    db.prepare('INSERT INTO acad_liberacao_lotes (id, finalidade, pacote_id, pacote_versao, hash_pacote, filtros, quantidade, justificativa, liberado_por, liberado_por_id, criado_em) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
+      .run(id, 'importacao', prev.pacote.id, prev.pacote.versao, prev.pacote.hash, JSON.stringify(d.filtros), d.itens.length, just, usuario?.nome || null, usuario?.id || null, t);
+    const ins = db.prepare('INSERT INTO acad_liberacoes (id, item_tipo, identificador, portao, hash_conteudo, justificativa, liberado_por, liberado_por_id, criado_em, lote_id, finalidade) VALUES (?,?,?,?,?,?,?,?,?,?,?)');
+    for (const x of d.itens) { const c = cand.get(`${x.tipo}:${x.id}`); ins.run(novoId(), c.tipo, c.id, c.portao, c.hash, just, usuario?.nome || null, usuario?.id || null, t, id, 'importacao'); }
+    return { lote_id: id, quantidade: d.itens.length, finalidade: 'importacao', pacote: prev.pacote };
+  });
+}
+const lotesLiberacao = db => db.prepare('SELECT * FROM acad_liberacao_lotes ORDER BY criado_em DESC').all().map(l => ({ ...l, filtros: json(l.filtros, {}) }));
+function loteLiberacao(db, id) {
+  const l = db.prepare('SELECT * FROM acad_liberacao_lotes WHERE id = ?').get(id);
+  if (!l) throw erro(404, 'Lote de liberação não encontrado.');
+  return { ...l, filtros: json(l.filtros, {}), itens: db.prepare('SELECT item_tipo, identificador, portao, hash_conteudo, criado_em FROM acad_liberacoes WHERE lote_id = ? ORDER BY item_tipo, identificador').all(id) };
+}
+
+// ---------- D-A7: gabaritos são restritos à administração ----------
+// A gerência consulta plano, simulação e lotes, mas nunca vê gabarito, justificativa do gabarito nem explicações das alternativas.
+const CAMPOS_GABARITO = ['gabarito', 'justificativa', 'explicacoes'];
+function semGabaritos(obj) {
+  const limpar = o => { if (!o || typeof o !== 'object') return o; const c = { ...o }; for (const k of CAMPOS_GABARITO) if (k in c) c[k] = '[restrito à administração]'; return c; };
+  const item = it => {
+    if (!it || typeof it !== 'object') return it;
+    const ehQuestao = it.tipo === 'questao';
+    const r = { ...it };
+    if (ehQuestao && Array.isArray(r.diff)) r.diff = r.diff.map(x => CAMPOS_GABARITO.includes(x.campo) ? { campo: x.campo, restrito: true } : x);
+    if (ehQuestao && r.tres_vias) r.tres_vias = { base: limpar(r.tres_vias.base), local: limpar(r.tres_vias.local), pacote: limpar(r.tres_vias.pacote) };
+    if (ehQuestao && r.antes) r.antes = limpar(r.antes);
+    return r;
+  };
+  if (!obj || typeof obj !== 'object') return obj;
+  const r = { ...obj };
+  for (const k of ['itens', 'nao_aplicados', 'feitos']) if (Array.isArray(r[k])) r[k] = r[k].map(item);
+  return r;
+}
+
 // Exemplo mínimo (sintético) do formato — material de referência para quem prepara pacotes.
 function modelo() {
   return { formato: FORMATO, pacote: { id: 'EXEMPLO-SINTETICO', versao: '1.0.0', gerado_em: '2026-12-07', autor: '[autor do pacote]', descricao: '[descrição]' },
@@ -744,4 +929,4 @@ function modelo() {
 }
 
 module.exports = { FORMATO, PORTOES, ACOES, CAMPOS, CONTEUDO, PROIBIDOS, norm, canon, hashConteudo, validarEsquema, exportar, planejar: (db, p, o) => semInterno(planejar(db, p, o)), _planejar: planejar,
-  simular, aplicar, reverter, lotes, lote, registrarLiberacao, liberacoes, modelo, contarTabelas, termosInstitucionais, definirTermos, TERMOS_PADRAO };
+  simular, aplicar, reverter, lotes, lote, registrarLiberacao, liberacoes, modelo, contarTabelas, previaLiberacaoLote, liberarLote, lotesLiberacao, loteLiberacao, semGabaritos, LIMITE_LOTE, PORTOES_LOTE, termosInstitucionais, termosConfig, detectarTermos, definirTermos, definirTermosAdicionais, TERMOS_PADRAO, TERMOS_ADICIONAIS_PADRAO, CATEGORIAS_TERMOS };

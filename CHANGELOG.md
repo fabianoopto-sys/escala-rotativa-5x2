@@ -1,5 +1,37 @@
 # Changelog — Escala Rotativa 5×2
 
+## Plataforma Mundial `1.1.0-dev.academia13` — preparação da Fase 3 — 07/12/2026 (branch local `academia-1.3-fundamentos`, não publicada)
+
+Ambiente de homologação pedagógica e itens técnicos residuais autorizados. Sem carga pedagógica real; Fases 4–6 não iniciadas; RC1, Escala e Mundial Alertas inalterados.
+
+- **Ambiente de testes da Academia (RR1–RR3):**
+  - `node servidor.js --academia-testes` (ou `iniciar_academia_testes.bat`);
+  - base, pasta de dados e backups próprios em `plataforma/dados/academia_testes/` (fora do Git); porta 8095;
+  - marca `academia_testes`: não abre como demonstração nem como produção, e o inverso também é recusado. Recusa os arquivos `plataforma.db` e `demonstracao.db`; um arquivo existente sem a marca não é aberto nem alterado;
+  - conteúdo idêntico ao de uma implantação real: 151 nós, 60 materiais e 124 questões em rascunho, nada aprovado por simulação;
+  - pessoas e usuários fictícios com senhas aleatórias (`ACESSO_INICIAL.txt`, só na pasta de dados);
+  - faixa roxa de identificação; implantação/ativação de produção bloqueadas (409).
+- **Migração 014 (aditiva):** lotes de liberação (`acad_liberacao_lotes`, imutáveis), `lote_id` e `finalidade` nas liberações, propostas de melhoria (`acad_propostas`, resposta única).
+- **D-A7 / RR8 — permissões nas telas antigas da Academia:**
+  - **Edição e aprovação:** criar, editar e aprovar conteúdos, questões, estrutura, modelos, importação e arquivos passa a ser exclusivo da administração.
+  - **Gerência:** consulta sem gabaritos (inclusive no histórico de versões e no plano v2) e registra "Propostas de melhoria".
+  - **Verificação:** servidor e interface.
+- **RR4 — liberação administrativa em lote (portão editorial):**
+  - filtros por escola (obrigatória), curso, tipo e pacote; prévia; seleção explícita; justificativa ≥ 20; confirmação;
+  - hash individual por item; responsável e data; até 100 itens;
+  - o conteúdo muda depois da prévia → 409;
+  - jurídico, institucional e especialista nunca entram em lote;
+  - a liberação vale só para importação: não aprova nem publica.
+- **RR7 — termos institucionais:**
+  - a lista existente foi preservada;
+  - termos adicionais por categoria (fundação, fundadores, história, missão, visão, valores, lema), que a administração pode desativar ou ampliar;
+  - detecção por palavra inteira, sem acento, e teste de texto na interface.
+- **Plano v2:**
+  - material ou questão nova cujos vínculos dependem só de itens bloqueados herda o bloqueio (nada fica órfão);
+  - aviso quando `base_esperada` é de outra base;
+  - exportação com `informativo.base` (id permanente, ambiente, esquema, versão).
+- **Testes:** `academia_fase3.test.js` (7 testes). `beta06` atualizado para a regra D-A7: a gerência consulta e propõe, a administração edita.
+
 ## Plataforma Mundial `1.1.0-dev.academia13` — 07/12/2026 (branch local `academia-1.3-fundamentos`, não publicada)
 
 Academia 1.3, Fases 0–2. Não substitui a RC1 em homologação.

@@ -15,8 +15,11 @@ const sha = t => crypto.createHash('sha256').update(String(t)).digest('hex');
 const HORAS_TOKEN = 24;
 
 // ---------- Ambiente ----------
-function conferirAmbiente(db, demo) {
+function conferirAmbiente(db, demo, ambiente = demo ? 'demonstracao' : 'producao') {
   const marca = obterConfig(db, 'ambiente_base', null), temUsuarios = !!db.prepare('SELECT 1 FROM usuarios LIMIT 1').get();
+  // Ambiente de testes da Academia: só abre a base marcada como tal; e essa base nunca abre como demonstração ou produção.
+  if (ambiente === 'academia_testes') { if (marca !== 'academia_testes') throw new Error('Separação de ambientes: esta base não é do ambiente de testes da Academia e não pode ser aberta nele.'); return; }
+  if (marca === 'academia_testes') throw new Error('Separação de ambientes: esta base é do AMBIENTE DE TESTES DA ACADEMIA (dados fictícios) e não pode ser aberta como demonstração nem como produção.');
   if (demo && marca === 'producao') throw new Error('Esta base é de PRODUÇÃO e não pode ser aberta no modo demonstração.');
   if (!demo && marca === 'demonstracao') throw new Error('Esta base é de DEMONSTRAÇÃO (dados fictícios) e não pode ser aberta como produção. Use outra pasta/arquivo de banco.');
   if (!marca && (temUsuarios || !demo)) gravarConfig(db, 'ambiente_base', demo ? 'demonstracao' : 'producao');

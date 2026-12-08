@@ -93,15 +93,16 @@ function criarRotas() {
   });
   // Implantação inicial (produção com base vazia): exige o token de uso único exibido no servidor.
   r.get('/api/implantacao/estado', ctx => ({ necessaria: !ctx.demo && IMP.necessaria(ctx.db), demo: !!ctx.demo }));
-  r.post('/api/implantacao/iniciar', ctx => { if (ctx.demo) throw erro(409, 'Indisponível na demonstração.'); return IMP.iniciar(ctx.db, ctx.corpo, { dirDados: ctx.dirDados, ctx }); });
-  r.get('/api/implantacao', ADM, ctx => ({ ...IMP.situacao(ctx.db), demo: !!ctx.demo }));
-  r.post('/api/implantacao/etapas/:id', ADM, ctx => { if (ctx.demo) throw erro(409, 'Indisponível na demonstração.'); const s = IMP.marcar(ctx.db, ctx.params.id, ctx.corpo, ctx.usuario); log(ctx, 'implantacao_etapa', 'sistema', ctx.params.id, { situacao: ctx.corpo.situacao }); return s; });
-  r.post('/api/implantacao/ativar', ADM, ctx => { if (ctx.demo) throw erro(409, 'A demonstração nunca vira produção.'); const s = IMP.ativar(ctx.db, ctx.corpo, ctx.usuario); log(ctx, 'producao_ativada', 'sistema', null, {}); return s; });
+  const semProducaoEmTestes = ctx => { if (ctx.ambiente === 'academia_testes') throw erro(409, 'O ambiente de testes da Academia nunca vira produção.'); };
+  r.post('/api/implantacao/iniciar', ctx => { semProducaoEmTestes(ctx); if (ctx.demo) throw erro(409, 'Indisponível na demonstração.'); return IMP.iniciar(ctx.db, ctx.corpo, { dirDados: ctx.dirDados, ctx }); });
+  r.get('/api/implantacao', ADM, ctx => ({ ...IMP.situacao(ctx.db), demo: !!ctx.demo, ambiente: ctx.ambiente }));
+  r.post('/api/implantacao/etapas/:id', ADM, ctx => { semProducaoEmTestes(ctx); if (ctx.demo) throw erro(409, 'Indisponível na demonstração.'); const s = IMP.marcar(ctx.db, ctx.params.id, ctx.corpo, ctx.usuario); log(ctx, 'implantacao_etapa', 'sistema', ctx.params.id, { situacao: ctx.corpo.situacao }); return s; });
+  r.post('/api/implantacao/ativar', ADM, ctx => { semProducaoEmTestes(ctx); if (ctx.demo) throw erro(409, 'A demonstração nunca vira produção.'); const s = IMP.ativar(ctx.db, ctx.corpo, ctx.usuario); log(ctx, 'producao_ativada', 'sistema', null, {}); return s; });
   r.post('/api/logout', ctx => { auth.encerrarSessao(ctx.db, ctx); return { ok: true }; });
   r.get('/api/eu', ctx => {
     const s = auth.carregarSessao(ctx.db, ctx);
     if (!s || s.sessao.tipo !== 'web') throw erro(401, 'Não autenticado.');
-    return { usuario: { nome: s.usuario.nome, papel: s.usuario.papel, estabelecimento_id: s.usuario.estabelecimento_id, funcionario_id: s.usuario.funcionario_id, trocarSenha: !!s.usuario.trocar_senha, prefEstabelecimento: s.usuario.pref_estabelecimento || '' }, csrf: s.sessao.csrf, demo: !!ctx.demo };
+    return { usuario: { nome: s.usuario.nome, papel: s.usuario.papel, estabelecimento_id: s.usuario.estabelecimento_id, funcionario_id: s.usuario.funcionario_id, trocarSenha: !!s.usuario.trocar_senha, prefEstabelecimento: s.usuario.pref_estabelecimento || '' }, csrf: s.sessao.csrf, demo: !!ctx.demo, ambiente: ctx.ambiente || null };
   });
   r.post('/api/eu/preferencias', TODOS, ctx => {
     const id = String(ctx.corpo.estabelecimento_id || '');
@@ -331,32 +332,37 @@ function criarRotas() {
   r.get('/api/academia/modulos', TODOS, ctx => Object.entries(academia.MODULOS).map(([id, nome]) => ({ id, nome,
     questoes: ctx.db.prepare("SELECT status, COUNT(*) n FROM questoes WHERE modulo = ? GROUP BY status").all(id),
     conteudos: ctx.db.prepare("SELECT status, COUNT(*) n FROM conteudos WHERE modulo = ? GROUP BY status").all(id) })));
-  r.get('/api/questoes', GES, ctx => academia.listarQuestoes(ctx.db, ctx.query, { comGabarito: true }));
-  r.post('/api/questoes', GES, ctx => { const res = academia.salvarQuestao(ctx.db, ctx.corpo, ctx.usuario); log(ctx, 'questao_salva', 'questao', res.id, { versao: res.versao }); return res; });
-  r.post('/api/questoes/:id/status', GES, ctx => { const res = academia.mudarStatus(ctx.db, 'questoes', ctx.params.id, ctx.corpo.status, ctx.usuario); log(ctx, 'questao_status', 'questao', ctx.params.id, res); return res; });
-  r.get('/api/questoes/:id/versoes', GES, ctx => ctx.db.prepare('SELECT versao, quando, snapshot FROM questao_versoes WHERE questao_id = ? ORDER BY versao').all(ctx.params.id).map(v => ({ ...v, snapshot: json(v.snapshot) })));
+  // D-A7: gabaritos (gabarito, justificativa e explicações) só para a administração; a gerência consulta sem eles.
+  r.get('/api/questoes', GES, ctx => academia.listarQuestoes(ctx.db, ctx.query, { comGabarito: ctx.usuario.papel === 'admin' }));
+  r.post('/api/questoes', ADM, ctx => { const res = academia.salvarQuestao(ctx.db, ctx.corpo, ctx.usuario); log(ctx, 'questao_salva', 'questao', res.id, { versao: res.versao }); return res; });
+  r.post('/api/questoes/:id/status', ADM, ctx => { const res = academia.mudarStatus(ctx.db, 'questoes', ctx.params.id, ctx.corpo.status, ctx.usuario); log(ctx, 'questao_status', 'questao', ctx.params.id, res); return res; });
+  r.get('/api/questoes/:id/versoes', GES, ctx => ctx.db.prepare('SELECT versao, quando, snapshot FROM questao_versoes WHERE questao_id = ? ORDER BY versao').all(ctx.params.id).map(v => {
+    const snap = json(v.snapshot); if (ctx.usuario.papel !== 'admin' && snap) for (const k of ['gabarito', 'justificativa', 'explicacoes']) delete snap[k];
+    return { ...v, snapshot: snap }; }));
   r.get('/api/conteudos', GES, ctx => ctx.db.prepare(`SELECT * FROM conteudos ${ctx.query.modulo ? 'WHERE modulo = ?' : ''} ORDER BY modulo, titulo`).all(...(ctx.query.modulo ? [ctx.query.modulo] : [])));
-  r.post('/api/conteudos', GES, ctx => { const res = academia.salvarConteudo(ctx.db, ctx.corpo, ctx.usuario); log(ctx, 'conteudo_salvo', 'conteudo', res.id); return res; });
-  r.post('/api/conteudos/:id/status', GES, ctx => { const res = academia.mudarStatus(ctx.db, 'conteudos', ctx.params.id, ctx.corpo.status, ctx.usuario); log(ctx, 'conteudo_status', 'conteudo', ctx.params.id, res); return res; });
+  r.post('/api/conteudos', ADM, ctx => { const res = academia.salvarConteudo(ctx.db, ctx.corpo, ctx.usuario); log(ctx, 'conteudo_salvo', 'conteudo', res.id); return res; });
+  r.post('/api/conteudos/:id/status', ADM, ctx => { const res = academia.mudarStatus(ctx.db, 'conteudos', ctx.params.id, ctx.corpo.status, ctx.usuario); log(ctx, 'conteudo_status', 'conteudo', ctx.params.id, res); return res; });
   // ---------- BETA 0.6: estrutura pedagógica, editor, importação e arquivos ----------
+  // D-A7 (Academia 1.3): a gerência consulta, propõe melhorias e usa plano/simulação; toda escrita da Academia é da administração.
   const AE = require('./modulos/academia_estrutura'), ARQ = require('./modulos/arquivos');
   r.get('/api/academia/escolas', GES, ctx => AE.escolas(ctx.db, { incluirModelos: ctx.query.modelos === '1' }));
   r.get('/api/academia/escolas/:id/arvore', GES, ctx => AE.arvore(ctx.db, ctx.params.id, { incluirArquivados: ctx.query.arquivados !== '0' }));
   r.get('/api/academia/parametros', GES, () => ({ niveis: AE.NIVEIS, pais: AE.PAIS, tiposMaterial: academia.TIPOS_ROTULO, moduloPorEscola: AE.ESCOLA_PARA_MODULO, formatoImportacao: AE.FORMATO_IMPORTACAO }));
   r.get('/api/academia/nos/:id', GES, ctx => AE.detalheNo(ctx.db, ctx.params.id));
-  r.post('/api/academia/nos', GES, ctx => { const res = AE.criarNo(ctx.db, ctx.corpo, ctx.usuario); log(ctx, 'acad_no_criado', 'acad_no', res.id, { nivel: ctx.corpo.nivel }); return res; });
-  r.post('/api/academia/nos/:id', GES, ctx => { const res = AE.editarNo(ctx.db, ctx.params.id, ctx.corpo, ctx.usuario); log(ctx, 'acad_no_editado', 'acad_no', ctx.params.id, { versao: res.versao }); return res; });
-  r.post('/api/academia/nos/:id/status', GES, ctx => { const res = AE.mudarStatus(ctx.db, ctx.params.id, ctx.corpo.status, ctx.usuario); log(ctx, 'acad_no_status', 'acad_no', ctx.params.id, { status: res.status }); return res; });
-  r.post('/api/academia/nos/:id/materiais', GES, ctx => { const res = AE.vincular(ctx.db, ctx.params.id, ctx.corpo); log(ctx, 'acad_material_vinculado', 'acad_no', ctx.params.id, { tipo: ctx.corpo.tipo }); return res; });
-  r.post('/api/academia/materiais/:id/remover', GES, ctx => { const res = AE.desvincular(ctx.db, ctx.params.id); log(ctx, 'acad_material_desvinculado', 'acad_no', res.no_id, {}); return res; });
-  r.post('/api/academia/modelos/:id/usar', GES, ctx => { const res = AE.clonarModelo(ctx.db, ctx.params.id, ctx.corpo, ctx.usuario); log(ctx, 'acad_modelo_usado', 'acad_no', res.id, { modelo: ctx.params.id }); return res; });
+  r.post('/api/academia/nos', ADM, ctx => { const res = AE.criarNo(ctx.db, ctx.corpo, ctx.usuario); log(ctx, 'acad_no_criado', 'acad_no', res.id, { nivel: ctx.corpo.nivel }); return res; });
+  r.post('/api/academia/nos/:id', ADM, ctx => { const res = AE.editarNo(ctx.db, ctx.params.id, ctx.corpo, ctx.usuario); log(ctx, 'acad_no_editado', 'acad_no', ctx.params.id, { versao: res.versao }); return res; });
+  r.post('/api/academia/nos/:id/status', ADM, ctx => { const res = AE.mudarStatus(ctx.db, ctx.params.id, ctx.corpo.status, ctx.usuario); log(ctx, 'acad_no_status', 'acad_no', ctx.params.id, { status: res.status }); return res; });
+  r.post('/api/academia/nos/:id/materiais', ADM, ctx => { const res = AE.vincular(ctx.db, ctx.params.id, ctx.corpo); log(ctx, 'acad_material_vinculado', 'acad_no', ctx.params.id, { tipo: ctx.corpo.tipo }); return res; });
+  r.post('/api/academia/materiais/:id/remover', ADM, ctx => { const res = AE.desvincular(ctx.db, ctx.params.id); log(ctx, 'acad_material_desvinculado', 'acad_no', res.no_id, {}); return res; });
+  r.post('/api/academia/modelos/:id/usar', ADM, ctx => { const res = AE.clonarModelo(ctx.db, ctx.params.id, ctx.corpo, ctx.usuario); log(ctx, 'acad_modelo_usado', 'acad_no', res.id, { modelo: ctx.params.id }); return res; });
   r.get('/api/academia/importacao/modelo', GES, () => AE.modeloImportacao());
-  r.post('/api/academia/importacao', GES, ctx => { const res = AE.importar(ctx.db, ctx.corpo.dados, { aplicar: ctx.corpo.aplicar === true, usuario: ctx.usuario }); if (res.aplicado) log(ctx, 'acad_importacao', 'academia', null, res.contagem); return res; });
+  r.post('/api/academia/importacao', ADM, ctx => { const res = AE.importar(ctx.db, ctx.corpo.dados, { aplicar: ctx.corpo.aplicar === true, usuario: ctx.usuario }); if (res.aplicado) log(ctx, 'acad_importacao', 'academia', null, res.contagem); return res; });
   // Academia 1.3 — intercâmbio "academia-mundial/2": plano e simulação (gestão); aplicação, reversão, exportação com gabaritos e liberações (somente administração).
   const AX = require('./modulos/academia_intercambio');
   r.get('/api/academia/v2/modelo', GES, () => AX.modelo());
-  r.post('/api/academia/v2/plano', GES, ctx => AX.planejar(ctx.db, ctx.corpo.pacote, { resolucoes: ctx.corpo.resolucoes || {} }));
-  r.post('/api/academia/v2/simular', GES, ctx => AX.simular(ctx.db, ctx.corpo.pacote, { resolucoes: ctx.corpo.resolucoes || {}, usuario: ctx.usuario })); // dry-run: nada gravado, sem auditoria
+  const paraPerfil = (ctx, x) => ctx.usuario.papel === 'admin' ? x : AX.semGabaritos(x);
+  r.post('/api/academia/v2/plano', GES, ctx => paraPerfil(ctx, AX.planejar(ctx.db, ctx.corpo.pacote, { resolucoes: ctx.corpo.resolucoes || {} })));
+  r.post('/api/academia/v2/simular', GES, ctx => paraPerfil(ctx, AX.simular(ctx.db, ctx.corpo.pacote, { resolucoes: ctx.corpo.resolucoes || {}, usuario: ctx.usuario }))); // dry-run: nada gravado, sem auditoria
   r.post('/api/academia/v2/aplicar', ADM, ctx => {
     if (ctx.corpo.confirmar !== true) throw erro(400, 'Confirme explicitamente a aplicação do plano aprovado.');
     const res = AX.aplicar(ctx.db, ctx.corpo.pacote, { hash_plano: ctx.corpo.hash_plano, resolucoes: ctx.corpo.resolucoes || {}, aceitar_bloqueios: ctx.corpo.aceitar_bloqueios === true, usuario: ctx.usuario, dirDados: ctx.dirDados, ambiente: ctx.ambiente });
@@ -364,7 +370,7 @@ function criarRotas() {
     return res;
   });
   r.get('/api/academia/v2/lotes', GES, ctx => AX.lotes(ctx.db));
-  r.get('/api/academia/v2/lotes/:id', GES, ctx => AX.lote(ctx.db, ctx.params.id));
+  r.get('/api/academia/v2/lotes/:id', GES, ctx => paraPerfil(ctx, AX.lote(ctx.db, ctx.params.id)));
   r.post('/api/academia/v2/lotes/:id/reverter', ADM, ctx => {
     if (ctx.corpo.confirmar !== true) throw erro(400, 'Confirme explicitamente a reversão do lote.');
     const res = AX.reverter(ctx.db, ctx.params.id, { usuario: ctx.usuario, dirDados: ctx.dirDados, ambiente: ctx.ambiente });
@@ -372,15 +378,27 @@ function criarRotas() {
     return res;
   });
   r.get('/api/academia/v2/exportar', ADM, ctx => { const p = AX.exportar(ctx.db, { usuario: ctx.usuario }); log(ctx, 'acad_v2_exportado', 'academia', null, p.informativo.contagens); return p; });
-  r.get('/api/academia/v2/termos', GES, ctx => ({ termos: AX.termosInstitucionais(ctx.db), padrao: AX.TERMOS_PADRAO }));
+  r.get('/api/academia/v2/termos', GES, ctx => AX.termosConfig(ctx.db));
+  r.post('/api/academia/v2/termos/testar', GES, ctx => ({ encontrados: AX.detectarTermos(ctx.db, String(ctx.corpo.texto || '').slice(0, 20000)) }));
+  r.post('/api/academia/v2/termos/adicionais', ADM, ctx => { const res = AX.definirTermosAdicionais(ctx.db, ctx.corpo.adicionais, ctx.usuario); log(ctx, 'acad_v2_termos_adicionais', 'academia', null, { quantidade: res.adicionais.length }); return res; });
   r.post('/api/academia/v2/termos', ADM, ctx => { const res = AX.definirTermos(ctx.db, ctx.corpo.termos, ctx.usuario); log(ctx, 'acad_v2_termos', 'academia', null, res); return res; });
   r.get('/api/academia/v2/liberacoes', GES, ctx => AX.liberacoes(ctx.db));
+  // Liberação em lote (RR4): só administração, só portão editorial, pré-visualização → seleção explícita → justificativa → confirmação.
+  r.post('/api/academia/v2/liberacoes/lote/previa', ADM, ctx => AX.previaLiberacaoLote(ctx.db, ctx.corpo.pacote, ctx.corpo.filtros || {}));
+  r.post('/api/academia/v2/liberacoes/lote', ADM, ctx => { const res = AX.liberarLote(ctx.db, ctx.corpo, ctx.usuario); log(ctx, 'acad_v2_liberacao_lote', 'acad_liberacao_lote', res.lote_id, { quantidade: res.quantidade, filtros: ctx.corpo.filtros, pacote: res.pacote }); return res; });
+  r.get('/api/academia/v2/liberacoes/lotes', GES, ctx => AX.lotesLiberacao(ctx.db));
+  r.get('/api/academia/v2/liberacoes/lotes/:id', GES, ctx => AX.loteLiberacao(ctx.db, ctx.params.id));
+  // Propostas de melhoria (D-A7): gerência propõe; administração responde (acolher não altera conteúdo).
+  const PROP = require('./modulos/academia_propostas');
+  r.get('/api/academia/propostas', GES, ctx => PROP.listar(ctx.db, ctx.usuario, { status: ctx.query.status }));
+  r.post('/api/academia/propostas', GES, ctx => { const res = PROP.propor(ctx.db, ctx.corpo, ctx.usuario); log(ctx, 'acad_proposta', 'acad_proposta', res.id, { item_tipo: ctx.corpo.item_tipo, item_ref: ctx.corpo.item_ref || null }); return res; });
+  r.post('/api/academia/propostas/:id/responder', ADM, ctx => { const res = PROP.responder(ctx.db, ctx.params.id, ctx.corpo, ctx.usuario); log(ctx, 'acad_proposta_respondida', 'acad_proposta', ctx.params.id, { status: res.status }); return res; });
   r.post('/api/academia/v2/liberacoes', ADM, ctx => { const res = AX.registrarLiberacao(ctx.db, ctx.corpo, ctx.usuario); log(ctx, 'acad_v2_liberacao', 'acad_liberacao', res.id, { item_tipo: ctx.corpo.item_tipo, identificador: ctx.corpo.identificador, portao: ctx.corpo.portao }); return res; });
   r.get('/api/academia/experiencia/:fid', GES, ctx => { escopoFunc(ctx, ctx.params.fid); return AE.experiencia(ctx.db, ctx.params.fid); });
   r.get('/api/conteudos/:id', GES, ctx => { const c = ctx.db.prepare('SELECT * FROM conteudos WHERE id = ?').get(ctx.params.id); if (!c) throw erro(404, 'Conteúdo não encontrado.');
     return { ...c, arquivo: c.arquivo_id ? ctx.db.prepare('SELECT id, nome, mime, tamanho FROM acad_arquivos WHERE id = ?').get(c.arquivo_id) : null,
       versoes: ctx.db.prepare('SELECT versao, quando FROM conteudo_versoes WHERE conteudo_id = ? ORDER BY versao DESC LIMIT 20').all(c.id) }; });
-  r.post('/api/academia/arquivos', GES, ctx => { const a = ARQ.salvar(ctx.db, ctx.corpo, { dirDados: ctx.dirDados, usuario: ctx.usuario }); log(ctx, 'acad_arquivo_enviado', 'acad_arquivo', a.id, { mime: a.mime, tamanho: a.tamanho }); return a; });
+  r.post('/api/academia/arquivos', ADM, ctx => { const a = ARQ.salvar(ctx.db, ctx.corpo, { dirDados: ctx.dirDados, usuario: ctx.usuario }); log(ctx, 'acad_arquivo_enviado', 'acad_arquivo', a.id, { mime: a.mime, tamanho: a.tamanho }); return a; });
   r.get('/api/academia/arquivos/:id', TODOS, ctx => {
     // Funcionário: só arquivo de material APROVADO e disponível para ele. Gestão: qualquer arquivo (pré-visualização para revisão).
     if (ctx.usuario.papel === 'funcionario') {

@@ -1,6 +1,6 @@
 # STATUS — Projeto Mundial
 
-Atualizado em **07/12/2026**. Branch local: **`v2.36-plataforma`** (RC1 congelada) e **`academia-1.3-fundamentos`** (Academia 1.3, Fases 0–2, a partir de `cd062fa`). Nada foi enviado ao GitHub; `main` intocada (site publicado = 2.34).
+Atualizado em **07/12/2026**. Branch local: **`v2.36-plataforma`** (RC1 congelada) e **`academia-1.3-fundamentos`** (Academia 1.3, Fases 0–2 e preparação da Fase 3, a partir de `cd062fa`). Nada foi enviado ao GitHub; `main` intocada (site publicado = 2.34).
 
 ## Resumo
 
@@ -43,6 +43,14 @@ Atualizado em **07/12/2026**. Branch local: **`v2.36-plataforma`** (RC1 congelad
 - **testes e interface:** `fluxo 3` estável; Agenda com 44 px em toque e sem blocos sobrepostos;
 - **importador e exportador `academia-mundial/2`:** plano, diff de três vias, simulação, aplicação administrativa com backup e transação única, reversão, portões com liberação por hash;
 - **documentação:** decisões em `ACADEMIA_1.3_DECISOES.md`; formato em `ACADEMIA_INTERCAMBIO_V2.md` | ✅ Node 202/202 • e2e 203/203 • UX 693/0 • 5 navegadores. **Sem carga pedagógica real; Fases 3–6 não iniciadas.** A base migrada não abre na RC1 |
+| 24 | **Academia 1.3 — preparação da Fase 3** (07/12/2026, mesma branch e versão):
+- ambiente de testes da Academia exclusivo (base, dados, backups e porta 8095 próprios; dados fictícios; marca `academia_testes`);
+- migração 014;
+- permissões D-A7 nas telas antigas (gerência consulta sem gabarito e propõe; administração edita, aprova, importa e libera);
+- liberação em lote só do portão editorial (RR4);
+- termos institucionais adicionais (RR7);
+- exportação v2 com identificação da base;
+- mapas das 8 lacunas editoriais e do SER MUNDIAL entregues fora do repositório | ✅ Node 209/209 (ver `TESTES.md`). **Sem carga pedagógica real; Fases 4–6 não iniciadas** |
 | 11 | Homologação | ⏳ Depende do Fabiano: testar a BETA, aprovar conteúdo, informar pendências (ver `PENDENCIAS.md`) |
 
 ## Commits locais (não enviados)

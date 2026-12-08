@@ -116,6 +116,7 @@ async function montar() {
     h('button', { onclick: trocarSenha }, 'Senha'),
     h('button', { onclick: async () => { await api('POST', '/api/logout', {}).catch(() => {}); location.hash = ''; location.reload(); } }, 'Sair'));
   trocar(raiz(), ...(EU.demo ? [h('div', { class: 'demo-faixa' }, 'DEMONSTRAÇÃO — todos os dados são fictícios. Conteúdos marcados como aprovados usam aprovação simulada.')] : []),
+    ...(EU.ambiente === 'academia_testes' ? [h('div', { class: 'demo-faixa testes-academia-faixa', role: 'note' }, 'AMBIENTE DE TESTES DA ACADEMIA — dados fictícios, base própria. Não use dados reais; este ambiente nunca vira produção.')] : []),
     topo, h('div', { class: 'layout' }, nav, h('main', { id: 'conteudo', tabIndex: -1 })));
   aplicarCorLoja();
   // Altura real do cabeçalho fixo (varia com a quebra em telas estreitas): evita conteúdo escondido atrás dele.
@@ -449,7 +450,7 @@ const TELAS = {
       trocar(cont, 
         h('div', { class: 'cartao' }, h('h2', {}, `Biblioteca (${cs.length})`),
           tabela([{ titulo: 'Título', valor: c => c.titulo }, { titulo: 'Tipo', valor: c => c.tipo }, { titulo: 'Minutos', valor: c => c.minutos || '—' }, { titulo: 'Status', valor: c => etiqueta(STATUS_Q[c.status], c.status === 'aprovado' ? 'verde' : null) },
-            { titulo: '', valor: c => acoesStatus('conteudos', c, carregar) }], cs, c => dialogo(c.titulo, h('pre', { class: 'corpo' }, c.corpo || c.url || '')))),
+            { titulo: '', valor: c => acoesStatus('conteudos', c, carregar) }], cs, c => dialogo(c.titulo, h('pre', { class: 'corpo' }, c.corpo || c.url || ''), EU.usuario.papel === 'gerente' && c.codigo ? [h('button', { type: 'button', onclick: () => proporMelhoria('material', c.codigo, c.titulo) }, 'Propor melhoria')] : undefined))),
         h('div', { class: 'cartao' }, h('h2', {}, `Banco de questões (${qs.length})`),
           h('p', { class: 'muted' }, 'Questões preliminares entram como rascunho. Somente a administração aprova; só questões aprovadas entram em provas.'),
           tabela([{ titulo: 'Código', valor: q => q.codigo }, { titulo: 'Dif.', valor: q => q.dificuldade }, { titulo: 'Tipo', valor: q => q.tipo },
@@ -655,19 +656,20 @@ const TELAS = {
     const conf = h('input', { autocomplete: 'off', 'aria-label': 'Digite ATIVAR' }), aMsg = h('div');
     return [tituloVisao('Implantação'),
       EU.demo ? h('div', { class: 'aviso' }, 'Ambiente de demonstração: as etapas são apenas ilustrativas e a demonstração nunca vira produção.') : null,
+      EU.ambiente === 'academia_testes' ? h('div', { class: 'aviso' }, 'Ambiente de testes da Academia: as etapas são apenas ilustrativas e este ambiente nunca vira produção.') : null,
       s.ativa ? h('div', { class: 'aviso ok' }, `Produção ativada em ${brHora(s.ativadaEm)}.`) : h('div', { class: 'aviso' }, 'Implantação em andamento: a operação real só é ativada depois que todas as etapas obrigatórias estiverem concluídas ou marcadas como provisórias com justificativa.'),
       h('div', { class: 'cartao' }, h('h2', {}, 'Etapas'),
         tabela([{ titulo: 'Etapa', valor: e => [e.titulo, e.obrigatoria ? '' : h('span', { class: 'muted' }, ' (opcional)')] },
           { titulo: 'No sistema', valor: e => e.evidencia ? etiqueta('Com registros', 'verde') : etiqueta('Sem registros', 'neutro') },
           { titulo: 'Situação', valor: e => etiqueta(...ROT[e.situacao]) }, { titulo: 'Observação', valor: e => e.observacao || '—' },
-          { titulo: 'Ações', valor: e => h('div', { class: 'linha-acoes' }, h('a', { class: 'botao', href: e.tela }, 'Abrir'), !s.ativa && !EU.demo ? h('button', { type: 'button', onclick: () => marcar(e) }, 'Marcar') : null) }], s.etapas)),
+          { titulo: 'Ações', valor: e => h('div', { class: 'linha-acoes' }, h('a', { class: 'botao', href: e.tela }, 'Abrir'), !s.ativa && !EU.demo && EU.ambiente !== 'academia_testes' ? h('button', { type: 'button', onclick: () => marcar(e) }, 'Marcar') : null) }], s.etapas)),
       h('div', { class: 'cartao' }, h('h2', {}, 'Calendário local (feriados municipais e estaduais)'),
         h('p', { class: 'detalhe' }, 'Os feriados nacionais já vêm cadastrados. Inclua os feriados municipais/estaduais de cada loja conforme o calendário oficial e a convenção coletiva vigente.'),
         locais.length ? tabela([{ titulo: 'Data', valor: f => h('span', { class: 'data' }, br(f.data)) }, { titulo: 'Feriado', valor: f => f.nome }, { titulo: 'Loja', valor: f => nomeEst(f.estabelecimento_id) },
           { titulo: 'Ação', valor: f => botaoAcao('Excluir', async () => { if (!confirm(`Excluir o feriado ${br(f.data)} (${f.nome})?`)) return; try { await api('DELETE', `/api/feriados/${f.id}`); toast('Feriado excluído.'); recarregar(); } catch (e) { toast(erroTexto(e)); } }) }], locais) : h('p', { class: 'muted' }, 'Nenhum feriado local cadastrado.'),
         h('div', { class: 'form-grade' }, campo('Data', fData), campo('Nome', fNome), campo('Loja', fLoja)), fMsg,
         h('div', { class: 'linha-acoes' }, h('button', { type: 'button', onclick: async () => { try { await api('POST', '/api/feriados', { data: fData.value, nome: fNome.value.trim(), estabelecimento_id: fLoja.value }); toast('Feriado incluído.'); recarregar(); } catch (e) { trocar(fMsg, h('div', { class: 'aviso erro' }, erroTexto(e))); } } }, 'Incluir feriado'))),
-      !s.ativa && !EU.demo ? h('div', { class: 'cartao' }, h('h2', {}, 'Ativar a operação real'),
+      !s.ativa && !EU.demo && EU.ambiente !== 'academia_testes' ? h('div', { class: 'cartao' }, h('h2', {}, 'Ativar a operação real'),
         s.podeAtivar ? h('p', {}, 'Todas as etapas obrigatórias foram tratadas. Ativar registra a data e o responsável; parâmetros provisórios continuam sinalizados nas telas.') : h('div', { class: 'aviso' }, 'Pendentes: ' + s.faltam.join('; ') + '.'),
         campo('Digite ATIVAR para confirmar', conf), aMsg,
         h('div', { class: 'linha-acoes' }, h('button', { class: 'primario', disabled: !s.podeAtivar, onclick: async () => { try { await api('POST', '/api/implantacao/ativar', { confirmacao: conf.value.trim() }); toast('Produção ativada.'); recarregar(); } catch (e) { trocar(aMsg, h('div', { class: 'aviso erro' }, erroTexto(e))); } } }, 'Ativar produção'))) : null];
@@ -977,7 +979,8 @@ async function corrigirProva(p) {
 }
 function acoesStatus(tabela, item, depois) {
   const tr = { rascunho: ['revisao', 'arquivado'], revisao: ['rascunho', 'aprovado', 'arquivado'], aprovado: ['arquivado', 'revisao'], arquivado: ['rascunho'] }[item.status] || [];
-  const ok = tr.filter(s => s !== 'aprovado' || EU.usuario.papel === 'admin');
+  if (EU.usuario.papel !== 'admin') return ''; // D-A7: mudança de situação é da administração
+  const ok = tr;
   if (!ok.length) return '';
   const sel = h('select', { onclick: ev => ev.stopPropagation(), onchange: async ev => { ev.stopPropagation(); if (!sel.value) return; try { await api('POST', `/api/${tabela}/${item.id}/status`, { status: sel.value }); toast('Status atualizado.'); depois(); } catch (e) { toast(erroTexto(e)); } } },
     opcoes(ok.map(s => [s, `→ ${STATUS_Q[s]}`]), '', 'Mudar…'));
@@ -991,8 +994,9 @@ function verQuestao(q) {
     h('ol', { type: 'A' }, alts.map(([t, v], i) => { const certa = JSON.stringify(v) === JSON.stringify(q.gabarito);
       return h('li', { style: certa ? 'font-weight:700;color:var(--verde)' : '' }, t, !certa && q.tipo !== 'vf' && exps[i] ? h('div', { class: 'detalhe', style: 'font-weight:400' }, 'Por que não: ', exps[i]) : null); })),
     q.tipo === 'vf' && typeof exps === 'string' && exps ? h('p', { class: 'detalhe' }, exps) : null,
-    q.justificativa ? h('p', { class: 'muted' }, 'Justificativa: ', q.justificativa) : null, q.referencia ? h('p', { class: 'muted' }, 'Material: ', q.referencia) : null,
-    h('p', { class: 'muted' }, `Autor: ${q.autor || '—'} • Revisor: ${q.revisor || '—'} • Versão ${q.versao || 1}`)));
+    q.justificativa ? h('p', { class: 'muted' }, 'Justificativa: ', q.justificativa) : null, q.gabarito === undefined ? h('p', { class: 'detalhe' }, 'Gabarito, justificativa e explicações: restritos à administração.') : null, q.referencia ? h('p', { class: 'muted' }, 'Material: ', q.referencia) : null,
+    h('p', { class: 'muted' }, `Autor: ${q.autor || '—'} • Revisor: ${q.revisor || '—'} • Versão ${q.versao || 1}`)),
+    EU.usuario.papel === 'gerente' ? [h('button', { type: 'button', onclick: () => proporMelhoria('questao', q.codigo, q.enunciado) }, 'Propor melhoria')] : undefined);
 }
 async function verMetodo() {
   const m = await api('GET', '/api/academia/metodo');

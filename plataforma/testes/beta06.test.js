@@ -306,28 +306,39 @@ test('HTTP: sincronização e descansos — permissões (gerente lê, só admin 
   assert.equal((await f2.req('GET', '/api/escala/sincronizacao')).status, 403);
 });
 
-test('HTTP: Academia — editor (gerente edita, não aprova), arquivos com tipo conferido, funcionário só acessa aprovado e aplicável', async () => {
+test('HTTP: Academia — editor (D-A7: administração edita e aprova; gerência consulta sem gabarito e propõe), arquivos com tipo conferido, funcionário só acessa aprovado e aplicável', async () => {
   const a = cliente(); await a.entrar('admin');
   const g = cliente(); await g.entrar('gerente1');
   const carla = cliente(); await carla.entrar('carla');
   const escs = (await g.req('GET', '/api/academia/escolas')).dados;
   assert.equal(escs.length, 9);
   const esc = escs.find(e => e.codigo === 'atendimento');
-  const tr = await g.req('POST', '/api/academia/nos', { escola_id: esc.id, nivel: 'trilha', titulo: '[Trilha HTTP]' });
+  // D-A7 (Academia 1.3): a gerência não cria, edita, vincula, envia arquivo nem muda situação; consulta e propõe melhorias.
+  assert.equal((await g.req('POST', '/api/academia/nos', { escola_id: esc.id, nivel: 'trilha', titulo: '[Trilha HTTP]' })).status, 403);
+  const tr = await a.req('POST', '/api/academia/nos', { escola_id: esc.id, nivel: 'trilha', titulo: '[Trilha HTTP]' });
   assert.equal(tr.status, 200);
-  await g.req('POST', `/api/academia/nos/${tr.dados.id}/status`, { status: 'revisao' });
-  assert.equal((await g.req('POST', `/api/academia/nos/${tr.dados.id}/status`, { status: 'aprovado' })).status, 403);
+  assert.equal((await g.req('POST', `/api/academia/nos/${tr.dados.id}`, { titulo: '[Editado pela gerência]' })).status, 403);
+  assert.equal((await g.req('POST', `/api/academia/nos/${tr.dados.id}/status`, { status: 'revisao' })).status, 403);
+  assert.equal((await a.req('POST', `/api/academia/nos/${tr.dados.id}/status`, { status: 'revisao' })).status, 200);
   assert.equal((await carla.req('GET', '/api/academia/escolas')).status, 403);
-  // Arquivo: PNG verdadeiro aceito; conteúdo que não corresponde ao tipo, recusado.
+  const qs = await g.req('GET', '/api/questoes?modulo=atendimento');
+  assert.equal(qs.status, 200); assert.ok(qs.dados.length > 0);
+  assert.ok(qs.dados.every(q => !('gabarito' in q) && !('justificativa' in q) && !('explicacoes' in q)), 'gerência consulta sem gabarito');
+  assert.ok((await a.req('GET', '/api/questoes?modulo=atendimento')).dados.every(q => 'gabarito' in q), 'administração vê o gabarito');
+  const prop = await g.req('POST', '/api/academia/propostas', { item_tipo: 'no', item_ref: tr.dados.id, texto: 'Sugestão fictícia: detalhar o objetivo da trilha.' });
+  assert.equal(prop.status, 200);
+  // Arquivo: PNG verdadeiro aceito; conteúdo que não corresponde ao tipo, recusado. Gerência não envia arquivos.
   const png = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000000', 'hex');
-  const up = await g.req('POST', '/api/academia/arquivos', { nome: 'figura.png', dataUrl: 'data:image/png;base64,' + png.toString('base64') });
+  assert.equal((await g.req('POST', '/api/academia/arquivos', { nome: 'figura.png', dataUrl: 'data:image/png;base64,' + png.toString('base64') })).status, 403);
+  const up = await a.req('POST', '/api/academia/arquivos', { nome: 'figura.png', dataUrl: 'data:image/png;base64,' + png.toString('base64') });
   assert.equal(up.status, 200);
-  assert.equal((await g.req('POST', '/api/academia/arquivos', { nome: 'falso.png', dataUrl: 'data:image/png;base64,' + Buffer.from('<script>x</script>').toString('base64') })).status, 415);
-  assert.equal((await g.req('POST', '/api/academia/arquivos', { nome: 'x.pdf', dataUrl: 'data:image/png;base64,' + Buffer.from('%PDF-1.4 teste').toString('base64') })).status, 415);
+  assert.equal((await a.req('POST', '/api/academia/arquivos', { nome: 'falso.png', dataUrl: 'data:image/png;base64,' + Buffer.from('<script>x</script>').toString('base64') })).status, 415);
+  assert.equal((await a.req('POST', '/api/academia/arquivos', { nome: 'x.pdf', dataUrl: 'data:image/png;base64,' + Buffer.from('%PDF-1.4 teste').toString('base64') })).status, 415);
   const arq = await g.req('GET', `/api/academia/arquivos/${up.dados.id}`);
   assert.equal(arq.status, 200); assert.equal(arq.headers.get('x-content-type-options'), 'nosniff'); assert.match(arq.headers.get('content-security-policy'), /sandbox/);
   // Material em rascunho com o arquivo: funcionário não acessa.
-  const cont = await g.req('POST', '/api/conteudos', { modulo: 'atendimento', titulo: '[Figura]', tipo: 'foto', arquivo_id: up.dados.id });
+  assert.equal((await g.req('POST', '/api/conteudos', { modulo: 'atendimento', titulo: '[Figura]', tipo: 'foto', arquivo_id: up.dados.id })).status, 403);
+  const cont = await a.req('POST', '/api/conteudos', { modulo: 'atendimento', titulo: '[Figura]', tipo: 'foto', arquivo_id: up.dados.id });
   assert.equal(cont.status, 200);
   assert.equal((await carla.req('GET', `/api/academia/arquivos/${up.dados.id}`)).status, 404);
   assert.equal((await carla.req('GET', `/api/meu/conteudos/${cont.dados.id}`)).status, 404);
@@ -345,7 +356,8 @@ test('HTTP: Academia — editor (gerente edita, não aprova), arquivos com tipo 
   // Importação pela API: prévia não grava.
   const modelo = (await g.req('GET', '/api/academia/importacao/modelo')).dados;
   const antes = db().prepare('SELECT COUNT(*) n FROM acad_nos').get().n;
-  const pv = await g.req('POST', '/api/academia/importacao', { dados: modelo });
+  assert.equal((await g.req('POST', '/api/academia/importacao', { dados: modelo })).status, 403, 'importação /1 é da administração');
+  const pv = await a.req('POST', '/api/academia/importacao', { dados: modelo });
   assert.ok(pv.dados.valido && !pv.dados.aplicado); assert.equal(db().prepare('SELECT COUNT(*) n FROM acad_nos').get().n, antes);
 });
 

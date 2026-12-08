@@ -31,6 +31,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 /* 3. Estrutura ---------------------------------------------------------- */
 .demo-faixa { background: repeating-linear-gradient(45deg, #fff3d6, #fff3d6 10px, #fdeec4 10px, #fdeec4 20px); color: var(--ouro-escuro); text-align: center; font-size: var(--fonte-p); padding: var(--esp-1) var(--esp-2); }
+.demo-faixa.testes-academia-faixa { background: repeating-linear-gradient(45deg, #ece6f6, #ece6f6 10px, #e2daf1 10px, #e2daf1 20px); color: #4a3a6b; font-weight: 700; }
 .topo { display: flex; flex-wrap: wrap; align-items: center; gap: var(--esp-2) var(--esp-3); padding: var(--esp-2) var(--esp-4); background: var(--papel); border-bottom: 3px solid var(--cor-loja); position: sticky; top: 0; z-index: 5; }
 /* Seletor global de estabelecimento */
 .seletor-loja-caixa { display: flex; align-items: center; gap: var(--esp-2); min-width: 0; }

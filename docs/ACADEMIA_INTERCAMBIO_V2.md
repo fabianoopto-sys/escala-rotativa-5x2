@@ -78,10 +78,11 @@ A ferramenta `plataforma/ferramentas/academia_colisoes.js <base.db>` confere col
 | `versao_base` diferente (houve edição local), item aprovado ou arquivado, código já existente com `versao_base` nula, mudança de posição, pai inexistente, modelo, referência desconhecida | **CONFLITO** (com diff; diff de três vias quando a base é conhecida) |
 | Portão sem liberação, regra nova da matriz, arquivar questão usada em prova finalizada | **BLOQUEAR** |
 | Filhos e vínculos de um item em conflito ou bloqueado | Herdam a mesma situação |
+| Material ou questão **nova** cujos vínculos dependem todos de itens bloqueados ou em conflito | Herda a mesma situação (nada é inserido órfão) |
 
 ## 4. Fluxo
 
-1. **Plano** (gestão: administração ou gerência). Mostra contagens por tipo e por ação, motivos, diferenças campo a campo, o hash do pacote e o **hash do plano**. Nada é gravado.
+1. **Plano** (gestão: administração ou gerência; para a gerência, sem gabaritos nas diferenças). Mostra contagens por tipo e por ação, motivos, diferenças campo a campo, o hash do pacote e o **hash do plano**. Nada é gravado.
 2. **Simulação** (gestão). Aplica tudo dentro de uma transação e **desfaz**. Não cria backup, lote nem auditoria.
 3. **Aplicação** (somente administração). Exige:
    - o hash do plano aprovado;
@@ -119,7 +120,30 @@ A ferramenta `plataforma/ferramentas/academia_colisoes.js <base.db>` confere col
 | `POST /api/academia/v2/lotes/:id/reverter` `{ confirmar: true }` | administração |
 | `GET /api/academia/v2/exportar` | administração |
 | `GET /api/academia/v2/liberacoes` / `POST` `{ item_tipo, identificador, portao, hash_conteudo, justificativa }` | leitura: gestão; registro: administração |
+| `POST /api/academia/v2/liberacoes/lote/previa` `{ pacote, filtros: { escola, curso?, tipo?, portao? } }` | administração |
+| `POST /api/academia/v2/liberacoes/lote` `{ pacote, filtros, itens: [{ tipo, id, hash }], justificativa, confirmar: true }` | administração |
+| `GET /api/academia/v2/liberacoes/lotes`, `GET …/lotes/:id` | administração e gerência |
+| `GET /api/academia/v2/termos`; `POST …/termos/testar` `{ texto }` | administração e gerência |
+| `POST /api/academia/v2/termos` `{ termos }`; `POST …/termos/adicionais` `{ adicionais: [{ termo, categoria, ativo }] }` | administração |
+| `GET`/`POST /api/academia/propostas`; `POST /api/academia/propostas/:id/responder` `{ status, resposta }` | propor: gestão; responder: administração |
 
 **Interface:** Academia › Estrutura › **Atualização pedagógica (v2)**.
 
 O importador antigo (`academia-mundial/1`) continua servindo para criar estruturas **novas**. Agora ele recusa trilhas cuja chave já existe na escola e indica o formato `/2`.
+
+## 6. Preparação da Fase 3
+
+- **Identificação da base:** a exportação traz `informativo.base` (`id` permanente da base, `ambiente`, `esquema`, `versao_app`, `exportado_em`) e preenche `pacote.base_esperada` com o `id`. Ao gerar o plano de um pacote cuja `base_esperada` (UUID) é de outra base, aparece um **aviso**, que não bloqueia.
+- **Liberação em lote (portão editorial):**
+  - **Seleção:** a prévia lista só os itens BLOQUEADOS pelo portão editorial ainda sem liberação, com escola e curso de cada um e a indicação de dependência de item bloqueado. A administração marca os itens um a um.
+  - **Registro:** a gravação recalcula a prévia dentro da transação e recusa (409) se o conteúdo mudou. Cada item recebe uma liberação individual presa ao hash, com `lote_id`.
+  - **Itens fora do lote:** jurídico, institucional e especialista nunca entram em lote.
+- **Termos institucionais:**
+  - a lista base preservada (fundador(es/as), fundação da empresa) mais os termos adicionais por categoria;
+  - o texto que contém um termo ativo leva ao portão institucional, que exige liberação item a item;
+  - para testar um texto: Academia › Estrutura › Atualização pedagógica › Termos institucionais.
+- **Ambiente de testes da Academia:**
+  - **Início:** `iniciar_academia_testes.bat` ou `node servidor.js --academia-testes` (porta 8095).
+  - **Isolamento:** base exclusiva em `plataforma/dados/academia_testes/`, com dados fictícios, que nunca abre como produção nem como demonstração.
+  - **Recriação:** apagar a pasta `dados/academia_testes` inteira e iniciar de novo.
+

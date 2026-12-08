@@ -115,7 +115,7 @@ function listarQuestoes(db, filtros = {}, { comGabarito = false } = {}) {
   for (const k of ['modulo', 'status', 'competencia_id', 'tipo']) if (filtros[k]) { cond.push(`${k} = ?`); args.push(filtros[k]); }
   return db.prepare(`SELECT * FROM questoes ${cond.length ? 'WHERE ' + cond.join(' AND ') : ''} ORDER BY codigo`).all(...args).map(q => {
     const out = { ...q, alternativas: json(q.alternativas, []), gabarito: json(q.gabarito) };
-    if (!comGabarito) { delete out.gabarito; delete out.justificativa; }
+    if (!comGabarito) { delete out.gabarito; delete out.justificativa; delete out.explicacoes; }
     return out;
   });
 }
