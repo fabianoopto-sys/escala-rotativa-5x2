@@ -3,7 +3,7 @@
 // (textContent; nunca innerHTML). Sem HTML, scripts, estilos ou URLs: vídeo e legenda só por arquivo local da biblioteca (acad_arquivos).
 // A política CSP (script-src 'self') não muda. Respostas formativas nunca viram nota certificadora.
 // Componentes: Mundial Cards (cartoes), Mundial Lab (lab), Mundial Challenge (sequência de decisões), Mundial Recall (recuperacao + revisões),
-// Mundial Cinema (video com transcrição obrigatória).
+// Mundial Cinema (video com transcrição obrigatória; sequencia = storyboard/animação nativa com narração de cada quadro).
 const { erro } = require('../http');
 const LAB = require('./lab_regras');
 
@@ -24,7 +24,11 @@ const BLOCOS = {
   lab: { simulador: 'x', orientacao: 't' },
   video: { titulo: 's', arquivo_id: 'a', legenda_arquivo_id: 'a?', transcricao: 't' },
   aviso: { texto: 't' },
+  sequencia: { titulo: 's', quadros: 'q' },
 };
+// Pictogramas nativos da sequência (desenhados pelo próprio código no navegador; o conteúdo só escolhe o nome).
+const VISUAIS = ['loja', 'atendimento', 'conversa', 'lente', 'oculos', 'relogio', 'joia', 'presente', 'caneta', 'casa', 'grafico', 'documento', 'equipe', 'alerta', 'confere', 'calendario'];
+const PLANOS = ['geral', 'medio', 'detalhe'];
 const PERIGOSO = /<\s*\/?\s*(script|iframe|object|embed|style|img|svg|link|meta)\b|javascript\s*:|data\s*:\s*text\/html|\bon[a-z]+\s*=/i;
 
 function texto(v, max, cam, e) {
@@ -67,6 +71,14 @@ function validar(estrutura, { arquivoExiste = () => false } = {}) {
         v.forEach((x, j) => { if (!x || typeof x !== 'object') { e.push(`${c}[${j + 1}]: cartão inválido.`); return; }
           for (const kk of Object.keys(x)) if (!['frente', 'verso'].includes(kk)) e.push(`${c}[${j + 1}]: campo não permitido.`);
           texto(x.frente, LIM.curto, `${c}[${j + 1}].frente`, e); texto(x.verso, LIM.texto, `${c}[${j + 1}].verso`, e); });
+      } else if (t === 'q') {
+        if (!Array.isArray(v) || v.length < 2 || v.length > 20) { e.push(`${c}: de 2 a 20 quadros.`); continue; }
+        v.forEach((x, j) => { if (!x || typeof x !== 'object') { e.push(`${c}[${j + 1}]: quadro inválido.`); return; }
+          for (const kk of Object.keys(x)) if (!['titulo', 'narracao', 'visual', 'plano', 'legenda'].includes(kk)) e.push(`${c}[${j + 1}]: campo não permitido.`);
+          texto(x.titulo, LIM.curto, `${c}[${j + 1}].titulo`, e); texto(x.narracao, LIM.texto, `${c}[${j + 1}].narracao`, e);
+          if (x.legenda != null) texto(x.legenda, LIM.curto, `${c}[${j + 1}].legenda`, e);
+          if (!VISUAIS.includes(x.visual)) e.push(`${c}[${j + 1}].visual: escolha um pictograma da lista (${VISUAIS.join(', ')}).`);
+          if (x.plano != null && !PLANOS.includes(x.plano)) e.push(`${c}[${j + 1}].plano: geral, medio ou detalhe.`); });
       } else if (t === 'x') { if (!LAB.SIMULADORES[v]) e.push(`${c}: simulador desconhecido.`); }
       else if (t === 'a') { if (typeof v !== 'string' || !/^[0-9a-f-]{36}$/i.test(v) || !arquivoExiste(v)) e.push(`${c}: arquivo da biblioteca não encontrado (vídeo e legenda só por arquivo local).`); }
     }
@@ -82,8 +94,9 @@ function componentes(doc) {
   if ((doc?.blocos || []).filter(b => b.tipo === 'decisao').length >= 2) out.push('Mundial Challenge');
   if (tipos.has('recuperacao')) out.push('Mundial Recall');
   if (tipos.has('video')) out.push('Mundial Cinema');
+  if (tipos.has('sequencia')) out.push('Mundial Cinema (storyboard animado)');
   if (tipos.has('pratica')) out.push('Mundial Practice');
   return out;
 }
 
-module.exports = { FORMATO, BLOCOS, LIM, validar, componentes };
+module.exports = { FORMATO, BLOCOS, LIM, VISUAIS, PLANOS, validar, componentes };

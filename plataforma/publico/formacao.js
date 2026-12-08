@@ -5,34 +5,94 @@
 const { api: apiF, h: hF, toast: toastF, erroTexto: errF, dialogo: dlgF, etiqueta: etqF, detalhe: detF, botaoAcao: btnF, tabela: tabF, campo: cmpF, br: brF, opcoes: opcF } = PM;
 
 // ---------- Mundial Lab ----------
-const LAB_TITULOS = { margem: 'Margem e markup', parcelamento: 'Parcelamento', transposicao: 'Transposição de receita (cilindro)', teor_ouro: 'Teor do ouro (quilates e milésimos)' };
-const LAB_CAMPOS = {
-  margem: [['custo', 'Custo (R$)'], ['preco', 'Preço de venda (R$, opcional)'], ['margem_desejada', 'Margem desejada (%, opcional)']],
-  parcelamento: [['valor', 'Valor (R$)'], ['parcelas', 'Parcelas'], ['juros_mensal', 'Juros ao mês (%; 0 = sem juros)']],
-  transposicao: [['esferico', 'Esférico (D)'], ['cilindrico', 'Cilíndrico (D)'], ['eixo', 'Eixo (1 a 180)']],
-  teor_ouro: [['quilates', 'Quilates (k)'], ['milesimos', 'ou milésimos']],
-};
-const LAB_ROTULO = { custo: 'Custo', preco: 'Preço', markup: 'Markup (×)', margem_percentual: 'Margem bruta (%)', lucro_bruto: 'Lucro bruto (R$)', preco_para_margem: 'Preço para a margem desejada (R$)',
-  valor: 'Valor', parcelas: 'Parcelas', juros_mensal_percentual: 'Juros ao mês (%)', parcela: 'Parcela (R$)', total: 'Total pago (R$)', juros_total: 'Juros totais (R$)',
-  equivalente_esferico: 'Equivalente esférico (D)', quilates: 'Quilates', milesimos: 'Milésimos', percentual: 'Ouro na liga (%)', aviso: 'Atenção' };
-const fmtLab = v => typeof v === 'number' ? String(v).replace('.', ',') : typeof v === 'object' && v ? `esf. ${fmtLab(v.esferico)} • cil. ${fmtLab(v.cilindrico)} • eixo ${v.eixo}` : String(v);
-function simuladorLab(id, titulo) {
-  const campos = LAB_CAMPOS[id] || [], saida = hF('div', { class: 'lab-saida', 'aria-live': 'polite' });
-  const ins = Object.fromEntries(campos.map(([k]) => [k, hF('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off' })]));
+// Campos, rótulos, tipo (matemático × demonstrativo), hipóteses e portão vêm do catálogo do servidor (uma única fonte).
+let LAB_CAT = null;
+const catalogoLab = () => (LAB_CAT = LAB_CAT || apiF('GET', '/api/lab/simuladores').catch(e => { LAB_CAT = null; throw e; }));
+const LAB_TIPO = { matematico: ['Simulador matemático', 'azul'], demonstrativo: ['Ferramenta demonstrativa', 'laranja'] };
+const fmtNum = v => typeof v === 'number' ? v.toLocaleString('pt-BR', { maximumFractionDigits: 3 }) : String(v);
+function valorLab(k, v) {
+  if (v === null || v === undefined) return '—';
+  if (k === 'transposta' && typeof v === 'object') return `esf. ${fmtNum(v.esferico)} • cil. ${fmtNum(v.cilindrico)} • eixo ${v.eixo}`;
+  if (k === 'classes' && Array.isArray(v)) return hF('ul', { class: 'lista-simples' }, v.map(c => hF('li', {}, `Classe ${c.classe}: ${c.itens} item(ns), ${fmtNum(c.participacao)}% do total`)));
+  if (k === 'itens' && Array.isArray(v)) return hF('div', { class: 'tabela-rolagem' }, hF('table', { class: 'tabela lab-tabela' }, hF('thead', {}, hF('tr', {}, ['Item', 'Valor', '%', '% acumulado', 'Classe'].map(t => hF('th', { scope: 'col' }, t)))),
+    hF('tbody', {}, v.map(x => hF('tr', {}, hF('td', {}, x.nome), hF('td', {}, fmtNum(x.valor)), hF('td', {}, fmtNum(x.participacao)), hF('td', {}, fmtNum(x.acumulado)), hF('td', {}, x.classe))))));
+  if (typeof v === 'object') return JSON.stringify(v);
+  return fmtNum(v);
+}
+function formLab(s) {
+  const saida = hF('div', { class: 'lab-saida', 'aria-live': 'polite' }), ins = {};
+  const campos = s.campos.map(c => {
+    const el = c.tipo === 'texto' ? hF('textarea', { rows: 6, spellcheck: false, autocomplete: 'off' })
+      : c.tipo === 'opcao' ? hF('select', {}, c.opcoes.map(([v, t]) => hF('option', { value: v }, t)))
+      : hF('input', { type: 'text', inputmode: 'decimal', autocomplete: 'off' });
+    ins[c.k] = el;
+    return hF('label', { class: `lab-campo${c.tipo === 'texto' ? ' lab-campo-largo' : ''}` }, hF('span', {}, c.rotulo), el);
+  });
   const calcular = async ev => { ev.preventDefault();
     const dados = Object.fromEntries(Object.entries(ins).filter(([, el]) => el.value.trim() !== '').map(([k, el]) => [k, el.value.trim()]));
-    try { const r = await apiF('POST', `/api/lab/${id}`, dados);
-      saida.replaceChildren(hF('dl', { class: 'lab-resultado' }, Object.entries(r.resultado).flatMap(([k, v]) => k === 'original' ? [] : [hF('dt', {}, k === 'transposta' ? 'Receita transposta' : LAB_ROTULO[k] || k), hF('dd', {}, fmtLab(v))])));
+    try { const r = await apiF('POST', `/api/lab/${s.id}`, dados);
+      saida.replaceChildren(hF('dl', { class: 'lab-resultado' }, Object.entries(r.resultado).flatMap(([k, v]) => k === 'original' ? [] : [hF('dt', {}, s.rotulos?.[k] || k), hF('dd', {}, valorLab(k, v))])));
     } catch (e) { saida.replaceChildren(hF('p', { class: 'erro-texto', role: 'alert' }, errF(e))); } };
-  return hF('form', { class: 'lab-form', onsubmit: calcular }, hF('h3', {}, titulo || LAB_TITULOS[id] || id),
-    id === 'transposicao' ? hF('p', { class: 'detalhe' }, 'Conteúdo técnico em validação por profissional habilitado (portão especialista). Exercício de cálculo: a receita é sempre do profissional que a prescreveu.') : null,
-    hF('div', { class: 'grade-form' }, campos.map(([k, r]) => cmpF(r, ins[k]))), hF('div', { class: 'linha-acoes' }, hF('button', { type: 'submit', class: 'primario' }, 'Calcular')), saida);
+  const [tipoTxt, tipoCor] = LAB_TIPO[s.tipo] || ['Simulador', 'neutro'];
+  return hF('form', { class: 'lab-form', onsubmit: calcular }, hF('h3', {}, s.titulo),
+    hF('p', {}, etqF(tipoTxt, tipoCor), ' ', s.portao !== 'editorial' ? etqF(`Em validação (${s.portao === 'especialista' ? 'especialista' : s.portao})`, 'neutro') : null),
+    hF('details', { class: 'lab-hipoteses' }, hF('summary', {}, 'Hipóteses e limites do cálculo'), hF('ul', {}, (s.hipoteses || []).map(t => hF('li', {}, t)))),
+    hF('div', { class: 'grade-form' }, campos), hF('div', { class: 'linha-acoes' }, hF('button', { type: 'submit', class: 'primario' }, 'Calcular')), saida);
+}
+// Usado dentro da aula (bloco "lab"): monta o formulário assim que o catálogo chega.
+function simuladorLab(id) {
+  const caixa = hF('div', { class: 'lab-caixa' }, hF('p', { class: 'muted' }, 'Carregando simulador…'));
+  catalogoLab().then(cat => { const s = cat.find(x => x.id === id); caixa.replaceChildren(s ? formLab(s) : hF('p', { class: 'muted' }, 'Simulador indisponível.')); })
+    .catch(e => caixa.replaceChildren(hF('p', { class: 'erro-texto', role: 'alert' }, errF(e))));
+  return caixa;
 }
 TELAS.lab = async function () {
-  const sims = await apiF('GET', '/api/lab/simuladores');
-  return [hF('h1', {}, 'Mundial Lab'), hF('p', { class: 'muted' }, 'Simuladores para praticar cálculos do dia a dia. Os resultados são educativos: não substituem a tabela de preços, a política comercial nem a orientação de um profissional habilitado.'),
-    ...sims.map(s => hF('section', { class: 'cartao' }, simuladorLab(s.id, s.titulo)))];
+  const sims = await catalogoLab();
+  const grupo = (tipo, titulo, texto) => { const xs = sims.filter(s => s.tipo === tipo); return xs.length ? [hF('h2', {}, titulo), hF('p', { class: 'muted' }, texto), ...xs.map(s => hF('section', { class: 'cartao' }, formLab(s)))] : []; };
+  return [hF('h1', {}, 'Mundial Lab'), hF('p', { class: 'muted' }, 'Simuladores para praticar cálculos e conceitos do dia a dia. Os resultados são educativos: não substituem a tabela de preços, a política comercial, o manual do fabricante nem a orientação de um profissional habilitado.'),
+    ...grupo('matematico', 'Simuladores matemáticos', 'Cálculo exato a partir dos dados informados.'),
+    ...grupo('demonstrativo', 'Ferramentas demonstrativas', 'Modelos simplificados para entender um conceito. Leia as hipóteses: não servem para indicar produto, prometer resultado ou interpretar receita.')];
 };
+
+// ---------- Mundial Cinema: storyboard animado (pictogramas nativos; o conteúdo só escolhe o nome) ----------
+const PICTO = {
+  loja: [['rect', { x: 20, y: 30, width: 80, height: 42 }], ['path', { d: 'M14 30 L24 12 H96 L106 30 Z' }], ['rect', { x: 50, y: 46, width: 20, height: 26 }], ['rect', { x: 28, y: 40, width: 14, height: 12 }], ['rect', { x: 78, y: 40, width: 14, height: 12 }]],
+  atendimento: [['circle', { cx: 40, cy: 26, r: 9 }], ['path', { d: 'M24 68 C24 48 56 48 56 68' }], ['circle', { cx: 82, cy: 26, r: 9 }], ['path', { d: 'M66 68 C66 48 98 48 98 68' }], ['path', { d: 'M54 40 H68', class: 'seq-anim' }]],
+  conversa: [['path', { d: 'M12 14 H64 V44 H34 L24 54 V44 H12 Z' }], ['path', { d: 'M56 34 H108 V64 H96 V74 L86 64 H56 Z', class: 'seq-anim' }]],
+  lente: [['ellipse', { cx: 60, cy: 40, rx: 12, ry: 30 }], ['path', { d: 'M6 22 L48 34 M6 40 H48 M6 58 L48 46' }], ['path', { d: 'M72 34 L112 40 M72 40 H112 M72 46 L112 40', class: 'seq-anim' }]],
+  oculos: [['circle', { cx: 36, cy: 42, r: 18 }], ['circle', { cx: 84, cy: 42, r: 18 }], ['path', { d: 'M54 40 Q60 32 66 40 M18 38 L6 30 M102 38 L114 30' }]],
+  relogio: [['rect', { x: 50, y: 4, width: 20, height: 14 }], ['rect', { x: 50, y: 62, width: 20, height: 14 }], ['circle', { cx: 60, cy: 40, r: 24 }], ['path', { d: 'M60 40 V24', class: 'seq-anim seq-gira' }], ['path', { d: 'M60 40 H72' }]],
+  joia: [['circle', { cx: 60, cy: 50, r: 20 }], ['path', { d: 'M48 26 L54 14 H66 L72 26 L60 36 Z', class: 'seq-anim' }]],
+  presente: [['rect', { x: 26, y: 32, width: 68, height: 40 }], ['rect', { x: 20, y: 22, width: 80, height: 12 }], ['path', { d: 'M60 22 V72 M60 22 C48 6 36 16 60 22 C84 16 72 6 60 22', class: 'seq-anim' }]],
+  caneta: [['path', { d: 'M30 66 L88 12 L100 24 L42 78 Z' }], ['path', { d: 'M30 66 L24 84 L42 78', class: 'seq-anim' }]],
+  casa: [['path', { d: 'M16 40 L60 8 L104 40' }], ['rect', { x: 28, y: 38, width: 64, height: 36 }], ['rect', { x: 52, y: 52, width: 16, height: 22 }]],
+  grafico: [['path', { d: 'M14 8 V72 H110' }], ['rect', { x: 26, y: 48, width: 14, height: 24 }], ['rect', { x: 50, y: 34, width: 14, height: 38 }], ['rect', { x: 74, y: 20, width: 14, height: 52, class: 'seq-anim' }]],
+  documento: [['path', { d: 'M34 6 H76 L90 20 V76 H34 Z' }], ['path', { d: 'M44 30 H80 M44 42 H80 M44 54 H70', class: 'seq-anim' }]],
+  equipe: [['circle', { cx: 30, cy: 30, r: 8 }], ['circle', { cx: 60, cy: 24, r: 9 }], ['circle', { cx: 90, cy: 30, r: 8 }], ['path', { d: 'M16 66 C16 48 44 48 44 66 M44 62 C44 40 76 40 76 62 M76 66 C76 48 104 48 104 66' }]],
+  alerta: [['path', { d: 'M60 8 L108 72 H12 Z' }], ['path', { d: 'M60 30 V50 M60 58 V62', class: 'seq-anim' }]],
+  confere: [['circle', { cx: 60, cy: 40, r: 30 }], ['path', { d: 'M44 40 L56 52 L78 28', class: 'seq-anim' }]],
+  calendario: [['rect', { x: 22, y: 14, width: 76, height: 60 }], ['path', { d: 'M22 30 H98 M40 8 V20 M80 8 V20' }], ['rect', { x: 34, y: 40, width: 12, height: 10, class: 'seq-anim' }], ['rect', { x: 54, y: 40, width: 12, height: 10 }], ['rect', { x: 74, y: 40, width: 12, height: 10 }]],
+};
+function pictograma(nome) {
+  const s = PM.svg;
+  return s('svg', { viewBox: '0 0 120 86', class: 'seq-picto', 'aria-hidden': 'true', focusable: 'false' }, (PICTO[nome] || PICTO.documento).map(([t, a]) => s(t, a)));
+}
+const PLANO_TXT = { geral: 'Plano geral', medio: 'Plano médio', detalhe: 'Detalhe' };
+function sequenciaView(b, aoAvancar) {
+  let atual = 0;
+  const palco = hF('div', { class: 'seq-palco', 'aria-live': 'polite' }), contador = hF('span', { class: 'detalhe' });
+  const ant = hF('button', { type: 'button', onclick: () => ir(atual - 1) }, '◀ Anterior'), prox = hF('button', { type: 'button', class: 'primario', onclick: () => ir(atual + 1) }, 'Próximo ▶');
+  const ir = i => { atual = Math.max(0, Math.min(b.quadros.length - 1, i)); const q = b.quadros[atual];
+    palco.replaceChildren(hF('figure', { class: `seq-quadro seq-${q.plano || 'medio'}` }, pictograma(q.visual),
+      hF('figcaption', {}, hF('strong', {}, q.titulo), q.legenda ? hF('span', { class: 'seq-legenda' }, q.legenda) : null, hF('span', { class: 'detalhe' }, PLANO_TXT[q.plano || 'medio'])),
+      hF('p', { class: 'seq-narracao' }, q.narracao)));
+    contador.textContent = `Quadro ${atual + 1} de ${b.quadros.length}`; ant.disabled = atual === 0; prox.disabled = atual === b.quadros.length - 1;
+    if (atual === b.quadros.length - 1) aoAvancar(); };
+  ir(0);
+  return [hF('h3', {}, b.titulo), hF('p', { class: 'detalhe' }, 'Storyboard animado: não é um vídeo gravado. Avance no seu ritmo; a narração de cada quadro aparece em texto.'), palco,
+    hF('div', { class: 'linha-acoes seq-controles' }, ant, contador, prox),
+    hF('details', {}, hF('summary', {}, 'Transcrição completa'), hF('ol', {}, b.quadros.map(q => hF('li', {}, hF('strong', {}, q.titulo), ' — ', q.narracao))))];
+}
 
 // ---------- Aula Mundial ----------
 function renderAulaMundial(x) {
@@ -66,6 +126,7 @@ function renderAulaMundial(x) {
     video: b => [hF('h3', {}, b.titulo), hF('video', { controls: true, preload: 'metadata', class: 'aula-video', src: `/api/academia/arquivos/${b.arquivo_id}` },
       b.legenda_arquivo_id ? hF('track', { kind: 'captions', srclang: 'pt-BR', label: 'Português', src: `/api/academia/arquivos/${b.legenda_arquivo_id}`, default: true }) : null),
       hF('details', {}, hF('summary', {}, 'Transcrição'), hF('p', {}, b.transcricao))],
+    sequencia: (b, i) => sequenciaView(b, () => avancar(i)),
   };
   const secoes = blocos.map((b, i) => hF('section', { class: `aula-bloco aula-${b.tipo}`, 'data-indice': i }, ...(R[b.tipo] ? R[b.tipo](b, i) : [])));
   const raiz = hF('div', { class: 'aula-mundial' }, hF('div', { class: 'aula-topo' }, progresso, hF('span', { class: 'detalhe' }, `Versão ${x.versao}`)), ...secoes,

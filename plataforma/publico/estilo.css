@@ -712,3 +712,42 @@ textarea.mono { font-family: ui-monospace, Consolas, monospace; font-size: .85re
 @media (max-width: 600px) { .tal-item { grid-template-columns: 1fr; } .lab-resultado { grid-template-columns: 1fr; } .lab-resultado dd { margin-bottom: var(--esp-2); } }
 @media (prefers-reduced-motion: reduce) { .aula-mundial * { transition: none !important; animation: none !important; } }
 .aula-mundial button, .lab-form button { min-height: 44px; }
+
+/* ---------- Academia 2.2 — identidade educacional derivada do manual Mundial (2021) ----------
+   Azul institucional #2A3A7E (Pantone 7687 C) e tom institucional #76724E (Pantone 7497 C); tipografia Merriweather (títulos) e
+   Open Sans (texto), usadas SOMENTE se instaladas no aparelho: nenhuma fonte externa é carregada (CSP inalterada).
+   As cores das lojas (Loja 1, Loja 2, Consolidado) e as cores de alerta não são substituídas. Contraste conferido:
+   azul sobre papel 10,3:1; oliva sobre papel 4,8:1 (texto); oliva sobre o fundo creme 4,4:1 → oliva só em bordas e ícones fora do papel. */
+:root { --acad-azul: #2A3A7E; --acad-azul-claro: #e9ecf6; --acad-oliva: #76724E; --acad-oliva-claro: #f1f0e8;
+  --acad-titulo: Merriweather, Georgia, "Times New Roman", serif; --acad-texto: "Open Sans", "Segoe UI", Roboto, Arial, sans-serif; }
+.aula-mundial, .lab-form, .seq-palco { font-family: var(--acad-texto); }
+.aula-mundial h3, .lab-form h3, #conteudo .acad-titulo { font-family: var(--acad-titulo); color: var(--acad-azul); letter-spacing: .005em; }
+.aula-mundial .aula-bloco { border-left: 4px solid var(--acad-azul-claro); }
+.aula-mundial .aula-decisao, .aula-mundial .aula-lab, .aula-mundial .aula-sequencia { border-left-color: var(--acad-azul); }
+.aula-mundial .aula-recuperacao, .aula-mundial .aula-cartoes { border-left-color: var(--acad-oliva); }
+.aula-topo progress { accent-color: var(--acad-azul); }
+.aula-opcao[aria-pressed="true"] { border-color: var(--acad-azul); box-shadow: inset 0 0 0 1px var(--acad-azul); }
+.lab-form { display: grid; gap: var(--esp-2); }
+.lab-campo { display: grid; gap: .25rem; max-width: 420px; }
+.lab-campo-largo { max-width: none; }
+.lab-campo textarea { width: 100%; font-family: ui-monospace, Consolas, monospace; font-size: .9rem; }
+.lab-hipoteses summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--acad-azul); font-weight: 600; }
+.lab-tabela td, .lab-tabela th { white-space: nowrap; }
+.seq-palco { border: 1px solid var(--linha); border-radius: var(--raio-p); background: var(--acad-azul-claro); padding: var(--esp-3); min-height: 220px; }
+.seq-quadro { margin: 0; display: grid; grid-template-columns: minmax(120px, 200px) 1fr; gap: var(--esp-3); align-items: center; animation: seq-entra .45s ease-out; }
+.seq-quadro figcaption { display: grid; gap: .2rem; }
+.seq-legenda { color: var(--acad-azul); font-weight: 600; }
+.seq-narracao { grid-column: 1 / -1; margin: 0; background: var(--papel); border-radius: var(--raio-p); padding: var(--esp-2) var(--esp-3); }
+.seq-picto { width: 100%; height: auto; stroke: var(--acad-azul); fill: none; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; background: var(--papel); border-radius: var(--raio-p); }
+.seq-detalhe .seq-picto { transform: scale(1.06); }
+.seq-picto .seq-anim { stroke: var(--acad-oliva); animation: seq-pulso 2.4s ease-in-out infinite; }
+.seq-picto .seq-gira { transform-origin: 60px 40px; animation: seq-gira 6s linear infinite; }
+.seq-controles { align-items: center; justify-content: space-between; }
+@keyframes seq-entra { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes seq-pulso { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+@keyframes seq-gira { to { transform: rotate(360deg); } }
+@media (max-width: 600px) { .seq-quadro { grid-template-columns: 1fr; } .seq-picto { max-width: 220px; justify-self: center; } .seq-controles button { flex: 1 1 40%; } }
+@media (prefers-reduced-motion: reduce) { .seq-quadro, .seq-picto .seq-anim, .seq-picto .seq-gira { animation: none !important; } }
+.selo-academia { background: var(--acad-azul-claro); color: var(--acad-azul); border: 1px solid #c9d0ea; border-radius: 999px; padding: .1em .6em; font-size: var(--fonte-pp); white-space: nowrap; }
+.selo-curto { display: none; }
+@media (max-width: 700px) { .selo-longo { display: none; } .selo-curto { display: inline; } .selo-academia { font-size: .68rem; padding: .05em .45em; } }

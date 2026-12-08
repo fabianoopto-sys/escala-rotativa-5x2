@@ -1,7 +1,8 @@
 'use strict';
 // Plataforma Mundial — interface administrativa (SPA por hash, sem bibliotecas).
 const { trocar, api, h, br, brHora, toast, erroTexto, dialogo, etiqueta, detalhe, botaoAcao, tabela, campo, opcoes, icone } = PM;
-const VERSAO = '1.1.0-dev.academia21';
+const VERSAO = '1.1.0-dev.academia22';
+const ACADEMIA_HOMOLOGACAO = '2.2'; // selo interno da Academia (homologação); a versão oficial da Plataforma continua 1.0 RC1
 let EU = null, ESTRUTURA = null;
 const raiz = () => document.getElementById('raiz');
 // Equipes de almoço: rótulo visível A/B (valor interno '1'/'2' preservado por compatibilidade com a Escala 5×2).
@@ -114,6 +115,8 @@ async function montar() {
     h('button', { class: 'menu-botao', 'aria-label': 'Abrir menu', 'aria-controls': 'nav', onclick: () => nav.classList.toggle('aberto') }, '☰'),
     h('div', { class: 'marca' }, 'Óticas Mundial', h('small', {}, 'Gestão • Academia • Intelligence • Evolution')),
     h('span', { class: 'selo-versao', title: `Versão candidata ${VERSAO}: homologação, não autorizada para produção` }, '1.0 RC1'),
+    h('span', { class: 'selo-academia', title: `Academia Mundial ${ACADEMIA_HOMOLOGACAO} em homologação (versão técnica ${VERSAO}). A versão oficial da Plataforma Mundial continua 1.0 RC1.` },
+      h('span', { class: 'selo-longo' }, `Academia ${ACADEMIA_HOMOLOGACAO} · homologação`), h('span', { class: 'selo-curto' }, `Acad. ${ACADEMIA_HOMOLOGACAO}`)),
     h('span', { class: 'espaco' }),
     seletorLoja(),
     h('span', { class: 'muted nome-usuario' }, `${EU.usuario.nome}`),
