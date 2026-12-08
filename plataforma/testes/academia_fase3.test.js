@@ -40,7 +40,7 @@ test('ambiente de testes da Academia: base, pasta, backups e porta próprios; me
   const A = await ambiente();
   const { db } = A;
   assert.equal(JSON.parse(db.prepare("SELECT valor FROM config WHERE chave = 'ambiente_base'").get().valor), 'academia_testes');
-  assert.equal(db.prepare('SELECT MAX(versao) v FROM _migracoes').get().v, 14);
+  assert.equal(db.prepare('SELECT MAX(versao) v FROM _migracoes').get().v, 15);
   // Academia igual à de uma implantação real (base canônica construída do mesmo jeito, sem a demonstração).
   const can = path.join(pasta(), 'canonica.db');
   let c = await iniciar({ porta: 0, arquivoBanco: can, demo: false, agendador: false, silencioso: true }); require('../seed/base').carregarBase(c.db, { aprovarDemo: false }); c.parar();
@@ -326,7 +326,7 @@ test('exportação v2 da base de destino: identificação da base, reimportaçã
   const { db, ctx } = A;
   const ex = AX.exportar(db, { usuario: ADMIN });
   assert.match(ex.informativo.base.id, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
-  assert.equal(ex.informativo.base.ambiente, 'academia_testes'); assert.equal(ex.informativo.base.esquema, 14); assert.ok(ex.informativo.base.versao_app);
+  assert.equal(ex.informativo.base.ambiente, 'academia_testes'); assert.equal(ex.informativo.base.esquema, 15); assert.ok(ex.informativo.base.versao_app);
   assert.equal(ex.pacote.base_esperada, ex.informativo.base.id);
   assert.equal(AX.exportar(db).informativo.base.id, ex.informativo.base.id, 'identificação estável');
   assert.equal(ex.nos.length, 151); assert.equal(ex.materiais.length, 60); assert.equal(ex.questoes.length, 124);

@@ -70,6 +70,7 @@ TELAS.academia_estrutura = async function () {
         campo('Critérios de aprovação', criterios), campo('Ordem', ordem),
         ['curso', 'trilha'].includes(n.nivel) ? [campo('Funções aplicáveis (vazio = todas)', funcoes), campo('Obrigatório para', obrig)] : null, campo('Competências relacionadas', comps)),
       n.nivel === 'curso' && admin ? campoPrerequisitos(n) : null,
+      n.nivel === 'curso' && typeof requisitosCurso === 'function' ? h('div', { class: 'linha-acoes' }, h('button', { type: 'button', onclick: () => requisitosCurso(n) }, 'Requisitos de certificação')) : null,
       admin ? h('div', { class: 'linha-acoes' }, h('button', { type: 'button', class: 'primario', onclick: salvar }, 'Salvar nova versão'), filhos.map(f => h('button', { type: 'button', onclick: () => novoNo(n, P, f) }, `+ ${P.niveis[f]}`))) : null, saida,
       h('h3', {}, 'Materiais vinculados'), h('p', { class: 'detalhe' }, 'Cada material mantém sua própria versão e aprovação na biblioteca. Desvincular não apaga o material.'),
       n.materiais.length ? tabela([{ titulo: 'Material', valor: m => h('div', {}, h('strong', {}, m.titulo || '—'), detalhe(m.tipo === 'conteudo' ? `${P.tiposMaterial[m.tipo_conteudo] || m.tipo_conteudo}${m.minutos ? ` • ${m.minutos} min` : ''} • v${m.versao_conteudo}` : `Questão • v${m.versao_questao}`)) },
@@ -354,7 +355,8 @@ function encerrarRegra(r) {
 TELAS.aprender = async function () {
   const [e, ev] = await Promise.all([api('GET', '/api/meu/academia'), api('GET', '/api/evolution/meu').catch(() => null)]);
   const esp = await api('GET', '/api/meu/espelho').catch(() => null);
-  return [h('h1', {}, 'Minha Academia'), h('p', { class: 'lema-discreto' }, 'MISSÃO MUNDIAL — “Juntos Somos Mais Fortes, Unidos Somos Invencíveis”'), cartaoEspelho(esp), ...experienciaView(e, { ev })];
+  const rev = typeof cartaoRevisoes === 'function' ? await cartaoRevisoes() : null;
+  return [h('h1', {}, 'Minha Academia'), h('p', { class: 'lema-discreto' }, 'MISSÃO MUNDIAL — “Juntos Somos Mais Fortes, Unidos Somos Invencíveis”'), cartaoEspelho(esp), ...experienciaView(e, { ev }), rev];
 };
 const MOD_NOME = { atendimento: 'Atendimento', cultura: 'Cultura', etica: 'Ética', vendas: 'Vendas', tecnico: 'Técnico', erp: 'ERP e processos', posvenda: 'Pós-venda', lideranca: 'Liderança' };
 const APLIC = { obrigatorio: ['Obrigatório para você', 'laranja'], recomendado: ['Recomendado para você', 'azul'], opcional: ['Opcional', 'neutro'] };
@@ -401,6 +403,7 @@ function abrirCurso(c, previa) {
   const marcar = async (id, status) => { if (previa) { toast('Pré-visualização: o progresso não é registrado.'); return; } try { await api('POST', '/api/meu/academia/progresso', { no_id: id, status }); toast(status === 'concluida' ? 'Estudo registrado. Continue assim!' : 'Bom estudo!'); d.close(); recarregar(); } catch (e) { toast(erroTexto(e)); } };
   const verMaterial = async m => { if (previa) { toast('Pré-visualização: abra o material pela Academia Mundial.'); return; }
     try { const x = await api('GET', `/api/meu/conteudos/${m.id}`);
+      if (x.estrutura && typeof renderAulaMundial === 'function') { dialogo(x.titulo, renderAulaMundial(x)); return; }
       dialogo(x.titulo, h('div', {}, x.objetivos ? h('p', {}, h('strong', {}, 'Objetivos: '), x.objetivos) : null, x.corpo ? h('pre', { class: 'corpo' }, x.corpo) : null,
         x.url ? h('p', {}, h('a', { href: x.url, target: '_blank', rel: 'noopener noreferrer' }, 'Abrir link externo')) : null,
         x.arquivo ? (x.arquivo.mime.startsWith('image/') ? h('img', { src: `/api/academia/arquivos/${x.arquivo.id}`, alt: x.titulo, style: 'max-width:100%' }) : h('p', {}, h('a', { href: `/api/academia/arquivos/${x.arquivo.id}`, target: '_blank', rel: 'noopener' }, `Abrir ${x.arquivo.nome}`))) : null,
@@ -408,11 +411,12 @@ function abrirCurso(c, previa) {
   const d = dialogo(c.titulo, h('div', {}, c.objetivos ? h('p', {}, h('strong', {}, 'Objetivos: '), c.objetivos) : null, c.criterios ? h('p', { class: 'detalhe' }, `Critérios de aprovação: ${c.criterios}`) : null,
     h('ol', { class: 'aula-lista' }, c.aulas.map(a => h('li', { class: a.concluida ? 'feita' : '' }, h('span', { class: 'aula-titulo' }, h('strong', {}, a.titulo), a.carga_min ? detalhe(`${a.carga_min} min`) : null),
       a.materiais.map(m => botaoAcao(`Abrir: ${m.titulo}`, () => verMaterial(m))),
-      a.concluida ? etiqueta('Estudada', 'verde') : botaoAcao('Marcar como estudada', () => marcar(a.id, 'concluida')),
+      a.concluida ? [etiqueta('Estudada', 'verde'), !previa && typeof programarRevisoes === 'function' ? botaoAcao('Programar revisões', () => programarRevisoes(a)) : null] : botaoAcao('Marcar como estudada', () => marcar(a.id, 'concluida')),
       a.atividades.length ? h('div', { class: 'detalhe', style: 'flex-basis:100%' }, `Atividades: ${a.atividades.map(x => x.titulo + (x.concluida ? ' (feita)' : '')).join('; ')}`) : null))),
     c.avaliacoes.length ? h('p', { class: 'detalhe' }, `Avaliações do curso: ${c.avaliacoes.map(v => v.titulo).join('; ')} — aplicadas e corrigidas pela equipe (não automáticas).`) : null,
     c.certificacao ? h('p', { class: 'detalhe' }, `Certificação: ${c.certificacao.titulo}. Emitida somente pela administração após aprovação.`) : null,
     h('p', { class: 'detalhe' }, 'Marcar como estudada registra o seu estudo; não conclui treinamentos nem altera seu nível de competência.'),
+    !previa && typeof minhaSituacaoCurso === 'function' ? h('div', { class: 'linha-acoes' }, botaoAcao('Minha situação e matrícula', () => minhaSituacaoCurso(c))) : null,
     !previa && typeof dialogoReflexao === 'function' ? h('div', { class: 'linha-acoes' }, botaoAcao('Reflexão rápida (opcional)', () => dialogoReflexao({ momento: 'apos_conteudo', referencia: 'curso:' + c.id + ':' + PM.hojeLocal() }))) : null));
 }
 

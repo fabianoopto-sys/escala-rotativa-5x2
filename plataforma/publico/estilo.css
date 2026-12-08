@@ -680,3 +680,35 @@ button.link { background: none; border: 0; padding: .2rem 0; min-height: 44px; c
 .v2-diff dd { margin: 0; overflow-wrap: anywhere; }
 .v2-resolucao { display: inline-flex; align-items: center; gap: .4rem; min-height: 44px; }
 @media (max-width: 640px) { .v2-diff { grid-template-columns: 1fr; } }
+
+/* ---------- Academia 2.1: Aula Mundial, Mundial Lab, Meus Talentos ---------- */
+.aula-mundial { display: grid; gap: var(--esp-3); max-width: 760px; }
+.aula-topo { display: flex; align-items: center; gap: var(--esp-3); }
+.aula-topo progress { flex: 1; height: 10px; accent-color: var(--ouro-escuro); }
+.aula-bloco { border: 1px solid var(--linha); border-radius: var(--raio-p); padding: var(--esp-3) var(--esp-4); background: var(--papel); overflow-wrap: anywhere; }
+.aula-bloco h3 { margin-top: 0; }
+.aula-intro { font-size: 1.05rem; }
+.aula-aviso { padding: var(--esp-2) var(--esp-3); border-left: 4px solid var(--ouro-escuro); background: #fff7e6; border-radius: var(--raio-p); }
+.aula-opcoes { display: grid; gap: var(--esp-2); }
+.aula-opcao { justify-content: flex-start; text-align: left; white-space: normal; min-height: 48px; padding: .6em 1em; line-height: 1.35; }
+.aula-opcao[aria-pressed="true"] { border-color: var(--ouro-escuro); box-shadow: inset 0 0 0 1px var(--ouro-escuro); }
+.aula-feedback:empty { display: none; }
+.aula-criterios { list-style: none; padding: 0; }
+.aula-cartoes { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--esp-2); }
+.aula-cartao { border: 1px solid var(--linha-forte); border-radius: var(--raio-p); padding: var(--esp-3); display: grid; gap: var(--esp-2); align-content: start; }
+.aula-cartao .cartao-frente { font-weight: 600; margin: 0; }
+.aula-video { width: 100%; max-height: 60vh; background: #000; border-radius: var(--raio-p); }
+.aula-bloco details > summary, .tal-grupo legend { cursor: pointer; min-height: var(--alvo); display: flex; align-items: center; font-weight: 600; }
+.lab-form h3 { margin-top: 0; }
+.lab-resultado { display: grid; grid-template-columns: max-content 1fr; gap: var(--esp-1) var(--esp-3); margin: var(--esp-3) 0 0; }
+.lab-resultado dt { color: var(--tinta-suave, #555); } .lab-resultado dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.erro-texto { color: var(--vermelho); }
+.aviso-privacidade { padding: var(--esp-3) var(--esp-4); border-radius: var(--raio-p); background: var(--fundo-verde, #eef8f1); border: 1px solid #bfe0cb; }
+.tal-grupo { border: 1px solid var(--linha); border-radius: var(--raio-p); padding: var(--esp-2) var(--esp-3); margin: 0 0 var(--esp-3); min-width: 0; }
+.tal-item { display: grid; grid-template-columns: minmax(0, 1fr) minmax(160px, 260px); gap: var(--esp-2); align-items: center; padding: var(--esp-1) 0; }
+.tal-reflexao { margin-bottom: var(--esp-3); }
+.opcao-check { display: inline-flex; align-items: center; gap: var(--esp-2); min-height: var(--alvo); margin-right: var(--esp-3); }
+textarea.mono { font-family: ui-monospace, Consolas, monospace; font-size: .85rem; }
+@media (max-width: 600px) { .tal-item { grid-template-columns: 1fr; } .lab-resultado { grid-template-columns: 1fr; } .lab-resultado dd { margin-bottom: var(--esp-2); } }
+@media (prefers-reduced-motion: reduce) { .aula-mundial * { transition: none !important; animation: none !important; } }
+.aula-mundial button, .lab-form button { min-height: 44px; }

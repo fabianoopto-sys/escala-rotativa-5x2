@@ -45,7 +45,7 @@ test('anônimo: nenhuma rota protegida responde com sucesso', async () => {
 
 test('funcionário: só acessa as próprias rotas e as de leitura comum (menor privilégio)', async () => {
   const f = cliente(); await f.entrar('carla', SENHAS_DEMO.carla);
-  const permitidas = /^\/api\/(meu\/|eu|senha$|logout$|estrutura$|feriados$|periodos-criticos$|competencias$|academia\/(modulos|checklist-atendimento|metodo|arquivos\/x0)$|estilos\/questionario$|evolution\/(coletivo|meu)$)/;
+  const permitidas = /^\/api\/(meu\/|eu|senha$|logout$|estrutura$|feriados$|periodos-criticos$|competencias$|academia\/(modulos|checklist-atendimento|metodo|arquivos\/x0)$|estilos\/questionario$|evolution\/(coletivo|meu)$|lab\/)/; // lab: só cálculo, sem dados pessoais
   const falhas = [];
   for (const r of rotas()) {
     if (PUBLICAS.includes(r.url) || permitidas.test(r.url) || r.url.startsWith('/api/quiosque/')) continue;

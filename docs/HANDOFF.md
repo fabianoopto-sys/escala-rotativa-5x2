@@ -2,6 +2,10 @@
 
 Para continuar o trabalho em uma nova sessão. Histórico completo da escala: `../HANDOFF.md`.
 
+- **Academia 2.1 (08/12/2026):** a branch local `academia-2.1-homologacao-integrada` (a partir de `37c747a`) traz Mundial Talentos, Fase 4 (matrícula, prática, requisitos, proposta de certificação) e Fase 5 (Aula Mundial, Mundial Lab, revisões). Esquema 15. Ver `ACADEMIA_2.1_FASES_4_5.md`.
+  - **Não migre** bases reais nem a da homologação RC1 com essa branch.
+  - Ambiente de testes da Academia: `node servidor.js --academia-testes` (porta 8095). Uma base de testes aberta pela 2.1 passa a ter o esquema 15.
+  - O conteúdo revisado e o pacote de retorno ficam **fora do repositório**: pasta `Aplicações Loja/Academia Mundial/` (`ACADEMIA_MUNDIAL_RETORNO_INTEGRADO_2.1.zip`).
 - **Academia 1.3 (07/12/2026):** a branch local `academia-1.3-fundamentos` traz as Fases 0–2: identidade permanente e o intercâmbio `academia-mundial/2`. Ver `ACADEMIA_1.3_DECISOES.md`, `ACADEMIA_INTERCAMBIO_V2.md` e `STATUS.md` (fase 23).
   - **Não migre** as bases da homologação RC1 com essa branch: a base migrada não abre na RC1.
   - Fases 3–6 e a carga pedagógica dependem de autorização.

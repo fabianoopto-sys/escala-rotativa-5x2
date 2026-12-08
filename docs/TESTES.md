@@ -78,3 +78,27 @@ Bateria completa com `--navegadores`:
 - no máximo 3 faixas (2 em toque) e "+N" para o excesso;
 - corrige blocos sobrepostos que já ocorriam na RC1 com muitas atividades simultâneas;
 - 0 sobreposições em 1366, 800, 1024 (toque) e 390 px.
+
+## Branch `academia-2.1-homologacao-integrada` (08/12/2026)
+
+Bateria completa com `--navegadores`:
+
+- **Node:** 213/213. Inclui `talentos_fase4.test.js`: Talentos T01–T13, T17 e T18; Fase 4; Fase 5 com XSS e Lab; intercâmbio com `estrutura`.
+- **Escala:** 48/48 e 29/29; verificações da escala aprovadas.
+- **Plataforma e2e:** 207/207. As 4 verificações a mais são as telas novas do menu (Meus Talentos, Mundial Lab, Propostas de certificação), percorridas automaticamente.
+- **UX:** 693 telas e diálogos, 0 problemas.
+- **Navegadores:** os 5 (Chromium 159, Chrome 158, Edge 158, Firefox 159, WebKit 27.2), com e2e 207/207 e UX 693/0 em cada um.
+
+**Telas novas:** verificação dedicada com Playwright (fora do repositório, em servidor descartável com dados fictícios). Resultado: 52/52 em Chromium, Firefox e WebKit, em 390, 800 e 1366 px. A verificação cobre:
+
+- aula exibida em blocos;
+- marcação mostrada como texto literal;
+- feedback das decisões;
+- cartões;
+- Lab dentro da aula;
+- alvos de toque ≥ 44 px;
+- retomada da aula;
+- Talentos (aviso de voluntariedade, gerência vê só o compartilhado, avaliador sem acesso);
+- 0 erros de console e 0 violações de CSP.
+
+**Não executado:** aparelhos físicos (Samsung A9/A9+, iPhone/iPad).

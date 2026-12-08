@@ -1,5 +1,57 @@
 # Changelog — Escala Rotativa 5×2
 
+## Plataforma Mundial `1.1.0-dev.academia21` — Academia 2.1: Talentos, Fases 4 e 5 — 08/12/2026 (branch local `academia-2.1-homologacao-integrada`, não publicada)
+
+Desenvolvimento integrado para homologação. Não houve carga pedagógica real nem aprovação simulada. RC1, Escala e Mundial Alertas não foram alterados. Detalhes em `docs/ACADEMIA_2.1_FASES_4_5.md`.
+
+- **Migração 015 (aditiva; a base migrada não abre na RC1):**
+  - Talentos;
+  - matrículas, registros de atividade, práticas, requisitos de certificação e propostas de certificação;
+  - coluna `estrutura` em `conteudos`;
+  - revisões espaçadas.
+- **Mundial Talentos:**
+  - **Instrumento:** o instrumento 1.6 foi transcrito sem alterações. Só vale depois da aprovação administrativa.
+  - **Participação e respostas:**
+    - a participação é voluntária;
+    - cada resposta é versionada e não se altera depois de gravada;
+    - não há pontuação nem diagnóstico.
+  - **Privacidade:**
+    - as reflexões são sempre privadas;
+    - o titular decide o que compartilhar e pode revogar;
+    - a liderança só vê o que foi compartilhado e só comenta um PDI compartilhado.
+  - **Limite de uso:** os dados não entram em salário, disciplina, promoção, desligamento, IEM ou certificação.
+- **Fase 4:**
+  - **Matrícula:** registra a versão do curso.
+  - **Retomada formativa:** a pessoa continua de onde parou e é avisada quando a versão do material mudou.
+  - **Prática supervisionada:** rubrica 0/1/2/P/NA, em que P fica pendente e não vale zero.
+  - **Requisitos de certificação:** são versionados e só valem depois da aprovação administrativa.
+  - **Estado da pessoa no curso:** estudo, avaliação, prática e apto aparecem separados.
+  - **Proposta de certificação:**
+    - o fluxo é proposta → conferência por outra pessoa → emissão (idempotente) ou recusa justificada;
+    - não altera salário, promoção ou a classificação Júnior/Pleno/Sênior.
+  - **Mundial Recall:** revisões espaçadas nos dias 1, 3, 7, 15 e 30.
+- **Fase 5:**
+  - **Aula Mundial (`aula-mundial/1`):**
+    - é composta por blocos validados no servidor;
+    - o servidor rejeita marcação, scripts, URLs e chaves desconhecidas;
+    - a aula é exibida só como texto;
+    - um vídeo só pode vir da biblioteca local e exige transcrição.
+  - **Mundial Lab:** simuladores de margem, parcelamento, transposição e teor de ouro.
+  - **CSP:** a política `script-src 'self'` não mudou.
+- **Intercâmbio v2:**
+  - o material aceita `estrutura`, que é validada na importação;
+  - o hash dos materiais sem estrutura não mudou;
+  - a reversão restaura a estrutura anterior.
+- **Interface:**
+  - **Funcionário:** "Meus Talentos" e "Mundial Lab".
+  - **Gestão:**
+    - "Propostas de certificação";
+    - cartões de formação e Talentos na ficha do funcionário;
+    - editor de requisitos do curso.
+  - **Botões:** 44 px dentro das aulas e do Lab.
+- **Testes:** novo `talentos_fase4.test.js` (4 testes); `academia_fase3` atualizado para o esquema 15; o teste de menor privilégio passa a aceitar `lab/`.
+- **Resultado:** Node 213/213 • e2e 207/207 e UX 693/0 nos 5 navegadores • Escala 48/48 e 29/29.
+
 ## Plataforma Mundial `1.1.0-dev.academia13` — preparação da Fase 3 — 07/12/2026 (branch local `academia-1.3-fundamentos`, não publicada)
 
 Ambiente de homologação pedagógica e itens técnicos residuais autorizados. Sem carga pedagógica real; Fases 4–6 não iniciadas; RC1, Escala e Mundial Alertas inalterados.

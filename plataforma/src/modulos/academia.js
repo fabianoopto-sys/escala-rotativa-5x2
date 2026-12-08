@@ -90,6 +90,9 @@ function salvarConteudo(db, dados, usuario) {
   if (dados.arquivo_id && !db.prepare('SELECT 1 FROM acad_arquivos WHERE id = ?').get(dados.arquivo_id)) e.push('Arquivo não encontrado.');
   if (dados.minutos != null && dados.minutos !== '' && !(Number.isInteger(Number(dados.minutos)) && Number(dados.minutos) > 0 && Number(dados.minutos) <= 6000)) e.push('Carga horária em minutos inteiros (1 a 6000).');
   if (e.length) throw erro(422, 'Conteúdo inválido.', { erros: e });
+  // Aula Mundial (Fase 5): estrutura em blocos validada no servidor; undefined = mantém, null/'' = remove.
+  const estrutura = dados.estrutura === undefined ? undefined : (dados.estrutura === null || dados.estrutura === '' ? null
+    : JSON.stringify(require('./aula_mundial').validar(dados.estrutura, { arquivoExiste: id => !!db.prepare('SELECT 1 FROM acad_arquivos WHERE id = ?').get(id) })));
   const t = agora();
   return transacao(db, () => {
     if (dados.id) {
@@ -99,12 +102,14 @@ function salvarConteudo(db, dados, usuario) {
       db.prepare(`UPDATE conteudos SET modulo=?, competencia_id=?, titulo=?, tipo=?, corpo=?, url=?, dificuldade=?, funcoes=?, minutos=?, arquivo_id=?, objetivos=?, referencias=?, versao=versao+1, status=CASE WHEN status='aprovado' THEN 'revisao' ELSE status END, atualizado_em=? WHERE id=?`)
         .run(dados.modulo, dados.competencia_id || null, dados.titulo, dados.tipo, dados.corpo || null, dados.url || null, Number(dados.dificuldade || 1), JSON.stringify(dados.funcoes || []), dados.minutos ? Number(dados.minutos) : null,
           dados.arquivo_id === undefined ? atual.arquivo_id : (dados.arquivo_id || null), dados.objetivos ?? atual.objetivos ?? null, dados.referencias ?? atual.referencias ?? null, t, dados.id);
+      if (estrutura !== undefined) db.prepare('UPDATE conteudos SET estrutura = ? WHERE id = ?').run(estrutura, dados.id);
       return { id: dados.id, voltouParaRevisao: atual.status === 'aprovado' };
     }
     const id = novoId();
     db.prepare(`INSERT INTO conteudos (id, codigo, modulo, competencia_id, titulo, tipo, corpo, url, dificuldade, funcoes, minutos, arquivo_id, objetivos, referencias, autor, status, criado_em, atualizado_em) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'rascunho', ?, ?)`)
       .run(id, require('./academia_identidade').proximoCodigoMaterial(db, dados.modulo), dados.modulo, dados.competencia_id || null, dados.titulo, dados.tipo, dados.corpo || null, dados.url || null, Number(dados.dificuldade || 1), JSON.stringify(dados.funcoes || []), dados.minutos ? Number(dados.minutos) : null,
         dados.arquivo_id || null, dados.objetivos || null, dados.referencias || null, dados.autor || usuario?.nome || 'Sistema', t, t);
+    if (estrutura) db.prepare('UPDATE conteudos SET estrutura = ? WHERE id = ?').run(estrutura, id);
     return { id, codigo: db.prepare('SELECT codigo FROM conteudos WHERE id = ?').get(id).codigo };
   });
 }

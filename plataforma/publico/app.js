@@ -1,7 +1,7 @@
 'use strict';
 // Plataforma Mundial — interface administrativa (SPA por hash, sem bibliotecas).
 const { trocar, api, h, br, brHora, toast, erroTexto, dialogo, etiqueta, detalhe, botaoAcao, tabela, campo, opcoes, icone } = PM;
-const VERSAO = '1.1.0-dev.academia13';
+const VERSAO = '1.1.0-dev.academia21';
 let EU = null, ESTRUTURA = null;
 const raiz = () => document.getElementById('raiz');
 // Equipes de almoço: rótulo visível A/B (valor interno '1'/'2' preservado por compatibilidade com a Escala 5×2).
@@ -33,6 +33,8 @@ const MENU = [
   { id: 'meu', titulo: 'Meu passaporte', papeis: ['funcionario'] },
   { id: 'aprender', titulo: 'Minha Academia', papeis: ['funcionario'] },
   { id: 'espelho', titulo: 'Meu Espelho Profissional', papeis: ['funcionario'] },
+  { id: 'talentos', titulo: 'Meus Talentos', papeis: ['funcionario'] },
+  { id: 'lab', titulo: 'Mundial Lab', papeis: ['funcionario'] },
   { grupo: 'Mundial Gestão', dica: 'Organização e eficiência' },
   { id: 'painel', titulo: 'Painel', papeis: ['admin', 'gerente', 'avaliador'] },
   { id: 'alertas', titulo: 'Central de alertas', papeis: ['admin', 'gerente'] },
@@ -47,6 +49,8 @@ const MENU = [
   { id: 'treinamentos', titulo: 'Central de treinamentos', papeis: ['admin', 'gerente'] },
   { id: 'agenda', titulo: 'Agenda Mundial', papeis: ['admin', 'gerente'] },
   { id: 'certificados', titulo: 'Certificados', papeis: ['admin', 'gerente'] },
+  { id: 'cert_propostas', titulo: 'Propostas de certificação', papeis: ['admin', 'gerente'] },
+  { id: 'lab', titulo: 'Mundial Lab', papeis: ['admin', 'gerente', 'avaliador'] },
   { grupo: 'Mundial Intelligence', dica: 'Análise e inteligência gerencial' },
   { id: 'competencias', titulo: 'Matriz de competências', papeis: ['admin', 'gerente'] },
   { id: 'desenvolvimento', titulo: 'Desenvolvimento profissional', papeis: ['admin', 'gerente'] },
@@ -725,7 +729,9 @@ async function telaFuncionario(id) {
     h('div', { class: 'linha-acoes' }, h('button', { onclick: () => avaliacaoObservada(f, 'pratica') }, 'Avaliação prática (checklist)'), gestor ? h('button', { onclick: () => avaliacaoObservada(f, 'gerencia') }, 'Avaliação da gerência') : null,
       gestor ? h('a', { class: 'botao', href: `#desenvolvimento?funcionario=${f.id}` }, 'Espelho profissional') : null,
       h('button', { onclick: () => registrarNivel(f) }, 'Registrar nível de competência'))));
+  const cForm = typeof cartaoFormacaoLideranca === 'function' ? await cartaoFormacaoLideranca(f) : null; if (cForm) blocos.push(cForm);
   if (!gestor) return blocos;
+  const cTal = typeof cartaoTalentosLideranca === 'function' ? await cartaoTalentosLideranca(f) : null; if (cTal) blocos.push(cTal);
   const [comp, situ, plano, carreira, acomp] = await Promise.all([api('GET', `/api/funcionarios/${id}/competencias`), api('GET', `/api/ferias/funcionario/${id}`), api('GET', `/api/funcionarios/${id}/plano`),
     api('GET', `/api/funcionarios/${id}/carreira`).catch(() => null), api('GET', `/api/funcionarios/${id}/acompanhamentos`)]);
   blocos.push(h('div', { class: 'cartao' }, h('h2', {}, 'Competências'),

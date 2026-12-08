@@ -26,7 +26,7 @@ const CAMPOS = {
   topo: ['formato', 'pacote', 'nos', 'materiais', 'questoes', 'matriz', 'arquivar', 'informativo', 'observacao'],
   pacote: ['id', 'versao', 'gerado_em', 'autor', 'base_esperada', 'descricao'],
   no: ['chave', 'pai', 'escola', 'nivel', 'versao_base', 'mesclar', 'titulo', 'descricao', 'objetivos', 'criterios', 'carga_min', 'ordem', 'funcoes', 'competencias', 'prerequisitos', 'obrigatoria_para', 'modelo', 'portao', 'origem_ref', 'observacao'],
-  material: ['codigo', 'localizar', 'versao_base', 'mesclar', 'modulo', 'tipo', 'titulo', 'corpo', 'url', 'minutos', 'dificuldade', 'competencia', 'objetivos', 'referencias', 'funcoes', 'vinculos', 'portao', 'origem_ref', 'observacao'],
+  material: ['codigo', 'localizar', 'versao_base', 'mesclar', 'modulo', 'tipo', 'titulo', 'corpo', 'url', 'minutos', 'dificuldade', 'competencia', 'objetivos', 'referencias', 'funcoes', 'estrutura', 'vinculos', 'portao', 'origem_ref', 'observacao'],
   questao: ['codigo', 'versao_base', 'mesclar', 'banco', 'tipo', 'dificuldade', 'competencia', 'subcompetencia', 'enunciado', 'alternativas', 'gabarito', 'justificativa', 'explicacoes', 'objetivo', 'referencia', 'vinculos', 'portao', 'origem_ref', 'observacao'],
   matriz: ['escola', 'no', 'funcao', 'loja', 'aplicacao', 'vigencia_inicio', 'justificativa', 'origem_ref', 'observacao'],
   arquivar: ['tipo', 'chave', 'codigo', 'no', 'versao_base', 'motivo', 'origem_ref'],
@@ -34,7 +34,7 @@ const CAMPOS = {
 // Campos de CONTEÚDO (entram no hash canônico e na comparação). Estrutura (pai, nível, escola, modelo) é conferida à parte.
 const CONTEUDO = {
   no: ['titulo', 'descricao', 'objetivos', 'criterios', 'carga_min', 'ordem', 'funcoes', 'competencias', 'prerequisitos', 'obrigatoria_para'],
-  material: ['modulo', 'tipo', 'titulo', 'corpo', 'url', 'minutos', 'dificuldade', 'competencia', 'objetivos', 'referencias', 'funcoes'],
+  material: ['modulo', 'tipo', 'titulo', 'corpo', 'url', 'minutos', 'dificuldade', 'competencia', 'objetivos', 'referencias', 'funcoes', 'estrutura'],
   questao: ['banco', 'tipo', 'dificuldade', 'competencia', 'subcompetencia', 'enunciado', 'alternativas', 'gabarito', 'justificativa', 'explicacoes', 'objetivo', 'referencia'],
 };
 const LISTAS_NO = ['funcoes', 'competencias', 'prerequisitos', 'obrigatoria_para'];
@@ -50,7 +50,8 @@ function norm(v) {
 }
 const canon = v => JSON.stringify(norm(v));
 const sha = s => crypto.createHash('sha256').update(s).digest('hex');
-const hashConteudo = (tipo, obj) => sha(canon(Object.fromEntries(CONTEUDO[tipo].map(k => [k, ordenarListas(tipo, k, obj[k])]))));
+// Aula Mundial (2.1): "estrutura" só entra no hash quando existe — materiais sem estrutura mantêm o hash anterior (liberações continuam válidas).
+const hashConteudo = (tipo, obj) => sha(canon(Object.fromEntries(CONTEUDO[tipo].filter(k => !(k === 'estrutura' && obj[k] == null)).map(k => [k, ordenarListas(tipo, k, obj[k])]))));
 // Listas sem ordem semântica (funções, competências, pré-requisitos) são comparadas ordenadas; alternativas/explicações mantêm a ordem.
 function ordenarListas(tipo, k, v) {
   if (v == null) return (tipo === 'no' && LISTAS_NO.includes(k)) || (tipo === 'material' && k === 'funcoes') ? [] : null;
@@ -95,7 +96,7 @@ function noV2(D, n) {
 function materialV2(D, c, vinculos) {
   return { codigo: c.codigo, versao_base: c.versao, modulo: c.modulo, tipo: c.tipo, titulo: c.titulo, corpo: c.corpo, url: c.url, minutos: c.minutos, dificuldade: c.dificuldade,
     competencia: D.compRef(c.competencia_id), objetivos: c.objetivos, referencias: c.referencias, funcoes: json(c.funcoes, []).map(D.funcNome),
-    vinculos: vinculos || [], portao: null };
+    ...(c.estrutura ? { estrutura: json(c.estrutura) } : {}), vinculos: vinculos || [], portao: null };
 }
 function questaoV2(D, q, vinculos) {
   return { codigo: q.codigo, versao_base: q.versao, banco: q.modulo, tipo: q.tipo, dificuldade: q.dificuldade, competencia: D.compRef(q.competencia_id), subcompetencia: q.subcompetencia,
@@ -199,6 +200,8 @@ function validarEsquema(p) {
     if (!listaStr(m.funcoes)) e.push(`${onde}: "funcoes" deve ser uma lista de nomes de função.`);
     for (const k of ['titulo', 'corpo', 'objetivos', 'referencias', 'competencia']) if (!str(m[k], k === 'corpo' ? 200000 : 20000)) e.push(`${onde}: "${k}" deve ser texto.`);
     if (m.vinculos != null && !(Array.isArray(m.vinculos) && m.vinculos.every(v => v && typeof v.no === 'string' && int(v.ordem, 0, 100000)))) e.push(`${onde}: "vinculos" = [{ "no": chave, "ordem": inteiro }].`);
+    // Aula Mundial: blocos validados pelo mesmo validador da plataforma (sem HTML, scripts ou URLs; vídeo só por arquivo local, fora do pacote).
+    if (m.estrutura != null) { try { require('./aula_mundial').validar(m.estrutura); } catch (x) { e.push(`${onde}: estrutura da Aula Mundial inválida — ${(x.detalhes?.erros || [x.message]).slice(0, 5).join(' ')}`); } }
   });
   (p.questoes || []).forEach((q, i) => {
     const onde = `questoes[${i}]${q?.codigo ? ` (${q.codigo})` : ''}`;
@@ -392,7 +395,8 @@ function planejar(db, pacote, { resolucoes = {} } = {}) {
     const semVinc = Object.fromEntries(Object.entries(m).filter(([k, v]) => v !== undefined && !['vinculos', 'localizar', 'codigo'].includes(k)));
     const prop = m.mesclar && atualV2 ? { ...atualV2, ...semVinc }
       : { modulo: m.modulo ?? atualV2?.modulo ?? null, tipo: m.tipo, titulo: m.titulo ?? m.localizar?.titulo, corpo: m.corpo ?? null, url: m.url ?? null, minutos: m.minutos ?? null, dificuldade: m.dificuldade ?? 1,
-        competencia: m.competencia ?? null, objetivos: m.objetivos ?? null, referencias: m.referencias ?? null, funcoes: m.funcoes || [] };
+        competencia: m.competencia ?? null, objetivos: m.objetivos ?? null, referencias: m.referencias ?? null, funcoes: m.funcoes || [], estrutura: m.estrutura ?? null };
+    if (prop.estrutura != null) { try { prop.estrutura = require('./aula_mundial').validar(prop.estrutura); } catch { prop.estrutura = null; } }
     if (!prop.modulo) { const v0 = (m.vinculos || [])[0]; const esc = v0 ? v0.no.split('/')[0] : null; prop.modulo = esc ? require('./academia_estrutura').ESCOLA_PARA_MODULO[esc] || 'atendimento' : 'atendimento'; }
     it.hash_proposto = hashConteudo('material', prop); it._prop = prop; it._pkg = m; it._atual = atual;
     if (prop.competencia && !D.compId(prop.competencia)) it.motivos.push(`Competência desconhecida: "${prop.competencia}".`);
@@ -602,19 +606,20 @@ function aplicarItens(db, plano, { usuario, loteId, _falharApos = null }) {
     } else if (it.tipo === 'material') {
       const prop = it._prop;
       const v = { modulo: prop.modulo, tipo: prop.tipo, titulo: norm(prop.titulo), corpo: norm(prop.corpo), url: norm(prop.url), minutos: prop.minutos ?? null, dificuldade: prop.dificuldade ?? 1,
-        competencia_id: prop.competencia ? D.compId(prop.competencia) : null, objetivos: norm(prop.objetivos), referencias: norm(prop.referencias), funcoes: lista(prop.funcoes, D.funcId) };
+        competencia_id: prop.competencia ? D.compId(prop.competencia) : null, objetivos: norm(prop.objetivos), referencias: norm(prop.referencias), funcoes: lista(prop.funcoes, D.funcId),
+        estrutura: prop.estrutura ? JSON.stringify(prop.estrutura) : null };
       if (it.acao === 'INSERIR') {
         const id = novoId();
-        db.prepare(`INSERT INTO conteudos (id, codigo, modulo, competencia_id, titulo, tipo, corpo, url, dificuldade, funcoes, minutos, objetivos, referencias, autor, status, criado_em, atualizado_em) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'rascunho', ?, ?)`)
-          .run(id, it.id, v.modulo, v.competencia_id, v.titulo, v.tipo, v.corpo, v.url, v.dificuldade, v.funcoes, v.minutos, v.objetivos, v.referencias, autor, t, t);
+        db.prepare(`INSERT INTO conteudos (id, codigo, modulo, competencia_id, titulo, tipo, corpo, url, dificuldade, funcoes, minutos, objetivos, referencias, estrutura, autor, status, criado_em, atualizado_em) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'rascunho', ?, ?)`)
+          .run(id, it.id, v.modulo, v.competencia_id, v.titulo, v.tipo, v.corpo, v.url, v.dificuldade, v.funcoes, v.minutos, v.objetivos, v.referencias, v.estrutura, autor, t, t);
         db.prepare('INSERT INTO conteudo_versoes (conteudo_id, versao, snapshot, quando, usuario_id, lote_id) VALUES (?,?,?,?,?,?)').run(id, 1, JSON.stringify(db.prepare('SELECT * FROM conteudos WHERE id = ?').get(id)), t, usuario?.id || null, loteId);
         it._atual = { id }; feitos.push({ tipo: 'material', id: it.id, ref: id, acao: 'INSERIR', versao_depois: 1 });
       } else {
         const a = it._atual;
         db.prepare('INSERT INTO conteudo_versoes (conteudo_id, versao, snapshot, quando, usuario_id, lote_id) VALUES (?,?,?,?,?,?)').run(a.id, a.versao, JSON.stringify(a), t, usuario?.id || null, loteId);
-        db.prepare('UPDATE conteudos SET modulo=?, competencia_id=?, titulo=?, tipo=?, corpo=?, url=?, dificuldade=?, funcoes=?, minutos=?, objetivos=?, referencias=?, versao=versao+1, atualizado_em=? WHERE id=?')
-          .run(v.modulo, v.competencia_id, v.titulo, v.tipo, v.corpo, v.url, v.dificuldade, v.funcoes, v.minutos, v.objetivos, v.referencias, t, a.id);
-        feitos.push({ tipo: 'material', id: it.id, ref: a.id, acao: 'ATUALIZAR', versao_antes: a.versao, versao_depois: a.versao + 1, antes: { modulo: a.modulo, competencia_id: a.competencia_id, titulo: a.titulo, tipo: a.tipo, corpo: a.corpo, url: a.url, dificuldade: a.dificuldade, funcoes: a.funcoes, minutos: a.minutos, objetivos: a.objetivos, referencias: a.referencias } });
+        db.prepare('UPDATE conteudos SET modulo=?, competencia_id=?, titulo=?, tipo=?, corpo=?, url=?, dificuldade=?, funcoes=?, minutos=?, objetivos=?, referencias=?, estrutura=?, versao=versao+1, atualizado_em=? WHERE id=?')
+          .run(v.modulo, v.competencia_id, v.titulo, v.tipo, v.corpo, v.url, v.dificuldade, v.funcoes, v.minutos, v.objetivos, v.referencias, v.estrutura, t, a.id);
+        feitos.push({ tipo: 'material', id: it.id, ref: a.id, acao: 'ATUALIZAR', versao_antes: a.versao, versao_depois: a.versao + 1, antes: { modulo: a.modulo, competencia_id: a.competencia_id, titulo: a.titulo, tipo: a.tipo, corpo: a.corpo, url: a.url, dificuldade: a.dificuldade, funcoes: a.funcoes, minutos: a.minutos, objetivos: a.objetivos, referencias: a.referencias, estrutura: a.estrutura ?? null } });
       }
     } else if (it.tipo === 'questao') {
       const p = it._prop;

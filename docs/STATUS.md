@@ -1,6 +1,6 @@
 # STATUS — Projeto Mundial
 
-Atualizado em **07/12/2026**. Branch local: **`v2.36-plataforma`** (RC1 congelada) e **`academia-1.3-fundamentos`** (Academia 1.3, Fases 0–2 e preparação da Fase 3, a partir de `cd062fa`). Nada foi enviado ao GitHub; `main` intocada (site publicado = 2.34).
+Atualizado em **08/12/2026**. Branches locais: **`v2.36-plataforma`** (RC1 congelada), **`academia-1.3-fundamentos`** (Academia 1.3, Fases 0–2 e preparação da Fase 3, a partir de `cd062fa`) e **`academia-2.1-homologacao-integrada`** (Academia 2.1, a partir de `37c747a`). Nada foi enviado ao GitHub; `main` intocada (site publicado = 2.34).
 
 ## Resumo
 
@@ -51,6 +51,12 @@ Atualizado em **07/12/2026**. Branch local: **`v2.36-plataforma`** (RC1 congelad
 - termos institucionais adicionais (RR7);
 - exportação v2 com identificação da base;
 - mapas das 8 lacunas editoriais e do SER MUNDIAL entregues fora do repositório | ✅ Node 209/209 (ver `TESTES.md`). **Sem carga pedagógica real; Fases 4–6 não iniciadas** |
+| 25 | **Academia 2.1 — Talentos, Fase 4 e Fase 5** (08/12/2026, branch `academia-2.1-homologacao-integrada`, versão `1.1.0-dev.academia21`, esquema 15):
+- **Mundial Talentos:** voluntário, versionado, sem pontuação nem diagnóstico; compartilhamento granular e revogável; reflexões sempre privadas;
+- **formação:** matrícula com versão do curso, retomada formativa, prática 0/1/2/P/NA, requisitos aprovados pela administração;
+- **certificação:** proposta → conferência por outra pessoa → emissão;
+- **Aula Mundial** (blocos validados, exibidos só como texto), **Mundial Lab** e **Mundial Recall**; intercâmbio v2 com `estrutura`;
+- ver `ACADEMIA_2.1_FASES_4_5.md`. Conteúdo revisado (34 aulas 2.1, 16 materiais 1.4, revisão das 124 questões) entregue **fora do repositório**, como proposta | ✅ Node 213/213 (ver `TESTES.md`). **Nada aprovado, liberado ou publicado; instrumento Talentos e questões aguardam aprovação humana** |
 | 11 | Homologação | ⏳ Depende do Fabiano: testar a BETA, aprovar conteúdo, informar pendências (ver `PENDENCIAS.md`) |
 
 ## Commits locais (não enviados)

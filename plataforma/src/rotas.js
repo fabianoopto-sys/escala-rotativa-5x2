@@ -29,6 +29,10 @@ const ER = require('./modulos/evolution_regras');
 const conteudoBase = require('../conteudo');
 const AC = require('./modulos/autoconhecimento');
 const ACR = require('./modulos/autoconhecimento_regras');
+const TAL = require('./modulos/talentos');
+const FOR = require('./modulos/formacao');
+const LAB = require('./modulos/lab_regras');
+const AULA = require('./modulos/aula_mundial');
 const path = require('node:path');
 const fs = require('node:fs');
 
@@ -643,12 +647,12 @@ function criarRotas() {
     const id = novoId(); ctx.db.prepare('INSERT INTO solicitacoes_revisao (id, funcionario_id, prova_id, texto, criada_em) VALUES (?,?,?,?,?)').run(id, ctx.usuario.funcionario_id, ctx.corpo.prova_id || null, String(ctx.corpo.texto).slice(0, 2000), agora());
     log(ctx, 'revisao_solicitada', 'funcionario', ctx.usuario.funcionario_id); return { id };
   });
-  r.get('/api/meu/conteudos/:id', FUNC, ctx => { const c = ctx.db.prepare("SELECT id, titulo, tipo, corpo, url, minutos, arquivo_id, objetivos, referencias FROM conteudos WHERE id = ? AND status = 'aprovado'").get(ctx.params.id); if (!c) throw erro(404, 'Conteúdo não disponível.');
+  r.get('/api/meu/conteudos/:id', FUNC, ctx => { const c = ctx.db.prepare("SELECT id, titulo, tipo, corpo, url, minutos, arquivo_id, objetivos, referencias, versao, estrutura FROM conteudos WHERE id = ? AND status = 'aprovado'").get(ctx.params.id); if (!c) throw erro(404, 'Conteúdo não disponível.');
     // Só material da própria trilha (curso aplicável à função) ou indicado no próprio plano ativo (revisão independente RC1).
     const fid = ctx.usuario.funcionario_id, planos = ctx.db.prepare("SELECT itens FROM planos WHERE funcionario_id = ? AND status = 'ativo'").all(fid);
     const noPlano = planos.some(p => json(p.itens, []).some(i => [...(i.materiais || []), ...(i.exercicios || [])].some(m => m.id === c.id)));
     if (!noPlano && !AE.materialPermitido(ctx.db, fid, c.id)) throw erro(404, 'Conteúdo não disponível.');
-    return { ...c, arquivo: c.arquivo_id ? ctx.db.prepare('SELECT id, nome, mime FROM acad_arquivos WHERE id = ?').get(c.arquivo_id) : null }; });
+    return { ...c, estrutura: json(c.estrutura), arquivo: c.arquivo_id ? ctx.db.prepare('SELECT id, nome, mime FROM acad_arquivos WHERE id = ?').get(c.arquivo_id) : null }; });
   // Metodologia Mundial de Autoconhecimento — Meu Espelho Profissional (dados individuais protegidos).
   const filtrosEspelho = q => ({ competencia_id: q.competencia_id || null, escola_id: q.escola_id || null, curso_id: q.curso_id || null, de: q.de || null, ate: q.ate || null });
   r.get('/api/meu/espelho', FUNC, ctx => AC.espelho(ctx.db, ctx.usuario.funcionario_id, { visao: 'funcionario', filtros: filtrosEspelho(ctx.query) }));
@@ -682,6 +686,51 @@ function criarRotas() {
     if (c.funcionario_id !== ctx.usuario.funcionario_id) throw erro(403, 'Sem acesso a este certificado.');
     arquivo(ctx, `${c.numero}.pdf`, 'application/pdf', certificados.gerarPdf(c, { urlValidacao: urlValidacao(ctx, c.token), identidade: certificados.obterIdentidade(ctx.db) }));
   });
+
+  // ---------- Mundial Talentos (proposta 1.6) ----------
+  // Pessoal: somente a própria pessoa. Liderança: só o que foi compartilhado (gerência da loja da pessoa ou administração; avaliador não).
+  // A trilha de acesso NUNCA registra o conteúdo das respostas, reflexões ou PDI.
+  r.get('/api/meu/talentos', FUNC, ctx => TAL.meu(ctx.db, ctx.usuario.funcionario_id));
+  r.post('/api/meu/talentos/preferencias', FUNC, ctx => { const res = TAL.responder(ctx.db, ctx.usuario.funcionario_id, ctx.corpo.respostas); log(ctx, 'talentos_preferencias', 'funcionario', ctx.usuario.funcionario_id, { versao: res.versao }); return res; });
+  r.post('/api/meu/talentos/reflexoes', FUNC, ctx => TAL.refletir(ctx.db, ctx.usuario.funcionario_id, ctx.corpo.pergunta, ctx.corpo.texto));
+  r.post('/api/meu/talentos/compartilhamentos', FUNC, ctx => { const res = TAL.compartilhar(ctx.db, ctx.usuario.funcionario_id, ctx.corpo.escopo, ctx.corpo.ativo === true); log(ctx, res.compartilhado ? 'talentos_compartilhou' : 'talentos_revogou', 'funcionario', ctx.usuario.funcionario_id, { escopo: res.escopo }); return res; });
+  r.post('/api/meu/talentos/pdi', FUNC, ctx => { const res = TAL.salvarPdi(ctx.db, ctx.usuario.funcionario_id, ctx.corpo); log(ctx, 'talentos_pdi', 'funcionario', ctx.usuario.funcionario_id, { versao: res.versao }); return res; });
+  r.post('/api/meu/talentos/esclarecimentos', FUNC, ctx => TAL.mensagem(ctx.db, ctx.usuario.funcionario_id, { pdi_id: ctx.corpo.pdi_id || null, texto: ctx.corpo.texto, tipo: 'esclarecimento', autorId: ctx.usuario.id, papel: 'colaborador' }));
+  r.get('/api/funcionarios/:id/talentos', GES, ctx => { escopoFunc(ctx, ctx.params.id); log(ctx, 'talentos_consultado', 'funcionario', ctx.params.id); return TAL.visaoLideranca(ctx.db, ctx.params.id); });
+  r.post('/api/funcionarios/:id/talentos/comentarios', GES, ctx => { escopoFunc(ctx, ctx.params.id); semAutoavaliacao(ctx, ctx.params.id); const res = TAL.comentarLideranca(ctx.db, ctx.params.id, ctx.usuario, ctx.corpo); log(ctx, 'talentos_comentario', 'funcionario', ctx.params.id); return res; });
+  r.get('/api/talentos/instrumentos', ADM, ctx => TAL.instrumentos(ctx.db));
+  r.post('/api/talentos/instrumentos/:id/aprovar', ADM, ctx => { const res = TAL.aprovarInstrumento(ctx.db, ctx.params.id, ctx.usuario, ctx.corpo.validacao); log(ctx, 'talentos_instrumento_aprovado', 'tal_instrumento', ctx.params.id); return res; });
+
+  // ---------- Fase 4: matrículas, atividades, prática, requisitos e propostas de certificação ----------
+  r.get('/api/meu/formacao', FUNC, ctx => ({ matriculas: FOR.matriculas(ctx.db, ctx.usuario.funcionario_id), revisoes: FOR.revisoes(ctx.db, ctx.usuario.funcionario_id) }));
+  r.get('/api/meu/formacao/cursos/:id', FUNC, ctx => { if (!AE.experiencia(ctx.db, ctx.usuario.funcionario_id).cursos.some(c => c.id === ctx.params.id)) throw erro(404, 'Curso não disponível.'); return FOR.estado(ctx.db, ctx.usuario.funcionario_id, ctx.params.id); });
+  r.post('/api/meu/formacao/matriculas', FUNC, ctx => FOR.matricular(ctx.db, ctx.usuario.funcionario_id, ctx.corpo.curso_id, { origem: 'voluntaria', usuarioId: ctx.usuario.id }));
+  r.post('/api/meu/formacao/matriculas/:id/encerrar', FUNC, ctx => FOR.encerrarMatricula(ctx.db, ctx.params.id, { fid: ctx.usuario.funcionario_id, motivo: ctx.corpo.motivo }));
+  r.get('/api/meu/atividades/:conteudo', FUNC, ctx => FOR.atividade(ctx.db, ctx.usuario.funcionario_id, ctx.params.conteudo));
+  r.put('/api/meu/atividades/:conteudo', FUNC, ctx => FOR.salvarAtividade(ctx.db, ctx.usuario.funcionario_id, { ...ctx.corpo, conteudo_id: ctx.params.conteudo }));
+  r.post('/api/meu/revisoes', FUNC, ctx => FOR.programarRevisoes(ctx.db, ctx.usuario.funcionario_id, ctx.corpo.no_id, ctx.corpo.dias));
+  r.post('/api/meu/revisoes/:id/feita', FUNC, ctx => FOR.marcarRevisao(ctx.db, ctx.usuario.funcionario_id, ctx.params.id));
+  r.get('/api/funcionarios/:id/formacao', AVA, ctx => { escopoFunc(ctx, ctx.params.id); return { matriculas: FOR.matriculas(ctx.db, ctx.params.id),
+    praticas: ctx.db.prepare('SELECT p.id, p.curso_id, n.titulo AS curso, p.status, p.criada_em, p.concluida_em, p.criterios, p.niveis FROM acad_praticas p JOIN acad_nos n ON n.id = p.curso_id WHERE p.funcionario_id = ? ORDER BY p.criada_em DESC').all(ctx.params.id).map(p => ({ ...p, criterios: json(p.criterios), niveis: json(p.niveis, {}) })) }; });
+  r.get('/api/funcionarios/:id/formacao/cursos/:curso', AVA, ctx => { escopoFunc(ctx, ctx.params.id); return FOR.estado(ctx.db, ctx.params.id, ctx.params.curso); });
+  r.post('/api/funcionarios/:id/matriculas', GES, ctx => { escopoFunc(ctx, ctx.params.id); const res = FOR.matricular(ctx.db, ctx.params.id, ctx.corpo.curso_id, { origem: 'gestao', usuarioId: ctx.usuario.id }); log(ctx, 'matricula_gestao', 'funcionario', ctx.params.id, { curso_id: ctx.corpo.curso_id }); return res; });
+  r.post('/api/matriculas/:id/encerrar', GES, ctx => { const m = ctx.db.prepare('SELECT funcionario_id FROM acad_matriculas WHERE id = ?').get(ctx.params.id); if (!m) throw erro(404, 'Matrícula não encontrada.'); escopoFunc(ctx, m.funcionario_id); const res = FOR.encerrarMatricula(ctx.db, ctx.params.id, { motivo: ctx.corpo.motivo }); log(ctx, 'matricula_encerrada', 'acad_matricula', ctx.params.id); return res; });
+  r.post('/api/funcionarios/:id/praticas', AVA, ctx => { escopoFunc(ctx, ctx.params.id); semAutoavaliacao(ctx, ctx.params.id); const res = FOR.iniciarPratica(ctx.db, ctx.params.id, ctx.corpo.curso_id, ctx.usuario); log(ctx, 'pratica_iniciada', 'acad_pratica', res.id); return res; });
+  r.put('/api/praticas/:id', AVA, ctx => { const p = ctx.db.prepare('SELECT funcionario_id FROM acad_praticas WHERE id = ?').get(ctx.params.id); if (!p) throw erro(404, 'Prática não encontrada.'); escopoFunc(ctx, p.funcionario_id); semAutoavaliacao(ctx, p.funcionario_id);
+    const res = FOR.registrarPratica(ctx.db, ctx.params.id, ctx.usuario, ctx.corpo); if (res.status === 'concluida') log(ctx, 'pratica_concluida', 'acad_pratica', ctx.params.id); return res; });
+  r.get('/api/academia/cursos/:id/requisitos', GES, ctx => FOR.requisitosDoCurso(ctx.db, ctx.params.id));
+  r.post('/api/academia/cursos/:id/requisitos', ADM, ctx => { const res = FOR.salvarRequisitos(ctx.db, ctx.params.id, ctx.corpo, ctx.usuario); log(ctx, 'requisitos_cert_salvos', 'acad_no', ctx.params.id); return res; });
+  r.post('/api/academia/requisitos/:id/aprovar', ADM, ctx => { const res = FOR.aprovarRequisitos(ctx.db, ctx.params.id, ctx.usuario); log(ctx, 'requisitos_cert_aprovados', 'acad_requisitos_cert', ctx.params.id); return res; });
+  r.get('/api/certificacao/propostas', GES, ctx => FOR.propostas(ctx.db, { lojaId: lojaSel(ctx), status: ctx.query.status || null }));
+  r.post('/api/certificacao/propostas', GES, ctx => { escopoFunc(ctx, ctx.corpo.funcionario_id); const res = FOR.propor(ctx.db, ctx.corpo.funcionario_id, ctx.corpo.curso_id, ctx.usuario); log(ctx, 'cert_proposta', 'cert_proposta', res.id); return res; });
+  r.post('/api/certificacao/propostas/:id/conferir', ADM, ctx => { const res = FOR.conferir(ctx.db, ctx.params.id, ctx.usuario); log(ctx, 'cert_proposta_conferida', 'cert_proposta', ctx.params.id); return res; });
+  r.post('/api/certificacao/propostas/:id/emitir', ADM, ctx => { const res = FOR.emitir(ctx.db, ctx.params.id, ctx.usuario, ctx.corpo); log(ctx, 'cert_proposta_emitida', 'cert_proposta', ctx.params.id, { numero: res.numero }); return res; });
+  r.post('/api/certificacao/propostas/:id/recusar', ADM, ctx => { const res = FOR.recusar(ctx.db, ctx.params.id, ctx.usuario, ctx.corpo.motivo); log(ctx, 'cert_proposta_recusada', 'cert_proposta', ctx.params.id); return res; });
+
+  // ---------- Fase 5: Aula Mundial e Mundial Lab ----------
+  r.post('/api/academia/aula-mundial/validar', ADM, ctx => { const doc = AULA.validar(ctx.corpo.estrutura, { arquivoExiste: id => !!ctx.db.prepare('SELECT 1 FROM acad_arquivos WHERE id = ?').get(id) }); return { ok: true, blocos: doc.blocos.length, componentes: AULA.componentes(doc) }; });
+  r.get('/api/lab/simuladores', TODOS, () => LAB.catalogo());
+  r.post('/api/lab/:simulador', TODOS, ctx => LAB.calcular(ctx.params.simulador, ctx.corpo));
 
   // ---------- Certificados ----------
   // Endereço público (Comunicação › Endereço da plataforma). Na demonstração, sem configuração, usa o endereço acessado.
