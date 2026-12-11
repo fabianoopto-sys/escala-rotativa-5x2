@@ -1,5 +1,26 @@
 # Changelog — Escala Rotativa 5×2
 
+## Plataforma Mundial `1.1.0-dev.academia23` — Academia 2.3: pronta para implantação — 11/12/2026 (branch local `academia-2.3-pronta-para-implantacao`, não publicada)
+
+**Migração 016 (aditiva; a base migrada não abre em versões anteriores).** RC1, Escala 5×2 e Mundial Alertas não foram alterados. Detalhes em `docs/ACADEMIA_2.3.md`; roteiro de uso real em `docs/IMPLANTACAO_ACADEMIA.md`.
+
+- **Revisão humana separada da importação (S1):**
+  - `importada_em` e `revisao_humana_por`;
+  - a aplicação de pacote não conta mais como revisão;
+  - a questão importada só é aprovada depois de uma revisão humana registrada (com nota e auditoria);
+  - a etiqueta "Revisão humana pendente" aparece na lista.
+- **Exportações (S6):**
+  - completa (restrita);
+  - só aprovados (para produção);
+  - sem gabaritos, que a importação recusa.
+- **Transferência homologação → produção:** a resolução `usar_pacote` vale só para conflitos exclusivamente de versão vindos de outra base. Portões e termos institucionais continuam valendo.
+- **Prontidão da Academia:** painel da administração, somente leitura, com o que falta para o uso real e quem decide.
+- **Uso real:**
+  - "Onde resolver" em cada item da Prontidão;
+  - orientação de primeiro acesso na Minha Academia;
+  - guia da loja-piloto (`docs/GUIA_PILOTO_ACADEMIA.md`).
+- **Testes:** `academia23.test.js` (6 cenários).
+
 ## Plataforma Mundial `1.1.0-dev.academia22` — Academia 2.2: excelência pedagógica e preparação para homologação — 08/12/2026 (branch local `academia-2.2-excelencia-pedagogica`, não publicada)
 
 Esquema 15, sem migração nova. RC1, Escala 5×2 e Mundial Alertas não foram alterados. Detalhes em `docs/ACADEMIA_2.2.md`.

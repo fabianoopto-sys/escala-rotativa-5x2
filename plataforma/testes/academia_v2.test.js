@@ -297,6 +297,7 @@ test('T9/T11: reversão compensatória sem perda de histórico; provas finalizad
   assert.equal(rv.revertido, true); assert.ok(rv.backup);
   assert.equal(db.prepare('SELECT justificativa FROM questoes WHERE id = ?').get(q.id).justificativa, q.justificativa, 'conteúdo anterior restaurado');
   assert.equal(db.prepare('SELECT revisao_humana_em FROM questoes WHERE id = ?').get(q.id).revisao_humana_em, q.revisao_humana_em ?? null);
+  assert.equal(db.prepare('SELECT importada_em FROM questoes WHERE id = ?').get(q.id).importada_em, q.importada_em ?? null, 'reversão restaura importada_em');
   assert.ok(db.prepare("SELECT status FROM acad_nos WHERE chave LIKE 'atendimento/trilha:trilha-sintetica-de-teste%'").all().every(x => x.status === 'arquivado'), 'inseridos → arquivados (não apagados)');
   assert.equal(db.prepare("SELECT status FROM conteudos WHERE codigo = 'MAT-AT-T001'").get().status, 'arquivado');
   assert.equal(db.prepare("SELECT status FROM questoes WHERE codigo = 'AT-T001'").get().status, 'arquivado');
@@ -416,7 +417,9 @@ test('Mesclagem parcial (P2/AT-0073): só os campos enviados mudam; revisão do 
   AX.aplicar(db, pk, { hash_plano: p.hash_plano, usuario: ADMIN, ...ctx });
   const depois = db.prepare('SELECT * FROM questoes WHERE id = ?').get(q.id);
   assert.equal(depois.enunciado, q.enunciado); assert.equal(depois.gabarito, q.gabarito); assert.equal(depois.explicacoes, q.explicacoes);
-  assert.equal(depois.versao, q.versao + 1); assert.ok(depois.revisao_humana_em);
+  assert.equal(depois.versao, q.versao + 1);
+  // Academia 2.3 (S1): o pacote marca importada_em (protege contra o banco preliminar), nunca a revisão humana.
+  assert.ok(depois.importada_em); assert.equal(depois.revisao_humana_em, q.revisao_humana_em ?? null);
   gravarConfig(db, 'banco_questoes_rev', { impressao: 'forcar' }); BQ.revisar(db);
   assert.equal(db.prepare('SELECT justificativa FROM questoes WHERE id = ?').get(q.id).justificativa, 'Justificativa revisada (fictícia).');
 });

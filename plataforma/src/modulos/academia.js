@@ -50,8 +50,8 @@ function salvarQuestao(db, dados, usuario) {
       // Provas já aplicadas guardam o snapshot da versão antiga; a edição gera nova versão e, se aprovada, volta para revisão.
       const novaVersao = atual.versao + 1;
       // Edição humana (Academia 1.3, R4): marca revisao_humana_em — o banco preliminar do código não sobrescreve mais esta questão.
-      db.prepare(`UPDATE questoes SET modulo=?, competencia_id=?, subcompetencia=?, dificuldade=?, tipo=?, enunciado=?, alternativas=?, gabarito=?, justificativa=?, referencia=?, versao=?, status=?, revisao_humana_em=?, atualizado_em=? WHERE id=?`)
-        .run(q.modulo, q.competencia_id || null, q.subcompetencia || null, q.dificuldade, q.tipo, q.enunciado, JSON.stringify(q.alternativas || []), JSON.stringify(q.gabarito), q.justificativa || null, q.referencia || null, novaVersao, atual.status === 'aprovado' ? 'revisao' : atual.status, t, t, q.id);
+      db.prepare(`UPDATE questoes SET modulo=?, competencia_id=?, subcompetencia=?, dificuldade=?, tipo=?, enunciado=?, alternativas=?, gabarito=?, justificativa=?, referencia=?, versao=?, status=?, revisao_humana_em=?, revisao_humana_por=?, atualizado_em=? WHERE id=?`)
+        .run(q.modulo, q.competencia_id || null, q.subcompetencia || null, q.dificuldade, q.tipo, q.enunciado, JSON.stringify(q.alternativas || []), JSON.stringify(q.gabarito), q.justificativa || null, q.referencia || null, novaVersao, atual.status === 'aprovado' ? 'revisao' : atual.status, t, usuario?.nome || null, t, q.id);
       versionar(db, q.id, usuario);
       return { id: q.id, versao: novaVersao, voltouParaRevisao: atual.status === 'aprovado' };
     }
@@ -75,6 +75,9 @@ function mudarStatus(db, tabela, id, novo, usuario) {
   if (!item) throw erro(404, 'Item não encontrado.');
   if (!STATUS.includes(novo) || !TRANSICOES[item.status].includes(novo)) throw erro(409, `Não é possível passar de "${item.status}" para "${novo}".`);
   if (novo === 'aprovado' && usuario.papel !== 'admin') throw erro(403, 'Somente a administração aprova conteúdos e questões.');
+  // Academia 2.3 (S1): questão que veio de pacote só é aprovada depois de uma revisão humana registrada APÓS a importação.
+  if (tabela === 'questoes' && novo === 'aprovado' && item.importada_em && !(item.revisao_humana_em && item.revisao_humana_em >= item.importada_em))
+    throw erro(409, 'Esta questão veio de um pacote de importação: registre a revisão humana (quem leu e conferiu) antes de aprovar.');
   db.prepare(`UPDATE ${tabela} SET status = ?, revisor = CASE WHEN ? = 'aprovado' THEN ? ELSE revisor END, atualizado_em = ? WHERE id = ?`).run(novo, novo, usuario.nome, agora(), id);
   if (tabela === 'conteudos' && novo === 'aprovado') db.prepare('UPDATE conteudos SET aprovado_em = ? WHERE id = ?').run(agora(), id);
   return { id, status: novo };
@@ -119,10 +122,25 @@ function listarQuestoes(db, filtros = {}, { comGabarito = false } = {}) {
   const cond = [], args = [];
   for (const k of ['modulo', 'status', 'competencia_id', 'tipo']) if (filtros[k]) { cond.push(`${k} = ?`); args.push(filtros[k]); }
   return db.prepare(`SELECT * FROM questoes ${cond.length ? 'WHERE ' + cond.join(' AND ') : ''} ORDER BY codigo`).all(...args).map(q => {
-    const out = { ...q, alternativas: json(q.alternativas, []), gabarito: json(q.gabarito) };
+    const out = { ...q, alternativas: json(q.alternativas, []), gabarito: json(q.gabarito),
+      revisao_pendente: !!q.importada_em && !(q.revisao_humana_em && q.revisao_humana_em >= q.importada_em) };
     if (!comGabarito) { delete out.gabarito; delete out.justificativa; delete out.explicacoes; }
     return out;
   });
 }
 
-module.exports = { MODULOS, STATUS, TIPOS_CONTEUDO, TIPOS_ROTULO, validarQuestao, salvarQuestao, mudarStatus, salvarConteudo, listarQuestoes, proximoCodigo };
+// Academia 2.3 (S1): registro explícito de revisão humana (leitura e conferência por uma pessoa identificada). Não aprova nada.
+function registrarRevisaoHumana(db, id, usuario, nota) {
+  // Só a administração vê gabarito, justificativa e explicações: revisar a questão inteira exige esse acesso.
+  if (usuario?.papel !== 'admin') throw erro(403, 'Somente a administração registra a revisão de questões (é preciso ver o gabarito).');
+  const txt = String(nota || '').trim();
+  if (txt.length < 10) throw erro(422, 'Descreva o que foi conferido (mínimo de 10 caracteres).');
+  const q = db.prepare('SELECT id, codigo, status, versao FROM questoes WHERE id = ?').get(id);
+  if (!q) throw erro(404, 'Questão não encontrada.');
+  if (q.status === 'arquivado') throw erro(409, 'Questão arquivada.');
+  const t = agora();
+  db.prepare('UPDATE questoes SET revisao_humana_em = ?, revisao_humana_por = ? WHERE id = ?').run(t, usuario.nome, id);
+  return { id, codigo: q.codigo, versao: q.versao, revisao_humana_em: t, revisao_humana_por: usuario.nome, nota: txt.slice(0, 1000) };
+}
+
+module.exports = { registrarRevisaoHumana, MODULOS, STATUS, TIPOS_CONTEUDO, TIPOS_ROTULO, validarQuestao, salvarQuestao, mudarStatus, salvarConteudo, listarQuestoes, proximoCodigo };

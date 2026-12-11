@@ -192,7 +192,11 @@ async function atualizacaoPedagogica() {
     trocar(saida, h('div', { class: `aviso${plano.conflitosPendentes.length ? '' : ' ok'}` }, h('strong', {}, `Plano: ${plano.total.INSERIR} a inserir, ${plano.total.ATUALIZAR} a atualizar, ${plano.total.IGNORAR} sem mudança, ${plano.total.CONFLITO} conflito(s), ${plano.total.BLOQUEAR} bloqueado(s).`),
         detalhe(`Hash do plano: ${plano.hash_plano}`), plano.jaAplicado ? detalhe(`Este pacote já foi aplicado antes (${plano.jaAplicado.length} vez(es)). Reaplicar só grava o que estiver diferente.`) : null,
         plano.conflitosPendentes.length ? detalhe('Conflitos precisam de decisão explícita: marque "Manter o atual" ou corrija o pacote. Depois, gere o plano de novo.') : null,
-        (plano.avisos || []).map(a => h('div', { class: 'aviso' }, a))),
+        (plano.avisos || []).map(a => h('div', { class: 'aviso' }, a)),
+        // Academia 2.3: transferência homologação → produção (pacote de outra base). Decisão humana explícita, registrada no lote.
+        (plano.avisos || []).some(a => /outra base/.test(a)) ? h('label', { class: 'v2-resolucao' }, h('input', { type: 'checkbox', checked: resolucoes['*:versao'] === 'usar_pacote',
+          onchange: ev => { if (ev.target.checked) resolucoes['*:versao'] = 'usar_pacote'; else delete resolucoes['*:versao']; gerarPlano(); } }),
+          ' Transferência entre bases: adotar o conteúdo do pacote nos conflitos que são só de versão (itens aprovados ou arquivados continuam em conflito; portões continuam valendo)') : null),
       resumo, campo('Mostrar', filtro), itens.length ? h('ul', { class: 'lista-simples v2-itens' }, itens.slice(0, 300).map(itemEl)) : h('p', { class: 'muted' }, 'Nenhum item neste filtro.'),
       itens.length > 300 ? h('p', { class: 'muted' }, `Mostrando 300 de ${itens.length}. Baixe o plano para ver todos.`) : null);
   };
@@ -228,7 +232,9 @@ async function atualizacaoPedagogica() {
       admin ? h('button', { class: 'primario', onclick: aplicar }, 'Aplicar…') : null,
       admin ? h('button', { onclick: async () => { if (!pacote && !(await ler())) return; liberarEmLote(pacote, () => { plano = null; gerarPlano(); }); } }, 'Liberar em lote (editorial)…') : null,
       h('button', { onclick: () => termosDialogo() }, 'Termos institucionais'),
-      admin ? h('button', { onclick: async () => { try { baixarJson(await api('GET', '/api/academia/v2/exportar'), `academia_mundial_v2_${new Date().toISOString().slice(0, 10)}.json`); } catch (e) { toast(erroTexto(e)); } } }, 'Exportar (v2)') : null,
+      admin ? h('button', { onclick: async () => { try { baixarJson(await api('GET', '/api/academia/v2/exportar'), `academia_mundial_v2_RESTRITA_${new Date().toISOString().slice(0, 10)}.json`); } catch (e) { toast(erroTexto(e)); } }, title: 'Com gabaritos: uso exclusivo da administração' }, 'Exportar completa (restrita)') : null,
+      admin ? h('button', { onclick: async () => { try { baixarJson(await api('GET', '/api/academia/v2/exportar?somente_aprovados=1'), `academia_mundial_v2_APROVADOS_RESTRITA_${new Date().toISOString().slice(0, 10)}.json`); } catch (e) { toast(erroTexto(e)); } }, title: 'Somente itens aprovados, com gabaritos: pacote de transferência para a produção (restrito)' }, 'Exportar aprovados (para produção)') : null,
+      admin ? h('button', { onclick: async () => { try { baixarJson(await api('GET', '/api/academia/v2/exportar?compartilhavel=1'), `academia_mundial_v2_sem_gabaritos_${new Date().toISOString().slice(0, 10)}.json`); } catch (e) { toast(erroTexto(e)); } }, title: 'Para revisores: sem gabaritos; não pode ser reimportada' }, 'Exportar sem gabaritos') : null,
       h('button', { onclick: () => baixarJson(modelo, 'exemplo_academia_v2.json') }, 'Baixar exemplo')].filter(Boolean));
   carregarLotes();
 }
@@ -356,7 +362,18 @@ TELAS.aprender = async function () {
   const [e, ev] = await Promise.all([api('GET', '/api/meu/academia'), api('GET', '/api/evolution/meu').catch(() => null)]);
   const esp = await api('GET', '/api/meu/espelho').catch(() => null);
   const rev = typeof cartaoRevisoes === 'function' ? await cartaoRevisoes() : null;
-  return [h('h1', {}, 'Minha Academia'), h('p', { class: 'lema-discreto' }, 'MISSÃO MUNDIAL — “Juntos Somos Mais Fortes, Unidos Somos Invencíveis”'), cartaoEspelho(esp), ...experienciaView(e, { ev }), rev];
+  return [h('h1', {}, 'Minha Academia'), h('p', { class: 'lema-discreto' }, 'MISSÃO MUNDIAL — “Juntos Somos Mais Fortes, Unidos Somos Invencíveis”'), comoUsarAcademia(), cartaoEspelho(esp), ...experienciaView(e, { ev }), rev];
+};
+// Academia 2.3 — orientação de primeiro acesso (recolhível; descreve só o que a plataforma faz).
+function comoUsarAcademia() {
+  return h('details', { class: 'cartao como-usar' }, h('summary', {}, h('strong', {}, 'Como usar a Minha Academia')),
+    h('ol', { class: 'lista-simples' },
+      h('li', {}, 'Os cursos que aparecem aqui foram definidos para a sua função. "Obrigatório", "Recomendado" e "Opcional" indicam a prioridade.'),
+      h('li', {}, 'Clique em "Começar" ou "Continuar" para abrir o curso e estudar as aulas. Você pode parar e voltar depois: o cartão "Próxima aula" leva você de volta.'),
+      h('li', {}, 'Ao terminar uma aula, registre o estudo. Nada é concluído sozinho: o progresso é o que você registra.'),
+      h('li', {}, 'As provas usam só questões aprovadas pela administração. A data da próxima avaliação aparece em "Meu desenvolvimento".'),
+      h('li', {}, 'A certificação depende dos requisitos de cada curso, que podem incluir prova e prática observada pela gerência. Ela nunca é emitida automaticamente.'),
+      h('li', {}, 'Achou um erro ou tem uma sugestão sobre o conteúdo? Avise a sua gerência, que registra a proposta de melhoria.')));
 };
 const MOD_NOME = { atendimento: 'Atendimento', cultura: 'Cultura', etica: 'Ética', vendas: 'Vendas', tecnico: 'Técnico', erp: 'ERP e processos', posvenda: 'Pós-venda', lideranca: 'Liderança' };
 const APLIC = { obrigatorio: ['Obrigatório para você', 'laranja'], recomendado: ['Recomendado para você', 'azul'], opcional: ['Opcional', 'neutro'] };

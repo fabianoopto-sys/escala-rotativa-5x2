@@ -74,7 +74,7 @@ def main():
             entrar(pg, "admin")
             checar(pg.is_visible(".demo-faixa"), "faixa de DEMONSTRAÇÃO visível")
             checar("RC1" in pg.inner_text(".selo-versao"), "selo da versão (1.0 RC1) no cabeçalho")
-            checar("Academia 2.2" in (pg.text_content(".selo-academia") or "") and "1.0 RC1" in (pg.get_attribute(".selo-academia", "title") or ""), "selo da Academia 2.2 (homologação) sem alterar a versão oficial 1.0 RC1")
+            checar("Academia 2.3" in (pg.text_content(".selo-academia") or "") and "1.0 RC1" in (pg.get_attribute(".selo-academia", "title") or ""), "selo da Academia 2.3 (homologação) sem alterar a versão oficial 1.0 RC1")
             ids = percorrer(pg, "admin")
             checar(len(ids) >= 13, f"admin vê os módulos ({len(ids)})")
             pg.goto(BASE + "/#painel"); pg.wait_for_selector(".kpi")
@@ -100,6 +100,8 @@ def main():
             # Academia: questão com gabarito visível só aqui (gestão).
             pg.goto(BASE + "/#academia"); pg.wait_for_selector("tr.clicavel")
             checar(pg.locator("tr.clicavel").count() >= 80, "banco de atendimento listado")
+            pg.goto(BASE + "/#academia_prontidao"); pg.wait_for_selector("#conteudo h2", timeout=8000)
+            checar("Prontidão" in pg.inner_text("#conteudo") and pg.query_selector("#conteudo .aviso.erro") is None, "prontidão da Academia abre (somente leitura) para a administração")
             # Certificado e validação pública.
             pg.goto(BASE + "/#certificados"); pg.wait_for_selector("a:has-text('PDF')")
             resp = ctx.request.get(BASE + pg.get_attribute("a:has-text('PDF') >> nth=0", "href"))
@@ -417,6 +419,7 @@ def main():
             pg.goto(f"{BASE}/#aprender"); pg.wait_for_selector(".curso-card")
             t = pg.inner_text("#conteudo")
             checar(all(x in t for x in ["Minhas escolas", "Cursos em andamento", "Próxima aula", "Exercícios", "Certificações", "Medalhas"]), "minha academia: escolas, cursos, próxima aula, exercícios, certificações e medalhas")
+            checar(pg.query_selector("details.como-usar summary:has-text('Como usar a Minha Academia')") is not None, "minha academia: orientação de primeiro acesso (recolhível)")
             checar("Obrigatório para você" in t and "autodeclarado" in t, "minha academia: aplicação (matriz pedagógica) e progresso autodeclarado")
             pg.locator(".curso-card button.primario").first.click(); pg.wait_for_selector("dialog[open] .aula-lista")
             antes = pg.locator("dialog[open] .aula-lista li.feita").count()

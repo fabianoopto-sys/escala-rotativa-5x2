@@ -121,25 +121,33 @@ function identificacaoBase(db) {
   return { id, ambiente: obterConfig(db, 'ambiente_base', null), esquema: db.prepare('SELECT MAX(versao) v FROM _migracoes').get().v, versao_app: require('../versao').VERSAO_APP, exportado_em: agora() };
 }
 // ---------- Exportação nativa (completa, para revisão pedagógica e para ida e volta) ----------
-function exportar(db, { usuario } = {}) {
+const MARCA_RESTRITO = '[restrito à administração]';
+function exportar(db, { usuario, compartilhavel = false, somenteAprovados = false } = {}) {
   AI.garantir(db);
   const D = dicionarios(db);
-  const nos = db.prepare('SELECT * FROM acad_nos ORDER BY chave').all();
-  const conteudos = db.prepare('SELECT * FROM conteudos ORDER BY codigo').all();
-  const questoes = db.prepare('SELECT * FROM questoes ORDER BY codigo').all();
+  // Academia 2.3: "somente aprovados" = pacote de transferência para a produção (a aprovação humana na homologação é o filtro;
+  // a situação NÃO viaja: na produção tudo entra como rascunho e é aprovado de novo, por pessoas).
+  const filtro = somenteAprovados ? " WHERE status = 'aprovado'" : '';
+  const nos = db.prepare(`SELECT * FROM acad_nos${filtro} ORDER BY chave`).all();
+  const conteudos = db.prepare(`SELECT * FROM conteudos${filtro} ORDER BY codigo`).all();
+  const questoes = db.prepare(`SELECT * FROM questoes${filtro} ORDER BY codigo`).all();
   const regras = db.prepare('SELECT * FROM acad_matriz WHERE funcionario_id IS NULL ORDER BY vigencia_inicio, criado_em, id').all(); // regras individuais (pessoas) nunca saem
   const situacao = {};
   for (const n of nos) situacao[`no:${n.chave}`] = { status: n.status, versao: n.versao, modelo: !!n.modelo };
   for (const c of conteudos) situacao[`material:${c.codigo}`] = { status: c.status, versao: c.versao, arquivo: c.arquivo_id ? db.prepare('SELECT nome, mime, sha256 FROM acad_arquivos WHERE id = ?').get(c.arquivo_id) : null };
-  for (const q of questoes) situacao[`questao:${q.codigo}`] = { status: q.status, versao: q.versao, revisao_humana: !!q.revisao_humana_em };
+  for (const q of questoes) situacao[`questao:${q.codigo}`] = { status: q.status, versao: q.versao, revisao_humana: !!q.revisao_humana_em, importada: !!q.importada_em };
   const base = identificacaoBase(db);
   const pacote = {
     formato: FORMATO,
     pacote: { id: `EXPORTACAO-${agora().slice(0, 10)}`, versao: require('../versao').VERSAO_APP, gerado_em: agora(), autor: `Exportação da Plataforma Mundial (${usuario?.nome || 'Sistema'})`, base_esperada: base.id,
-      descricao: 'Exportação completa da Academia Mundial. Para revisar: altere só o necessário, mantenha "chave" e "codigo", informe "versao_base" e nunca inclua situação/aprovação.' },
+      descricao: (somenteAprovados ? 'SOMENTE ITENS APROVADOS (transferência para a produção; lá tudo entra como rascunho e é aprovado de novo). ' : '')
+        + (compartilhavel ? 'VERSÃO COMPARTILHÁVEL (sem gabaritos): serve para leitura e revisão de texto; não pode ser reimportada. ' : 'RESTRITA À ADMINISTRAÇÃO: contém gabaritos — não compartilhe; para revisores, use a exportação compartilhável. ')
+        + 'Exportação completa da Academia Mundial. Para revisar: altere só o necessário, mantenha "chave" e "codigo", informe "versao_base" e nunca inclua situação/aprovação.' },
     nos: nos.map(n => noV2(D, n)),
     materiais: conteudos.map(c => materialV2(D, c, vinculosDe(db, D, 'conteudo', c.id))),
-    questoes: questoes.map(q => questaoV2(D, q, vinculosDe(db, D, 'questao', q.id))),
+    // Academia 2.3 (S6): a exportação completa contém gabaritos (uso exclusivo da administração). A versão "compartilhável"
+    // troca gabarito, justificativa e explicações por uma marca; um pacote com essa marca é recusado na importação.
+    questoes: questoes.map(q => { const x = questaoV2(D, q, vinculosDe(db, D, 'questao', q.id)); if (compartilhavel) for (const k of CAMPOS_GABARITO) x[k] = MARCA_RESTRITO; return x; }),
     matriz: regras.map(r => regraV2(D, r)),
     arquivar: [],
     informativo: { observacao: 'Somente leitura: situação e versão atuais de cada item. A importação ignora este bloco e nunca altera a situação de aprovação.', situacao,
@@ -205,6 +213,7 @@ function validarEsquema(p) {
   });
   (p.questoes || []).forEach((q, i) => {
     const onde = `questoes[${i}]${q?.codigo ? ` (${q.codigo})` : ''}`;
+    if (q && typeof q === 'object' && CAMPOS_GABARITO.some(k => q[k] === MARCA_RESTRITO)) e.push(`${onde}: veio de uma exportação compartilhável (gabarito removido) e não pode ser importada. Use a exportação restrita da administração ou remova os campos de gabarito e use "mesclar": true.`);
     if (!q || typeof q !== 'object') { e.push(`${onde}: item inválido.`); return; }
     naoPermitidos(q, CAMPOS.questao, onde); comum(q, onde);
     if (typeof q.codigo !== 'string' || !RE_CODIGO_QUESTAO.test(q.codigo)) e.push(`${onde}: "codigo" obrigatório (ex.: AT-0001).`); else unico('questao:' + q.codigo, onde);
@@ -343,7 +352,7 @@ function planejar(db, pacote, { resolucoes = {} } = {}) {
       else if (atual.status === 'aprovado') { it.acao = 'CONFLITO'; it.motivos.push('Item APROVADO: a alteração exige decisão humana (reabrir para revisão na plataforma e gerar novo pacote).'); }
       else if (atual.status === 'arquivado') { it.acao = 'CONFLITO'; it.motivos.push('Item ARQUIVADO: restaure-o na plataforma antes de atualizar.'); }
       else if (p.versao_base == null) { it.acao = 'CONFLITO'; it.motivos.push('A chave já existe e o pacote a trata como item novo (versao_base ausente).'); }
-      else if (p.versao_base !== atual.versao) { it.acao = 'CONFLITO'; it.motivos.push(p.versao_base < atual.versao ? `Houve edição na base depois da versão ${p.versao_base} (atual: ${atual.versao}).` : `versao_base ${p.versao_base} maior que a versão atual (${atual.versao}).`); it.tres_vias = { base: snapshotV2(db, D, 'no', atual, p.versao_base), local: atualV2, pacote: prop }; }
+      else if (p.versao_base !== atual.versao) { it.acao = 'CONFLITO'; it._soVersao = true; it.motivos.push(p.versao_base < atual.versao ? `Houve edição na base depois da versão ${p.versao_base} (atual: ${atual.versao}).` : `versao_base ${p.versao_base} maior que a versão atual (${atual.versao}).`); it.tres_vias = { base: snapshotV2(db, D, 'no', atual, p.versao_base), local: atualV2, pacote: prop }; }
       else it.acao = 'ATUALIZAR';
     } else {
       const paiAcao = p.pai ? (D.idDaChave.has(p.pai) ? 'EXISTE' : destinoNo.get(p.pai)) : null;
@@ -410,7 +419,7 @@ function planejar(db, pacote, { resolucoes = {} } = {}) {
       else if (atual.status === 'aprovado') { it.acao = 'CONFLITO'; it.motivos.push('Material APROVADO: a alteração exige decisão humana.'); }
       else if (atual.status === 'arquivado') { it.acao = 'CONFLITO'; it.motivos.push('Material ARQUIVADO: restaure-o antes de atualizar.'); }
       else if (m.versao_base == null) { it.acao = 'CONFLITO'; it.motivos.push('O código já existe e o pacote o trata como material novo (versao_base ausente).'); }
-      else if (m.versao_base !== atual.versao) { it.acao = 'CONFLITO'; it.motivos.push(m.versao_base < atual.versao ? `Houve edição na base depois da versão ${m.versao_base} (atual: ${atual.versao}).` : `versao_base ${m.versao_base} maior que a atual (${atual.versao}).`); it.tres_vias = { base: snapshotV2(db, D, 'material', atual, m.versao_base), local: atualV2, pacote: prop }; }
+      else if (m.versao_base !== atual.versao) { it.acao = 'CONFLITO'; it._soVersao = true; it.motivos.push(m.versao_base < atual.versao ? `Houve edição na base depois da versão ${m.versao_base} (atual: ${atual.versao}).` : `versao_base ${m.versao_base} maior que a atual (${atual.versao}).`); it.tres_vias = { base: snapshotV2(db, D, 'material', atual, m.versao_base), local: atualV2, pacote: prop }; }
       else it.acao = 'ATUALIZAR';
     } else {
       if (m.versao_base != null) it.motivos.push(`Material inexistente na base, mas o pacote informa versao_base ${m.versao_base}.`);
@@ -441,7 +450,7 @@ function planejar(db, pacote, { resolucoes = {} } = {}) {
       else if (atual.status === 'aprovado') { it.acao = 'CONFLITO'; it.motivos.push('Questão APROVADA: a alteração exige decisão humana (provas aplicadas guardam o próprio snapshot).'); }
       else if (atual.status === 'arquivado') { it.acao = 'CONFLITO'; it.motivos.push('Questão ARQUIVADA: restaure-a antes de atualizar.'); }
       else if (q.versao_base == null) { it.acao = 'CONFLITO'; it.motivos.push('O código já existe e o pacote o trata como questão nova (versao_base ausente).'); }
-      else if (q.versao_base !== atual.versao) { it.acao = 'CONFLITO'; it.motivos.push(q.versao_base < atual.versao ? `Houve edição na base depois da versão ${q.versao_base} (atual: ${atual.versao}).` : `versao_base ${q.versao_base} maior que a atual (${atual.versao}).`); it.tres_vias = { base: snapshotV2(db, D, 'questao', atual, q.versao_base), local: atualV2, pacote: prop }; }
+      else if (q.versao_base !== atual.versao) { it.acao = 'CONFLITO'; it._soVersao = true; it.motivos.push(q.versao_base < atual.versao ? `Houve edição na base depois da versão ${q.versao_base} (atual: ${atual.versao}).` : `versao_base ${q.versao_base} maior que a atual (${atual.versao}).`); it.tres_vias = { base: snapshotV2(db, D, 'questao', atual, q.versao_base), local: atualV2, pacote: prop }; }
       else it.acao = 'ATUALIZAR';
     } else {
       if (q.versao_base != null) it.motivos.push(`Questão inexistente na base, mas o pacote informa versao_base ${q.versao_base}.`);
@@ -449,6 +458,18 @@ function planejar(db, pacote, { resolucoes = {} } = {}) {
     }
     add(it);
     for (const v of q.vinculos || []) vincItens.push({ dono: it, tipoRef: 'questao', v });
+  }
+
+  // ----- Academia 2.3: transferência entre bases (homologação → produção) -----
+  // Conflito SOMENTE de versão (item não aprovado, não arquivado, conteúdo válido) pode ser resolvido como "usar_pacote":
+  // decisão humana explícita, item a item ou para todos com a chave "*:versao". Vira ATUALIZAR e passa pelos portões abaixo.
+  // A chave geral "*:versao" só vale para pacote de OUTRA base; na mesma base, versão diferente = edição concorrente (decisão item a item).
+  const deOutraBase = avisosBase(db, pacote).length > 0;
+  if (resolucoes['*:versao'] && !deOutraBase) erros.push('"*:versao" só pode ser usado com pacote preparado a partir de outra base (transferência). Na mesma base, resolva cada conflito individualmente.');
+  for (const it of itens) {
+    if (it.acao !== 'CONFLITO' || !it._soVersao) continue;
+    const r = resolucao(it) || (deOutraBase ? resolucoes['*:versao'] : null) || null;
+    if (r === 'usar_pacote') { it.acao = 'ATUALIZAR'; it.resolucao = 'usar_pacote'; it.motivos.push('Resolução humana "usar_pacote": a versão da base é diferente (pacote de outra base), e o conteúdo do pacote foi adotado.'); }
   }
 
   // ----- Termos sob validação institucional (ex.: história e fundadores — D-A1): exigem portão "institucional" -----
@@ -542,7 +563,7 @@ function planejar(db, pacote, { resolucoes = {} } = {}) {
   });
 
   // ----- Resoluções explícitas de conflito -----
-  for (const it of itens) if (it.acao === 'CONFLITO') { const r = resolucao(it); if (r === 'manter_atual') it.resolucao = 'manter_atual'; else if (r) erros.push(`Resolução desconhecida para ${it.tipo}:${it.id} ("${r}"). Use "manter_atual".`); }
+  for (const it of itens) if (it.acao === 'CONFLITO') { const r = resolucao(it); if (r === 'manter_atual') it.resolucao = 'manter_atual'; else if (r === 'usar_pacote') erros.push(`${it.tipo}:${it.id}: "usar_pacote" só resolve conflito de versão em item não aprovado e não arquivado; este conflito exige "manter_atual" ou correção do pacote.`); else if (r) erros.push(`Resolução desconhecida para ${it.tipo}:${it.id} ("${r}"). Use "manter_atual" ou, só para conflito de versão, "usar_pacote".`); }
 
   // ----- Contagens e hashes -----
   const contagens = {};
@@ -557,7 +578,7 @@ function planejar(db, pacote, { resolucoes = {} } = {}) {
     valido: !erros.length, erros, formato: FORMATO, pacote: pacote.pacote || null, hash_pacote, hash_plano, contagens, total,
     aplicaveis: total.INSERIR + total.ATUALIZAR, conflitosPendentes: pendentes, bloqueados: total.BLOQUEAR,
     jaAplicado: ja.length ? ja : null, avisos: avisosBase(db, pacote),
-    itens: itens.map(({ _prop, _pkg, _atual, _v, _dono, _tipoRef, ...pub }) => pub),
+    itens: itens.map(({ _prop, _pkg, _atual, _v, _dono, _tipoRef, _soVersao, ...pub }) => pub),
     _interno: itens,
   };
 }
@@ -628,18 +649,19 @@ function aplicarItens(db, plano, { usuario, loteId, _falharApos = null }) {
         alternativas: JSON.stringify(norm(p.alternativas || [])), gabarito: JSON.stringify(g), justificativa: norm(p.justificativa), referencia: norm(p.referencia), objetivo: norm(p.objetivo), explicacoes: JSON.stringify(p.explicacoes == null ? [] : Array.isArray(p.explicacoes) ? p.explicacoes.map(x => norm(x)) : norm(p.explicacoes)) };
       if (it.acao === 'INSERIR') {
         const id = novoId();
-        db.prepare(`INSERT INTO questoes (id, codigo, modulo, competencia_id, subcompetencia, dificuldade, tipo, enunciado, alternativas, gabarito, justificativa, referencia, objetivo, explicacoes, autor, status, revisao_humana_em, criado_em, atualizado_em) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'rascunho', ?,?,?)`)
+        db.prepare(`INSERT INTO questoes (id, codigo, modulo, competencia_id, subcompetencia, dificuldade, tipo, enunciado, alternativas, gabarito, justificativa, referencia, objetivo, explicacoes, autor, status, importada_em, criado_em, atualizado_em) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'rascunho', ?,?,?)`)
           .run(id, it.id, v.modulo, v.competencia_id, v.subcompetencia, v.dificuldade, v.tipo, v.enunciado, v.alternativas, v.gabarito, v.justificativa, v.referencia, v.objetivo, v.explicacoes, autor, t, t, t);
         db.prepare('INSERT INTO questao_versoes (questao_id, versao, snapshot, quando, usuario_id, lote_id) VALUES (?,?,?,?,?,?)').run(id, 1, JSON.stringify(db.prepare('SELECT * FROM questoes WHERE id = ?').get(id)), t, usuario?.id || null, loteId);
         it._atual = { id }; feitos.push({ tipo: 'questao', id: it.id, ref: id, acao: 'INSERIR', versao_depois: 1 });
       } else {
         const a = it._atual;
         db.prepare('INSERT OR IGNORE INTO questao_versoes (questao_id, versao, snapshot, quando) VALUES (?,?,?,?)').run(a.id, a.versao, JSON.stringify(a), t);
-        // Revisão pedagógica (pacote) conta como revisão humana: o banco preliminar do código não a sobrescreve depois.
-        db.prepare('UPDATE questoes SET modulo=?, competencia_id=?, subcompetencia=?, dificuldade=?, tipo=?, enunciado=?, alternativas=?, gabarito=?, justificativa=?, referencia=?, objetivo=?, explicacoes=?, versao=versao+1, revisao_humana_em=?, atualizado_em=? WHERE id=?')
+        // Academia 2.3 (S1): o pacote marca importada_em (protege contra o banco preliminar do código), NUNCA revisao_humana_em:
+        // a revisão humana é registrada por pessoa, na plataforma, antes da aprovação.
+        db.prepare('UPDATE questoes SET modulo=?, competencia_id=?, subcompetencia=?, dificuldade=?, tipo=?, enunciado=?, alternativas=?, gabarito=?, justificativa=?, referencia=?, objetivo=?, explicacoes=?, versao=versao+1, importada_em=?, atualizado_em=? WHERE id=?')
           .run(v.modulo, v.competencia_id, v.subcompetencia, v.dificuldade, v.tipo, v.enunciado, v.alternativas, v.gabarito, v.justificativa, v.referencia, v.objetivo, v.explicacoes, t, t, a.id);
         db.prepare('INSERT INTO questao_versoes (questao_id, versao, snapshot, quando, usuario_id, lote_id) VALUES (?,?,?,?,?,?)').run(a.id, a.versao + 1, JSON.stringify(db.prepare('SELECT * FROM questoes WHERE id = ?').get(a.id)), t, usuario?.id || null, loteId);
-        feitos.push({ tipo: 'questao', id: it.id, ref: a.id, acao: 'ATUALIZAR', versao_antes: a.versao, versao_depois: a.versao + 1, revisao_humana_antes: a.revisao_humana_em || null,
+        feitos.push({ tipo: 'questao', id: it.id, ref: a.id, acao: 'ATUALIZAR', versao_antes: a.versao, versao_depois: a.versao + 1, importada_antes: a.importada_em || null,
           antes: { modulo: a.modulo, competencia_id: a.competencia_id, subcompetencia: a.subcompetencia, dificuldade: a.dificuldade, tipo: a.tipo, enunciado: a.enunciado, alternativas: a.alternativas, gabarito: a.gabarito, justificativa: a.justificativa, referencia: a.referencia, objetivo: a.objetivo, explicacoes: a.explicacoes } });
       }
     } else if (it.tipo === 'vinculo') {
@@ -763,8 +785,10 @@ function reverter(db, loteId, { usuario, dirDados, ambiente } = {}) {
       // Atualizado (ou arquivado) pelo lote → nova versão com o conteúdo/situação anterior.
       const sets = Object.keys(it.antes), vals = sets.map(k => it.antes[k]);
       if (tipo === 'material') db.prepare('INSERT INTO conteudo_versoes (conteudo_id, versao, snapshot, quando, usuario_id, lote_id) VALUES (?,?,?,?,?,?)').run(atual.id, atual.versao, JSON.stringify(atual), t, usuario?.id || null, novo);
-      const extra = tipo === 'questao' && it.tipo !== 'arquivar' ? ', revisao_humana_em = ?' : '';
-      const extraV = tipo === 'questao' && it.tipo !== 'arquivar' ? [it.revisao_humana_antes] : [];
+      // Lotes 2.3+: restaura importada_em; lotes anteriores (2.2 e antes) gravaram revisao_humana_antes.
+      const legado = 'revisao_humana_antes' in it;
+      const extra = tipo === 'questao' && it.tipo !== 'arquivar' ? (legado ? ', revisao_humana_em = ?' : ', importada_em = ?') : '';
+      const extraV = tipo === 'questao' && it.tipo !== 'arquivar' ? [legado ? it.revisao_humana_antes : it.importada_antes] : [];
       db.prepare(`UPDATE ${tabela[tipo]} SET ${sets.map(k => `${k} = ?`).join(', ')}${extra}, versao = versao + 1, atualizado_em = ? WHERE id = ?`).run(...vals, ...extraV, t, it.ref);
       if (tipo === 'no') AE._versionarNo(db, it.ref, 'reversao', usuario, novo);
       if (tipo === 'questao') db.prepare('INSERT INTO questao_versoes (questao_id, versao, snapshot, quando, usuario_id, lote_id) VALUES (?,?,?,?,?,?)').run(it.ref, atual.versao + 1, JSON.stringify(db.prepare('SELECT * FROM questoes WHERE id = ?').get(it.ref)), t, usuario?.id || null, novo);

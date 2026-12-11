@@ -268,6 +268,23 @@ TELAS.cert_propostas = async function () {
       { titulo: '', valor: p => papel !== 'admin' ? '' : p.status === 'proposta' ? [acao('Conferir', `/api/certificacao/propostas/${p.id}/conferir`), acao('Recusar', `/api/certificacao/propostas/${p.id}/recusar`, () => ({ motivo: prompt('Motivo da recusa:') || '' }))]
         : p.status === 'conferida' ? [acao('Emitir certificado', `/api/certificacao/propostas/${p.id}/emitir`), acao('Recusar', `/api/certificacao/propostas/${p.id}/recusar`, () => ({ motivo: prompt('Motivo da recusa:') || '' }))] : '' }], lista))];
 };
+// Academia 2.3 — Prontidão da Academia (somente leitura): o que falta para os colaboradores usarem a Academia.
+TELAS.academia_prontidao = async function () {
+  const p = await apiF('GET', '/api/academia/prontidao');
+  const SIT = { ok: ['Atendido', 'verde'], atencao: ['Atenção', 'laranja'], pendente: ['Pendente', 'laranja'], info: ['Informação', 'azul'] };
+  const grupos = [...new Set(p.verificacoes.map(v => v.grupo))];
+  return [hF('h1', {}, 'Prontidão da Academia'),
+    hF('p', { class: 'muted' }, p.observacao),
+    hF('div', { class: p.resumo.pronta ? 'aviso ok' : 'aviso' }, p.resumo.texto, p.resumo.atencao ? ` Itens de atenção: ${p.resumo.atencao}.` : ''),
+    ...grupos.map(g => hF('section', { class: 'cartao' }, hF('h2', {}, g), tabF([
+      { titulo: 'Verificação', valor: v => v.titulo }, { titulo: 'Situação', valor: v => etqF(...SIT[v.situacao]) },
+      { titulo: 'Detalhe', valor: v => v.detalhe }, { titulo: 'Quem decide', valor: v => v.decide || '—' },
+      { titulo: 'Onde resolver', valor: v => v.tela ? hF('a', { class: 'botao', href: `#${v.tela}` }, v.situacao === 'ok' ? 'Abrir' : 'Resolver') : '—' }], p.verificacoes.filter(v => v.grupo === g)))),
+    hF('section', { class: 'cartao' }, hF('h2', {}, 'Banco de questões por módulo'), tabF([
+      { titulo: 'Módulo', valor: b => b.nome }, { titulo: 'Aprovadas', valor: b => `${b.aprovadas} de ${b.total}` },
+      { titulo: 'Competências com questões aprovadas', valor: b => `${b.competencias_com_aprovadas} (completas: ${b.competencias_completas})` },
+      { titulo: 'Prova possível', valor: b => b.prova_possivel ? etqF('Sim', 'verde') : etqF('Não', 'laranja') }], p.questoes.bancos))];
+};
 // Requisitos de certificação de um curso (administração edita e aprova; gerência consulta).
 async function requisitosCurso(no) {
   const papel = EU.usuario.papel, lista = await apiF('GET', `/api/academia/cursos/${no.id}/requisitos`);

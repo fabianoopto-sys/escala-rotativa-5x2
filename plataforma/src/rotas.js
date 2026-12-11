@@ -340,6 +340,7 @@ function criarRotas() {
   r.get('/api/questoes', GES, ctx => academia.listarQuestoes(ctx.db, ctx.query, { comGabarito: ctx.usuario.papel === 'admin' }));
   r.post('/api/questoes', ADM, ctx => { const res = academia.salvarQuestao(ctx.db, ctx.corpo, ctx.usuario); log(ctx, 'questao_salva', 'questao', res.id, { versao: res.versao }); return res; });
   r.post('/api/questoes/:id/status', ADM, ctx => { const res = academia.mudarStatus(ctx.db, 'questoes', ctx.params.id, ctx.corpo.status, ctx.usuario); log(ctx, 'questao_status', 'questao', ctx.params.id, res); return res; });
+  r.post('/api/questoes/:id/revisao-humana', ADM, ctx => { const res = academia.registrarRevisaoHumana(ctx.db, ctx.params.id, ctx.usuario, ctx.corpo.nota); log(ctx, 'questao_revisao_humana', 'questao', ctx.params.id, { versao: res.versao, nota: res.nota }); return res; });
   r.get('/api/questoes/:id/versoes', GES, ctx => ctx.db.prepare('SELECT versao, quando, snapshot FROM questao_versoes WHERE questao_id = ? ORDER BY versao').all(ctx.params.id).map(v => {
     const snap = json(v.snapshot); if (ctx.usuario.papel !== 'admin' && snap) for (const k of ['gabarito', 'justificativa', 'explicacoes']) delete snap[k];
     return { ...v, snapshot: snap }; }));
@@ -381,7 +382,8 @@ function criarRotas() {
     log(ctx, 'acad_v2_revertido', 'acad_importacao', ctx.params.id, { reversao: res.reversao, itens: res.itens, backup: res.backup });
     return res;
   });
-  r.get('/api/academia/v2/exportar', ADM, ctx => { const p = AX.exportar(ctx.db, { usuario: ctx.usuario }); log(ctx, 'acad_v2_exportado', 'academia', null, p.informativo.contagens); return p; });
+  r.get('/api/academia/prontidao', ADM, ctx => require('./modulos/academia_prontidao').prontidao(ctx.db));
+  r.get('/api/academia/v2/exportar', ADM, ctx => { const comp = ctx.query.compartilhavel === '1', aprov = ctx.query.somente_aprovados === '1'; const p = AX.exportar(ctx.db, { usuario: ctx.usuario, compartilhavel: comp, somenteAprovados: aprov }); log(ctx, 'acad_v2_exportado', 'academia', null, { ...p.informativo.contagens, compartilhavel: comp, somente_aprovados: aprov }); return p; });
   r.get('/api/academia/v2/termos', GES, ctx => AX.termosConfig(ctx.db));
   r.post('/api/academia/v2/termos/testar', GES, ctx => ({ encontrados: AX.detectarTermos(ctx.db, String(ctx.corpo.texto || '').slice(0, 20000)) }));
   r.post('/api/academia/v2/termos/adicionais', ADM, ctx => { const res = AX.definirTermosAdicionais(ctx.db, ctx.corpo.adicionais, ctx.usuario); log(ctx, 'acad_v2_termos_adicionais', 'academia', null, { quantidade: res.adicionais.length }); return res; });

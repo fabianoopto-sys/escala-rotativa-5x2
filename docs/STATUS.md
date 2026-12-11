@@ -1,6 +1,6 @@
 # STATUS — Projeto Mundial
 
-Atualizado em **08/12/2026**. Branches locais: **`v2.36-plataforma`** (RC1 congelada), **`academia-1.3-fundamentos`** (Academia 1.3, Fases 0–2 e preparação da Fase 3, a partir de `cd062fa`) e **`academia-2.1-homologacao-integrada`** (Academia 2.1, a partir de `37c747a`) e **`academia-2.2-excelencia-pedagogica`** (Academia 2.2, a partir de `faf2881`). Nada foi enviado ao GitHub; `main` intocada (site publicado = 2.34).
+Atualizado em **11/12/2026**. Branches locais: **`v2.36-plataforma`** (RC1 congelada), **`academia-1.3-fundamentos`** (Academia 1.3, Fases 0–2 e preparação da Fase 3, a partir de `cd062fa`) e **`academia-2.1-homologacao-integrada`** (Academia 2.1, a partir de `37c747a`) e **`academia-2.2-excelencia-pedagogica`** (Academia 2.2, a partir de `faf2881`) e **`academia-2.3-pronta-para-implantacao`** (Academia 2.3, a partir de `f381629`). Nada foi enviado ao GitHub; `main` intocada (site publicado = 2.34).
 
 ## Resumo
 
@@ -63,6 +63,13 @@ Atualizado em **08/12/2026**. Branches locais: **`v2.36-plataforma`** (RC1 conge
 - identidade educacional e selo da Academia;
 - ambiente de homologação 2.2 (porta 8098);
 - ver `ACADEMIA_2.2.md`. Apostilas, aulas, roteiros, banco revisado (restrito), segurança, backup e certificação foram entregues **fora do repositório** | ✅ Node 223/223; e2e 208/208 e UX 693/0 nos 5 navegadores (ver `TESTES.md`). **Nada aprovado, liberado ou publicado** |
+| 27 | **Academia 2.3 — pronta para implantação** (11/12/2026, branch `academia-2.3-pronta-para-implantacao`, versão `1.1.0-dev.academia23`, esquema 16):
+- revisão humana separada da importação (S1);
+- exportação sem gabaritos e exportação só de aprovados (S6);
+- transferência homologação → produção;
+- painel "Prontidão da Academia";
+- guia `IMPLANTACAO_ACADEMIA.md`;
+- ver `ACADEMIA_2.3.md` | ✅ ver `TESTES.md`. **Nada aprovado, liberado ou publicado** |
 | 11 | Homologação | ⏳ Depende do Fabiano: testar a BETA, aprovar conteúdo, informar pendências (ver `PENDENCIAS.md`) |
 
 ## Commits locais (não enviados)

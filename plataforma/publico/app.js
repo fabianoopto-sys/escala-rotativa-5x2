@@ -1,8 +1,8 @@
 'use strict';
 // Plataforma Mundial — interface administrativa (SPA por hash, sem bibliotecas).
 const { trocar, api, h, br, brHora, toast, erroTexto, dialogo, etiqueta, detalhe, botaoAcao, tabela, campo, opcoes, icone } = PM;
-const VERSAO = '1.1.0-dev.academia22';
-const ACADEMIA_HOMOLOGACAO = '2.2'; // selo interno da Academia (homologação); a versão oficial da Plataforma continua 1.0 RC1
+const VERSAO = '1.1.0-dev.academia23';
+const ACADEMIA_HOMOLOGACAO = '2.3'; // selo interno da Academia (homologação); a versão oficial da Plataforma continua 1.0 RC1
 let EU = null, ESTRUTURA = null;
 const raiz = () => document.getElementById('raiz');
 // Equipes de almoço: rótulo visível A/B (valor interno '1'/'2' preservado por compatibilidade com a Escala 5×2).
@@ -45,6 +45,7 @@ const MENU = [
   { grupo: 'Mundial Academia', dica: 'Conhecimento e desenvolvimento' },
   { id: 'academia_estrutura', titulo: 'Academia Mundial', papeis: ['admin', 'gerente'] },
   { id: 'academia_matriz', titulo: 'Matriz pedagógica', papeis: ['admin', 'gerente'] },
+  { id: 'academia_prontidao', titulo: 'Prontidão da Academia', papeis: ['admin'] },
   { id: 'academia', titulo: 'Biblioteca e questões', papeis: ['admin', 'gerente'] },
   { id: 'avaliacoes', titulo: 'Avaliações', papeis: ['admin', 'gerente', 'avaliador'] },
   { id: 'treinamentos', titulo: 'Central de treinamentos', papeis: ['admin', 'gerente'] },
@@ -462,7 +463,8 @@ const TELAS = {
           h('p', { class: 'muted' }, 'Questões preliminares entram como rascunho. Somente a administração aprova; só questões aprovadas entram em provas.'),
           tabela([{ titulo: 'Código', valor: q => q.codigo }, { titulo: 'Dif.', valor: q => q.dificuldade }, { titulo: 'Tipo', valor: q => q.tipo },
             { titulo: 'Enunciado', valor: q => q.enunciado.length > 110 ? q.enunciado.slice(0, 110) + '…' : q.enunciado },
-            { titulo: 'Status', valor: q => etiqueta(STATUS_Q[q.status], q.status === 'aprovado' ? 'verde' : null) }, { titulo: '', valor: q => acoesStatus('questoes', q, carregar) }], qs, verQuestao)));
+            { titulo: 'Status', valor: q => h('span', {}, etiqueta(STATUS_Q[q.status], q.status === 'aprovado' ? 'verde' : null), q.revisao_pendente ? [' ', etiqueta('Revisão humana pendente', 'laranja')] : null) },
+            { titulo: '', valor: q => acoesStatus('questoes', q, carregar) }], qs, q => verQuestao(q, carregar))));
     };
     modulo.onchange = status.onchange = carregar; await carregar();
     return [h('h1', {}, 'Academia Mundial'), h('p', { class: 'lema-discreto' }, 'MISSÃO MUNDIAL — “Juntos Somos Mais Fortes, Unidos Somos Invencíveis”'), h('div', { class: 'linha-acoes filtros' }, modulo, status,
@@ -995,7 +997,7 @@ function acoesStatus(tabela, item, depois) {
     opcoes(ok.map(s => [s, `→ ${STATUS_Q[s]}`]), '', 'Mudar…'));
   sel.style.minWidth = '120px'; return sel;
 }
-function verQuestao(q) {
+function verQuestao(q, depois) {
   let exps = q.explicacoes; if (typeof exps === 'string') { try { exps = JSON.parse(exps); } catch { exps = []; } } exps = exps ?? [];
   const alts = q.tipo === 'vf' ? [['Verdadeiro', true], ['Falso', false]] : (q.alternativas || []).map((a, i) => [a, i]);
   dialogo(`${q.codigo} — ${STATUS_Q[q.status]}`, h('div', {}, h('p', {}, h('strong', {}, q.enunciado)),
@@ -1004,8 +1006,18 @@ function verQuestao(q) {
       return h('li', { style: certa ? 'font-weight:700;color:var(--verde)' : '' }, t, !certa && q.tipo !== 'vf' && exps[i] ? h('div', { class: 'detalhe', style: 'font-weight:400' }, 'Por que não: ', exps[i]) : null); })),
     q.tipo === 'vf' && typeof exps === 'string' && exps ? h('p', { class: 'detalhe' }, exps) : null,
     q.justificativa ? h('p', { class: 'muted' }, 'Justificativa: ', q.justificativa) : null, q.gabarito === undefined ? h('p', { class: 'detalhe' }, 'Gabarito, justificativa e explicações: restritos à administração.') : null, q.referencia ? h('p', { class: 'muted' }, 'Material: ', q.referencia) : null,
-    h('p', { class: 'muted' }, `Autor: ${q.autor || '—'} • Revisor: ${q.revisor || '—'} • Versão ${q.versao || 1}`)),
-    EU.usuario.papel === 'gerente' ? [h('button', { type: 'button', onclick: () => proporMelhoria('questao', q.codigo, q.enunciado) }, 'Propor melhoria')] : undefined);
+    h('p', { class: 'muted' }, `Autor: ${q.autor || '—'} • Revisor: ${q.revisor || '—'} • Versão ${q.versao || 1}`),
+    q.importada_em ? h('p', { class: 'detalhe' }, `Importada por pacote em ${brHora(q.importada_em)}.`) : null,
+    q.revisao_humana_em ? h('p', { class: 'detalhe' }, `Revisão humana registrada em ${brHora(q.revisao_humana_em)}${q.revisao_humana_por ? ' por ' + q.revisao_humana_por : ''}.`) : null,
+    q.revisao_pendente ? h('div', { class: 'aviso' }, 'Esta questão veio de um pacote: antes de aprovar, uma pessoa da administração precisa ler a questão inteira (com o gabarito) e registrar a revisão.') : null),
+    EU.usuario.papel === 'gerente' ? [h('button', { type: 'button', onclick: () => proporMelhoria('questao', q.codigo, q.enunciado) }, 'Propor melhoria')]
+      : EU.usuario.papel === 'admin' && q.status !== 'arquivado' ? [h('button', { type: 'button', onclick: () => registrarRevisao(q, depois) }, 'Registrar revisão humana')] : undefined);
+}
+// Academia 2.3: registro explícito de quem leu e conferiu a questão (não aprova nada).
+function registrarRevisao(q, depois) {
+  const t = h('textarea', { maxlength: 1000, placeholder: 'O que foi conferido: enunciado, alternativas, gabarito, explicações, referência…', 'aria-label': 'O que foi conferido' });
+  const d = dialogo(`Registrar revisão — ${q.codigo}`, h('div', {}, h('p', { class: 'detalhe' }, 'Registro humano e auditado. Não aprova a questão: a aprovação continua sendo uma decisão separada.'), t),
+    [h('button', { class: 'primario', type: 'button', onclick: async () => { try { await api('POST', `/api/questoes/${q.id}/revisao-humana`, { nota: t.value }); toast('Revisão registrada.'); d.close(); depois && depois(); } catch (e) { toast(erroTexto(e)); } } }, 'Registrar')]);
 }
 async function verMetodo() {
   const m = await api('GET', '/api/academia/metodo');
