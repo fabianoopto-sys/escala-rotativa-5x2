@@ -126,3 +126,15 @@ Bateria completa com `--navegadores` no commit `1dce287`, o último commit funci
 - aparelhos físicos (roteiro entregue);
 - leitor de tela real;
 - certificação e aplicação dos pacotes na base 8098, que dependem de decisão humana.
+
+## Branch `academia-2.3-pronta-para-implantacao` (11/12/2026)
+
+Bateria completa com `--navegadores` no conteúdo do commit `ed3682c`:
+
+- **Node:** 229/229. Inclui `academia23.test.js`: S1, S6, prontidão (somente leitura, com "Onde resolver") e transferência entre duas bases.
+- **Escala:** verificações aprovadas.
+- **Plataforma e2e:** 211/211. Inclui o selo 2.3, a tela de Prontidão e a orientação "Como usar a Minha Academia".
+- **UX:** 693 telas e diálogos em 12 aparelhos, 0 problemas.
+- **Navegadores:** os 5 (Chromium 159, Chrome 158, Edge 158, Firefox 159, WebKit 27.2), com e2e 211/211 e UX 693/0 em cada um.
+
+**Não executado:** aparelhos físicos e leitor de tela real.
