@@ -159,3 +159,12 @@ Bateria completa com `--navegadores`:
 - `beta_check` falhou só porque a worktree não tinha a BETA gerada. Depois de `build_beta.py`, deu 5/5.
 
 **Não executado:** aparelhos físicos e leitor de tela real.
+
+## Academia 2.4 — ajustes de 12/12/2026 (senha de 4 números, jornada da administração, seleção por cargo, navegadores)
+
+Bateria completa (`rodar_todos.py --navegadores`, agora com Chrome, Edge e Safari/WebKit):
+
+- Node: **235/235** (`academia24.test.js`: 6/6, com a trava da conta provisória);
+- e2e: **219/219**; UX: 693 telas, 0 problemas;
+- Chrome 159.0.8154.58 e Edge 159.0.4402.55: e2e 219/0 e UX 693/0;
+- WebKit 27.2: UX 693/0. O e2e teve **1 falha** na bateria, não identificada no resumo. Repetido isoladamente **duas vezes**, deu 219/0 nas duas. É provável que seja uma instabilidade de tempo, mas isso não foi comprovado.

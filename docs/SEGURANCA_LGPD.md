@@ -50,8 +50,11 @@ Os testes não comprovam conformidade legal integral com a LGPD.
 - **Acessos em lote:**
   - a senha provisória é mostrada uma única vez (folha de primeiro acesso) e guardada só como hash;
   - a auditoria não guarda senha;
-  - a troca no primeiro acesso é exigida no servidor.
-- **Jornada na visão da liderança:**
+  - a troca no primeiro acesso é exigida no servidor;
+  - a senha provisória tem 4 números (decisão de 12/12/2026). Para compensar o tamanho, a conta ainda não ativada trava após 10 tentativas erradas, até a administração gerar outra; continuam valendo os limites por aparelho. A senha definitiva exige 10 caracteres com letras e números.
+- **Jornada na visão da administração (12/12/2026):** visão completa, de todas as lojas, com as datas de autoavaliação e reflexões, nunca o texto. O Mundial Talentos continua dependendo do compartilhamento feito pelo colaborador. Cada consulta é auditada.
+- **Revisão semestral do plano com IA:** usa só indicadores agregados e anônimos, nunca dados individuais.
+- **Jornada na visão da gerência:**
   - sem autoavaliação, reflexões ou Mundial Talentos;
   - restrita à loja da gerência;
   - cada consulta é auditada (`jornada_consultada`).

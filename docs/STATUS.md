@@ -1,6 +1,6 @@
 # STATUS — Projeto Mundial
 
-Atualizado em **11/12/2026**. Branches locais: **`v2.36-plataforma`** (RC1 congelada), **`academia-1.3-fundamentos`** (Academia 1.3, Fases 0–2 e preparação da Fase 3, a partir de `cd062fa`) e **`academia-2.1-homologacao-integrada`** (Academia 2.1, a partir de `37c747a`) e **`academia-2.2-excelencia-pedagogica`** (Academia 2.2, a partir de `faf2881`) e **`academia-2.3-pronta-para-implantacao`** (Academia 2.3, a partir de `f381629`) e **`academia-2.4-acompanhamento-individual`** (Academia 2.4, a partir de `ed3682c`). Nada foi enviado ao GitHub; `main` intocada (site publicado = 2.34).
+Atualizado em **12/12/2026**. Branches locais: **`v2.36-plataforma`** (RC1 congelada), **`academia-1.3-fundamentos`** (Academia 1.3, Fases 0–2 e preparação da Fase 3, a partir de `cd062fa`) e **`academia-2.1-homologacao-integrada`** (Academia 2.1, a partir de `37c747a`) e **`academia-2.2-excelencia-pedagogica`** (Academia 2.2, a partir de `faf2881`) e **`academia-2.3-pronta-para-implantacao`** (Academia 2.3, a partir de `f381629`) e **`academia-2.4-acompanhamento-individual`** (Academia 2.4, a partir de `ed3682c`). Nada foi enviado ao GitHub; `main` intocada (site publicado = 2.34).
 
 ## Resumo
 
@@ -77,6 +77,7 @@ Atualizado em **11/12/2026**. Branches locais: **`v2.36-plataforma`** (RC1 conge
 - Meu Plano Personalizado;
 - Acompanhamento da equipe;
 - sem testes psicológicos (decisão);
+- ajustes de 12/12/2026: senha provisória de 4 números com trava da conta, jornada completa para a administração, seleção por cargo, revisão semestral do plano, navegadores Chrome/Edge/Safari;
 - ver `ACADEMIA_2.4.md` | ✅ ver `TESTES.md`. **Nada publicado** |
 | 11 | Homologação | ⏳ Depende do Fabiano: testar a BETA, aprovar conteúdo, informar pendências (ver `PENDENCIAS.md`) |
 

@@ -1,8 +1,9 @@
 'use strict';
 // Academia 2.4 — Minha Jornada: linha do tempo única do desenvolvimento de cada funcionário (decisão de 11/12/2026).
 // Somente leitura e sem regra nova: junta o que já existe (trajetória funcional, estudo, provas, prática, devolutivas,
-// certificados, medalhas) e os próximos passos. Visão da gestão NÃO inclui autoavaliação, reflexões nem Talentos
-// (são do colaborador; a liderança só vê o que a metodologia e o compartilhamento permitem nas telas próprias).
+// certificados, medalhas) e os próximos passos. Visões: 'propria' (o colaborador), 'lideranca' (gerência, só a própria loja:
+// sem autoavaliação e reflexões) e 'administracao' (decisão de 12/12/2026: a administração vê todos os dados da jornada, inclusive
+// as datas de autoavaliação e reflexões). Conteúdo do Mundial Talentos continua regido pelo consentimento, na tela própria.
 const { erro } = require('../http');
 const CICLO = require('./ciclo_avaliacao');
 const { MEDALHAS } = require('./evolution_regras');
@@ -16,7 +17,7 @@ function jornada(db, funcionarioId, { visao = 'propria', hoje = new Date().toISO
   const f = db.prepare(`SELECT f.id, f.nome, f.admissao, f.nivel_carreira, f.ativo, e.nome loja, fn.nome funcao FROM funcionarios f
     JOIN estabelecimentos e ON e.id = f.estabelecimento_id LEFT JOIN funcoes fn ON fn.id = f.funcao_id WHERE f.id = ?`).get(funcionarioId);
   if (!f) throw erro(404, 'Funcionário não encontrado.');
-  const propria = visao === 'propria';
+  const propria = visao === 'propria', autoconhecimento = propria || visao === 'administracao';
   const ev = [], add = (data, grupo, titulo, detalhe = null) => { if (data) ev.push({ data, grupo, titulo, detalhe }); };
   const todos = (sql, ...a) => db.prepare(sql).all(...a);
 
@@ -50,8 +51,8 @@ function jornada(db, funcionarioId, { visao = 'propria', hoje = new Date().toISO
     add(c.emitido_em, 'reconhecimento', `Certificado: ${c.titulo}`, `${c.numero}${c.status === 'cancelado' ? ' (cancelado)' : ''}`);
   for (const m of todos(`SELECT codigo, tipo, desbloqueada_em FROM ev_conquistas WHERE funcionario_id = ?`, funcionarioId))
     add(m.desbloqueada_em, 'reconhecimento', m.tipo === 'medalha' ? `Medalha: ${NOME_MEDALHA[m.codigo] || m.codigo}` : `Conquista: ${m.codigo}`);
-  // Do próprio colaborador (não aparece na visão da gestão).
-  if (propria) {
+  // Autoconhecimento (só datas): o próprio colaborador e a administração; não aparece na visão da gerência.
+  if (autoconhecimento) {
     for (const a of todos(`SELECT tipo, enviada_em FROM auto_avaliacoes WHERE funcionario_id = ? AND status = 'enviada'`, funcionarioId))
       add(a.enviada_em, 'autoconhecimento', a.tipo === 'inicial' ? 'Autoavaliação inicial enviada' : 'Reautoavaliação enviada');
     const refl = todos(`SELECT substr(registrado_em, 1, 10) dia, COUNT(*) n FROM auto_reflexoes WHERE funcionario_id = ? GROUP BY dia`, funcionarioId);
@@ -81,7 +82,9 @@ function jornada(db, funcionarioId, { visao = 'propria', hoje = new Date().toISO
     resumo: { estudo: contagem('estudo'), avaliacoes: contagem('avaliacao'), devolutivas: contagem('devolutiva'), reconhecimentos: contagem('reconhecimento') },
     observacao: propria
       ? 'Sua jornada reúne o que você estudou, as avaliações, as devolutivas e os reconhecimentos. Autoavaliação e reflexões aparecem só para você.'
-      : 'Visão da liderança: sem autoavaliação, reflexões ou Mundial Talentos. Serve para acompanhar e apoiar, não para classificar pessoas.',
+      : visao === 'administracao'
+        ? 'Visão da administração: todos os registros da jornada, inclusive as datas de autoavaliação e reflexões. Consulta registrada na auditoria. Serve para acompanhar e apoiar, não para classificar pessoas.'
+        : 'Visão da gerência: sem autoavaliação, reflexões ou Mundial Talentos. Serve para acompanhar e apoiar, não para classificar pessoas.',
   };
 }
 

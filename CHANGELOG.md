@@ -12,6 +12,15 @@ Esquema 16, sem migração nova. Decisões do Fabiano de 11/12/2026. Detalhes em
 - **Testes psicológicos:** não incluídos, por decisão do Fabiano (privativos de psicólogo e dado sensível).
 - **Testes:** `academia24.test.js` (5) e e2e das telas novas.
 
+**Ajustes de 12/12/2026 (decisões do Fabiano):**
+
+- senha provisória de **4 números**, diferente para cada pessoa, com trava da conta após 10 tentativas erradas;
+- a **administração vê a jornada completa** (a gerência continua só com a própria loja e sem autoconhecimento);
+- **seleção por cargo** na criação de acessos em lote;
+- revisão **semestral** das regras do plano com o Claude, só com dados agregados e anônimos (próxima: junho de 2027);
+- bateria de navegadores reduzida a **Chrome, Edge e Safari (WebKit)**;
+- testes: `academia24.test.js` passa a ter 6 casos.
+
 ## Plataforma Mundial `1.1.0-dev.academia23` — Academia 2.3: pronta para implantação — 11/12/2026 (branch local `academia-2.3-pronta-para-implantacao`, não publicada)
 
 **Migração 016 (aditiva; a base migrada não abre em versões anteriores).** RC1, Escala 5×2 e Mundial Alertas não foram alterados. Detalhes em `docs/ACADEMIA_2.3.md`; roteiro de uso real em `docs/IMPLANTACAO_ACADEMIA.md`.

@@ -107,7 +107,7 @@ def main():
             checar("Ciclo trimestral" in pg.inner_text("#conteudo") and pg.query_selector("#conteudo .aviso.erro") is None, "acompanhamento da equipe: ciclo trimestral e ação principal de cada pessoa")
             if pg.query_selector("#conteudo button:has-text('Ver jornada')"):
                 pg.click("#conteudo button:has-text('Ver jornada') >> nth=0"); pg.wait_for_selector("dialog[open] h2:has-text('Linha do tempo')", timeout=8000)
-                checar(pg.query_selector("dialog[open] .selo:has-text('Autoconhecimento')") is None, "jornada na visão da liderança, sem autoconhecimento")
+                checar("Visão da administração" in pg.inner_text("dialog[open]"), "jornada: a administração recebe a visão completa")
                 pg.click("dialog[open] button:has-text('Fechar')")
             pg.goto(BASE + "/#sistema"); pg.wait_for_selector("button:has-text('Criar acessos dos funcionários')")
             pg.click("button:has-text('Criar acessos dos funcionários')")
@@ -116,10 +116,14 @@ def main():
             except Exception:
                 abriu = False
             if abriu:
-                caixas = pg.locator("dialog[open] input[type=checkbox]")
-                for i in range(1, caixas.count()): caixas.nth(i).uncheck()
+                # Seleção por cargo: escolhe o primeiro cargo, desmarca todos e marca só uma pessoa.
+                pg.select_option("dialog[open] select[aria-label='Cargo']", index=1)
+                checar("selecionado(s)" in pg.inner_text("dialog[open]"), "acessos em lote: seleção por cargo")
+                pg.click("dialog[open] button:has-text('Desmarcar todos')")
+                pg.locator("dialog[open] input[type=checkbox]").first.check()
                 pg.click("dialog[open] button:has-text('Criar acessos')"); pg.wait_for_selector("h1:has-text('Folha de primeiro acesso')", timeout=8000)
-                checar("Senha provisória" in pg.inner_text("#conteudo") and pg.locator(".folha-acesso").count() == 1, "acessos em lote: folha de primeiro acesso com login e senha provisória")
+                senha_folha = pg.inner_text(".folha-acesso p:has-text('Senha provisória') .codigo").strip()
+                checar(pg.locator(".folha-acesso").count() == 1 and senha_folha.isdigit() and len(senha_folha) == 4, "acessos em lote: folha de primeiro acesso com login e senha provisória de 4 números")
             else:
                 checar(pg.is_visible(".toast"), "acessos em lote: todos já têm login (aviso)")
             # Certificado e validação pública.

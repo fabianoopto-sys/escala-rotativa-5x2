@@ -49,7 +49,7 @@
   // Cartão resumido do plano para a Minha Academia.
   window.cartaoPlanoFoco = async () => { try { return planoView(await api('GET', '/api/meu/plano-personalizado'), { completo: false }); } catch { return null; } };
 
-  // Gestão: jornada de uma pessoa (sem autoconhecimento, reflexões ou Talentos).
+  // Gestão: jornada de uma pessoa. Gerência: sem autoconhecimento; administração: visão completa (definido no servidor).
   async function abrirJornada(id) {
     try {
       const j = await api('GET', `/api/funcionarios/${id}/jornada`);
@@ -88,18 +88,38 @@
         h('h2', {}, 'Plataforma Mundial — seu acesso'), h('p', {}, h('strong', {}, c.nome), ` — ${[c.funcao, c.loja].filter(Boolean).join(' • ')}`),
         h('p', {}, 'Endereço: ', h('span', { class: 'codigo' }, endereco)), h('p', {}, 'Login: ', h('span', { class: 'codigo' }, c.login)),
         h('p', {}, 'Senha provisória: ', h('span', { class: 'codigo' }, c.senha_provisoria)),
-        h('ol', { class: 'detalhe' }, h('li', {}, 'No primeiro acesso, a plataforma pede uma senha nova (pelo menos 10 caracteres, com letras e números).'),
+        h('ol', { class: 'detalhe' }, h('li', {}, 'A senha provisória tem 4 números e serve só para o primeiro acesso.'),
+          h('li', {}, 'Ao entrar, a plataforma pede uma senha nova (pelo menos 10 caracteres, com letras e números).'),
           h('li', {}, 'A senha é pessoal: não compartilhe e não anote em local visível.'), h('li', {}, 'Depois de entrar, abra "Minha Jornada" e "Minha Academia".')))))];
   }
   window.criarAcessosLote = async () => {
     let pv; try { pv = await api('GET', '/api/acessos/previa'); } catch (e) { toast(erroTexto(e)); return; }
     if (!pv.itens.length) { toast(`Todos os funcionários ativos já têm login (${pv.ja_com_login}).`); return; }
     const marcas = new Map(pv.itens.map(i => [i.id, h('input', { type: 'checkbox', checked: true, 'aria-label': `Criar acesso de ${i.nome}` })]));
-    const msg = h('div', { 'aria-live': 'polite' });
+    const msg = h('div', { 'aria-live': 'polite' }), contador = h('p', { class: 'detalhe', 'aria-live': 'polite' });
+    // Seleção por cargo (função): mostra só as pessoas do cargo escolhido e marca só esse grupo; dá para ajustar um a um.
+    const cargoDe = i => i.funcao || 'Sem cargo definido';
+    const cargos = [...new Set(pv.itens.map(cargoDe))].sort((x, y) => x.localeCompare(y, 'pt-BR'));
+    const filtro = h('select', { 'aria-label': 'Cargo' }, h('option', { value: '' }, `Todos os cargos (${pv.itens.length})`),
+      cargos.map(c => h('option', { value: c }, `${c} (${pv.itens.filter(i => cargoDe(i) === c).length})`)));
+    const visiveis = () => pv.itens.filter(i => !filtro.value || cargoDe(i) === filtro.value);
+    const atualizar = () => { contador.textContent = `${pv.itens.filter(i => i.login && marcas.get(i.id).checked).length} selecionado(s) para criar.`; };
+    const lista = h('div');
+    const desenhar = () => {
+      trocar(lista, tabela([{ titulo: '', valor: i => marcas.get(i.id) }, { titulo: 'Funcionário', valor: i => i.nome }, { titulo: 'Cargo', valor: cargoDe }, { titulo: 'Loja', valor: i => i.loja },
+        { titulo: 'Login', valor: i => i.login ? h('span', { class: 'codigo' }, i.login) : 'criar individualmente' }], visiveis()));
+      atualizar();
+    };
+    const marcarVisiveis = v => { for (const i of visiveis()) marcas.get(i.id).checked = v; atualizar(); };
+    filtro.addEventListener('change', () => { if (filtro.value) for (const i of pv.itens) marcas.get(i.id).checked = cargoDe(i) === filtro.value; desenhar(); });
+    for (const m of marcas.values()) m.addEventListener('change', atualizar);
+    desenhar();
     const dl = dialogo('Criar acessos dos funcionários', h('div', {},
       h('p', {}, `Formato do login: ${pv.formato}. ${pv.ja_com_login} funcionário(s) já têm login e não aparecem aqui.`),
-      tabela([{ titulo: '', valor: i => marcas.get(i.id) }, { titulo: 'Funcionário', valor: i => i.nome }, { titulo: 'Loja', valor: i => i.loja }, { titulo: 'Login', valor: i => i.login ? h('span', { class: 'codigo' }, i.login) : 'criar individualmente' }], pv.itens),
-      h('div', { class: 'aviso' }, 'Cada pessoa recebe uma senha provisória, mostrada uma única vez na folha de primeiro acesso, e troca a senha ao entrar.'), msg),
+      h('div', { class: 'linha-acoes selecao-cargo' }, h('label', {}, 'Cargo ', filtro),
+        h('button', { type: 'button', onclick: () => marcarVisiveis(true) }, 'Marcar todos'), h('button', { type: 'button', onclick: () => marcarVisiveis(false) }, 'Desmarcar todos')),
+      contador, lista,
+      h('div', { class: 'aviso' }, 'Cada pessoa recebe uma senha provisória de 4 números, diferente para cada um, mostrada uma única vez na folha de primeiro acesso. A troca é obrigatória ao entrar.'), msg),
       [h('button', { class: 'primario', onclick: async () => {
         const ids = pv.itens.filter(i => i.login && marcas.get(i.id).checked).map(i => i.id);
         if (!ids.length) { trocar(msg, h('div', { class: 'aviso erro' }, 'Selecione pelo menos um funcionário.')); return; }

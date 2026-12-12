@@ -28,13 +28,18 @@ function loginUnico(base, ocupados) {
   throw erro(409, `Não foi possível gerar login único para "${base}".`);
 }
 
-// Senha provisória: 12 caracteres, letras e números, sem caracteres ambíguos (0/O, 1/l/I).
-const LETRAS = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ', DIGITOS = '23456789';
-function senhaProvisoria() {
-  const todos = LETRAS + DIGITOS;
+// Senha provisória: 4 números (decisão de 12/12/2026), diferente para cada pessoa do lote e sem sequências óbvias
+// (0000, 1111, 1234, 4321, 2580…). Vale só até a troca obrigatória no 1º acesso; a conta trava após 10 tentativas erradas (auth.js).
+const OBVIAS = new Set(['1234', '4321', '0123', '3210', '2580', '0852', '1212', '2121', '1122', '1004', '2000', '1010', '6969', '1984']);
+function pinFraco(p) {
+  if (/^(\d)\1{3}$/.test(p) || OBVIAS.has(p)) return true;
+  const d = [...p].map(Number), passo = d[1] - d[0];
+  return Math.abs(passo) === 1 && d.every((x, i) => i === 0 || x - d[i - 1] === passo);
+}
+function senhaProvisoria(usadas = new Set()) {
   for (;;) {
-    const s = Array.from(crypto.randomBytes(12), b => todos[b % todos.length]).join('');
-    if (/[a-zA-Z]/.test(s) && /\d/.test(s)) return s;
+    const p = String(crypto.randomInt(0, 10000)).padStart(4, '0');
+    if (!pinFraco(p) && !usadas.has(p)) { usadas.add(p); return p; }
   }
 }
 
@@ -59,11 +64,12 @@ function criar(db, { funcionario_ids, lojas = null }, ctx) {
   const p = previa(db, { lojas }), porId = new Map(p.itens.map(i => [i.id, i]));
   const faltando = funcionario_ids.filter(id => !porId.has(id));
   if (faltando.length) throw erro(409, 'Algum funcionário escolhido já tem login, foi desligado ou está fora da loja selecionada. Gere a prévia de novo.');
+  const usadas = new Set();
   return transacao(db, () => {
     const criados = funcionario_ids.map(id => {
       const f = porId.get(id);
       if (!f.login || !LOGIN_VALIDO.test(f.login)) throw erro(400, `Não foi possível gerar login para "${f.nome}". Crie este acesso individualmente.`);
-      const senha = senhaProvisoria();
+      const senha = senhaProvisoria(usadas);
       const usuarioId = auth.criarUsuario(db, { login: f.login, nome: f.nome, senha, papel: 'funcionario', funcionarioId: f.id, estabelecimentoId: f.estabelecimento_id, trocarSenha: true });
       return { usuario_id: usuarioId, funcionario_id: f.id, nome: f.nome, loja: f.loja, funcao: f.funcao, login: f.login, senha_provisoria: senha };
     });
@@ -72,4 +78,4 @@ function criar(db, { funcionario_ids, lojas = null }, ctx) {
   });
 }
 
-module.exports = { loginBase, loginUnico, senhaProvisoria, previa, criar };
+module.exports = { loginBase, loginUnico, senhaProvisoria, pinFraco, previa, criar };

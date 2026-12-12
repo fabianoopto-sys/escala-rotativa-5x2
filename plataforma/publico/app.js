@@ -1058,7 +1058,7 @@ async function novoUsuario() {
   const papel = h('select', {}, opcoes([['funcionario', 'Funcionário'], ['avaliador', 'Avaliador'], ['gerente', 'Gerente'], ['admin', 'Administração']], 'funcionario'));
   const func = h('select', {}, opcoes(fs.map(x => [x.id, x.nome]), '', 'Sem vínculo')), est = h('select', {}, opcoes(ESTRUTURA.estabelecimentos.map(e => [e.id, e.nome]), '', 'Todas as lojas'));
   const d = dialogo('Novo usuário', h('div', {}, h('div', { class: 'duas-colunas' }, campo('Login', login), campo('Nome', nome), campo('Senha provisória', senha), campo('Perfil', papel), campo('Funcionário vinculado', func), campo('Loja (escopo)', est)),
-    h('p', { class: 'muted' }, 'A pessoa deverá trocar a senha no primeiro acesso.')),
+    h('p', { class: 'muted' }, 'A senha provisória pode ter 4 números (ou 10 caracteres com letras e números). A pessoa troca a senha no primeiro acesso.')),
     [h('button', { class: 'primario', onclick: async () => { try { await api('POST', '/api/usuarios', { login: login.value.trim(), nome: nome.value, senha: senha.value, papel: papel.value, funcionario_id: func.value || null, estabelecimento_id: est.value || null }); toast('Usuário criado.'); d.close(); recarregar(); } catch (e) { toast(erroTexto(e)); } } }, 'Criar')]);
 }
 function importador(url, rotulo) {

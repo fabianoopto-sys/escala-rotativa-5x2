@@ -12,6 +12,17 @@ Branch local `academia-2.4-acompanhamento-individual`, a partir de `ed3682c` (2.
 | Jornada evolutiva | Tela única **Minha Jornada** |
 | Acompanhamento personalizado | **"O Claude escreve, a plataforma executa":** regras e textos fixos, sem IA externa e sem envio de dados. A integração com IA não foi aprovada. |
 
+## Ajustes do Fabiano (12/12/2026)
+
+| Tema | Decisão |
+|---|---|
+| Senha provisória | **4 números**, diferente para cada pessoa do lote, só para o primeiro acesso. A troca continua obrigatória e a senha nova continua exigindo 10 caracteres com letras e números. |
+| Jornada | Gerência: como estava (só a própria loja, sem autoconhecimento). **Administração: visão completa**, de todas as lojas, inclusive as datas de autoavaliação e reflexões. O texto das reflexões e o Mundial Talentos continuam regidos pelo consentimento do colaborador, nas telas próprias. |
+| Criação de acessos | **Seleção por cargo** na janela de criação em lote |
+| Revisão do plano | **Revisão semestral** das regras do plano, feita com o Claude a partir de indicadores agregados e anônimos. Se não houver necessidade de mudança, as regras atuais continuam. Nenhum dado individual sai da plataforma. Próxima revisão sugerida: **junho de 2027**. |
+| Navegadores testados | **Chrome, Edge e Safari** (o Safari é representado pelo WebKit nos testes automáticos; a conferência em iPhone/iPad real continua necessária). Chromium e Firefox saíram da bateria padrão. |
+| Conteúdo | O Fabiano declarou o conteúdo aprovado. A aprovação oficial de cada questão continua sendo registrada **na plataforma**, pela revisão humana com o login de quem aprova (regra da 2.3): não é feita por importação nem por decisão automatizada. |
+
 ## 1. Acessos em lote (`src/modulos/acessos.js`)
 
 Fica em **Usuários e sistema › Criar acessos dos funcionários** e é exclusivo da administração.
@@ -19,7 +30,9 @@ Fica em **Usuários e sistema › Criar acessos dos funcionários** e é exclusi
 - **Quem aparece:** funcionários ativos sem login, respeitando o seletor de loja.
 - **Formato do login:** primeiro e último nome, sem acentos e sem partículas (da, de, dos…). Se o login já existir, recebe um número (`maria.silva2`). Nunca usa documento.
 - **Senha provisória:**
-  - 12 caracteres, com letras e números, sem caracteres ambíguos;
+  - 4 números (ajuste de 12/12/2026), diferentes dentro do lote e sem sequências óbvias (0000, 1234, 4321, 2580…);
+  - a conta ainda não ativada **trava após 10 tentativas erradas** e só volta com uma senha provisória nova, gerada pela administração;
+  - 4 números nunca valem como senha definitiva;
   - guardada só como hash;
   - mostrada **uma única vez**, na **folha de primeiro acesso** (imprimível, uma folha por pessoa);
   - troca obrigatória no primeiro acesso: o servidor bloqueia tudo até a troca.
@@ -53,7 +66,8 @@ Linha do tempo única, que junta:
 | Visão | Quem vê | O que muda |
 |---|---|---|
 | Própria | Menu **Minha Jornada** (colaborador) | Inclui a autoavaliação e as reflexões (só as datas, nunca o conteúdo) |
-| Liderança | **Acompanhamento da equipe › Ver jornada**, só a loja da gerência | **Sem** autoavaliação, reflexões ou Talentos. Cada consulta fica na auditoria (`jornada_consultada`) |
+| Gerência | **Acompanhamento da equipe › Ver jornada**, só a loja da gerência | **Sem** autoavaliação, reflexões ou Talentos. Cada consulta fica na auditoria (`jornada_consultada`) |
+| Administração | **Acompanhamento da equipe › Ver jornada**, todas as lojas | Visão completa: inclui as datas de autoavaliação e reflexões (nunca o texto). Também auditada |
 
 ## 4. Meu Plano Personalizado (`src/modulos/plano_personalizado.js`)
 

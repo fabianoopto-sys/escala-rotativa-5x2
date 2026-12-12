@@ -189,7 +189,8 @@ function criarRotas() {
     if (c.funcionario_id && !ctx.db.prepare('SELECT 1 FROM funcionarios WHERE id = ?').get(c.funcionario_id)) throw erro(400, 'Funcionário inválido.');
     const senhaNova = c.id ? c.nova_senha : c.senha;
     if (senhaNova !== undefined && senhaNova !== null && senhaNova !== '') {
-      if (!auth.senhaForte(senhaNova)) throw erro(400, 'A senha precisa ter pelo menos 10 caracteres, com letras e números.');
+      // Senha definida pela administração é sempre provisória (troca obrigatória): aceita 4 números (decisão de 12/12/2026).
+      if (!auth.senhaForte(senhaNova) && !auth.pinProvisorio(senhaNova)) throw erro(400, auth.MSG_PROVISORIA);
       if (!ctx.demo && IMP.senhaDeDemonstracao(senhaNova)) throw erro(400, 'Senhas de demonstração não são aceitas em produção.');
     }
     if (c.id) {
@@ -707,8 +708,11 @@ function criarRotas() {
   // Minha Jornada e Meu Plano Personalizado (regras fixas, sem IA externa).
   r.get('/api/meu/jornada', FUNC, ctx => JORNADA.jornada(ctx.db, ctx.usuario.funcionario_id, { visao: 'propria' }));
   r.get('/api/meu/plano-personalizado', FUNC, ctx => PLANO.plano(ctx.db, ctx.usuario.funcionario_id, { visao: 'propria' }));
-  r.get('/api/funcionarios/:id/jornada', GES, ctx => { escopoFunc(ctx, ctx.params.id); log(ctx, 'jornada_consultada', 'funcionario', ctx.params.id);
-    return { ...JORNADA.jornada(ctx.db, ctx.params.id, { visao: 'lideranca' }), plano: PLANO.plano(ctx.db, ctx.params.id, { visao: 'lideranca' }) }; });
+  // Gerência: visão da liderança (só a própria loja). Administração: visão completa, todas as lojas (decisão de 12/12/2026). Consulta auditada.
+  r.get('/api/funcionarios/:id/jornada', GES, ctx => { escopoFunc(ctx, ctx.params.id);
+    const visao = ctx.usuario.papel === 'admin' ? 'administracao' : 'lideranca';
+    log(ctx, 'jornada_consultada', 'funcionario', ctx.params.id, { visao });
+    return { ...JORNADA.jornada(ctx.db, ctx.params.id, { visao }), plano: PLANO.plano(ctx.db, ctx.params.id, { visao }) }; });
   r.get('/api/acompanhamento/equipe', GES, ctx => PLANO.equipe(ctx.db, { lojas: lojasEscopo(ctx) }));
   r.post('/api/meu/talentos/preferencias', FUNC, ctx => { const res = TAL.responder(ctx.db, ctx.usuario.funcionario_id, ctx.corpo.respostas); log(ctx, 'talentos_preferencias', 'funcionario', ctx.usuario.funcionario_id, { versao: res.versao }); return res; });
   r.post('/api/meu/talentos/reflexoes', FUNC, ctx => TAL.refletir(ctx.db, ctx.usuario.funcionario_id, ctx.corpo.pergunta, ctx.corpo.texto));

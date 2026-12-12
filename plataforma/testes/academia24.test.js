@@ -32,7 +32,7 @@ async function ambiente() {
   return { app, db, entrar, loja2 };
 }
 
-test('acessos: login nome.sobrenome sem partículas nem acentos; sufixo quando repete; senha provisória forte', () => {
+test('acessos: login nome.sobrenome sem partículas nem acentos; sufixo quando repete; senha provisória de 4 números', () => {
   assert.equal(ACESSOS.loginBase('Maria das Graças Silva'), 'maria.silva');
   assert.equal(ACESSOS.loginBase('João  de Souza'), 'joao.souza');
   assert.equal(ACESSOS.loginBase('Ana'), 'ana');
@@ -40,7 +40,14 @@ test('acessos: login nome.sobrenome sem partículas nem acentos; sufixo quando r
   const ocupados = new Set(['maria.silva', 'maria.silva2']);
   assert.equal(ACESSOS.loginUnico('maria.silva', ocupados), 'maria.silva3');
   assert.equal(ACESSOS.loginUnico('al', new Set()).length >= 3, true);
-  for (let i = 0; i < 50; i++) { const s = ACESSOS.senhaProvisoria(); assert.ok(auth.senhaForte(s) && s.length === 12 && !/[0O1lI]/.test(s), s); }
+  // Decisão de 12/12/2026: 4 números, sem sequências óbvias, diferentes dentro do lote.
+  const usadas = new Set();
+  for (let i = 0; i < 300; i++) { const s = ACESSOS.senhaProvisoria(usadas); assert.match(s, /^\d{4}$/); assert.ok(!ACESSOS.pinFraco(s), s); }
+  assert.equal(usadas.size, 300, 'senhas diferentes no mesmo lote');
+  for (const fraca of ['0000', '7777', '1234', '4321', '3456', '9876', '2580']) assert.ok(ACESSOS.pinFraco(fraca), fraca);
+  assert.ok(!ACESSOS.pinFraco('4826'));
+  // 4 números só valem como senha provisória (troca obrigatória); nunca como senha definitiva.
+  assert.ok(auth.pinProvisorio('4826') && !auth.senhaForte('4826'));
 });
 
 test('acessos em lote: só administração; prévia por loja; senha aparece uma vez; troca obrigatória; sem duplicar; auditoria sem senha', async () => {
@@ -54,7 +61,7 @@ test('acessos em lote: só administração; prévia por loja; senha aparece uma 
   const alvo = pv.itens[0];
   const r = await adm.req('POST', '/api/acessos/lote', { funcionario_ids: [alvo.id] });
   assert.equal(r.status, 200); assert.equal(r.dados.criados.length, 1);
-  const cr = r.dados.criados[0]; assert.equal(cr.login, alvo.login); assert.ok(auth.senhaForte(cr.senha_provisoria));
+  const cr = r.dados.criados[0]; assert.equal(cr.login, alvo.login); assert.match(cr.senha_provisoria, /^\d{4}$/);
   const u = db.prepare('SELECT * FROM usuarios WHERE login = ?').get(cr.login);
   assert.equal(u.papel, 'funcionario'); assert.equal(u.funcionario_id, alvo.id); assert.equal(u.trocar_senha, 1); assert.notEqual(u.senha_hash, cr.senha_provisoria);
   const aud = db.prepare("SELECT detalhes FROM auditoria WHERE acao = 'acessos_lote_criados'").get().detalhes;
@@ -66,6 +73,24 @@ test('acessos em lote: só administração; prévia por loja; senha aparece uma 
   assert.equal((await adm.req('POST', '/api/acessos/lote', { funcionario_ids: [alvo.id] })).status, 409);
   assert.equal((await adm.req('POST', '/api/acessos/lote', { funcionario_ids: [] })).status, 400);
   assert.ok(!(await adm.req('GET', '/api/acessos/previa')).dados.itens.some(i => i.id === alvo.id));
+  // A nova senha não pode ser de 4 números.
+  assert.equal((await novo.req('POST', '/api/senha', { atual: cr.senha_provisoria, nova: '5937' })).status, 400);
+});
+
+test('senha provisória de 4 números: conta trava após 10 tentativas erradas até a administração gerar outra', async () => {
+  const { db, entrar } = await ambiente();
+  const adm = await entrar('admin.academia');
+  const alvo = (await adm.req('GET', '/api/acessos/previa')).dados.itens[0];
+  const cr = (await adm.req('POST', '/api/acessos/lote', { funcionario_ids: [alvo.id] })).dados.criados[0];
+  const errada = cr.senha_provisoria === '9999' ? '8888' : '9999';
+  // Aparelhos diferentes (para não esbarrar no limite por aparelho): é a trava da conta que interessa aqui.
+  for (let i = 0; i < auth.MAX_CONTA_PROVISORIA; i++) assert.throws(() => auth.login(db, { ip: `10.9.0.${i}` }, cr.login, errada), e => e.status === 401);
+  assert.throws(() => auth.login(db, { ip: '10.9.1.1' }, cr.login, cr.senha_provisoria), e => e.status === 429 && /nova senha provisória/.test(e.message));
+  const u = db.prepare('SELECT id FROM usuarios WHERE login = ?').get(cr.login);
+  const red = await adm.req('POST', '/api/usuarios', { id: u.id, nome: cr.nome, papel: 'funcionario', funcionario_id: alvo.id, nova_senha: '4826' });
+  assert.equal(red.status, 200);
+  assert.equal(auth.login(db, { ip: '10.9.1.2' }, cr.login, '4826').trocar_senha, 1);
+  assert.equal((await adm.req('POST', '/api/usuarios', { id: u.id, nome: cr.nome, papel: 'funcionario', funcionario_id: alvo.id, nova_senha: '123' })).status, 400);
 });
 
 test('ciclo trimestral: períodos corretos; etapas por registro no trimestre; escopo de loja; colaborador vê só o seu', async () => {
@@ -90,7 +115,7 @@ test('ciclo trimestral: períodos corretos; etapas por registro no trimestre; es
   assert.equal((await ger.req('GET', '/api/ciclo-avaliacao?trimestre=2026-T9')).status, 400);
 });
 
-test('Minha Jornada: linha do tempo própria com autoconhecimento; visão da liderança sem reflexões; escopo de loja e auditoria', async () => {
+test('Minha Jornada: própria com autoconhecimento; gerência sem reflexões; administração com visão completa; escopo e auditoria', async () => {
   const { db, entrar } = await ambiente();
   const fA = db.prepare("SELECT id FROM funcionarios WHERE nome = 'Colaborador A (teste)'").get().id;
   db.prepare("INSERT INTO auto_reflexoes (id, funcionario_id, momento, referencia, pergunta, resposta, registrado_em) VALUES (?,?,?,?,?,?,?)")
@@ -108,6 +133,13 @@ test('Minha Jornada: linha do tempo própria com autoconhecimento; visão da lid
   assert.equal((await ger2.req('GET', `/api/funcionarios/${fA}/jornada`)).status, 403);
   assert.equal((await col.req('GET', `/api/funcionarios/${fA}/jornada`)).status, 403);
   assert.ok(db.prepare("SELECT 1 FROM auditoria WHERE acao = 'jornada_consultada' AND entidade_id = ?").get(fA));
+  // Administração: todos os dados da jornada (decisão de 12/12/2026), em qualquer loja; o texto das reflexões continua fora.
+  const adm = await entrar('admin.academia');
+  const comp = (await adm.req('GET', `/api/funcionarios/${fA}/jornada`)).dados;
+  assert.equal(comp.visao, 'administracao');
+  assert.ok(comp.eventos.some(e => e.grupo === 'autoconhecimento'), 'administração vê autoconhecimento');
+  assert.ok(!JSON.stringify(comp).includes('Texto fictício de reflexão'));
+  assert.ok(!/\bvocê\b/i.test(comp.plano.acoes.map(a => a.titulo).join(' ')), 'plano em terceira pessoa');
 });
 
 test('Meu Plano Personalizado: prioridades a partir de devolutiva, plano pós-prova e ciclo; pontos fortes; nada é gravado', async () => {

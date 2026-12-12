@@ -11,6 +11,10 @@ const MAX_FALHAS = 5, MINUTOS_BLOQUEIO = 15;
 // por aparelho (IP) e por par login+IP, em memória. O bloqueio da conta no banco só ocorre com muitas falhas vindas de vários aparelhos,
 // para que alguém na rede não consiga manter a conta de outra pessoa bloqueada. Login inexistente segue as mesmas regras (não revela existência).
 const MAX_POR_IP = 20, MAX_POR_PAR = MAX_FALHAS, MAX_CONTA = 50, JANELA_MS = MINUTOS_BLOQUEIO * 60e3;
+// Senha provisória de 4 números (decisão de 12/12/2026, para facilitar o primeiro acesso). Só vale com troca obrigatória;
+// por ser curta, a conta ainda não ativada é travada após poucas falhas até a administração gerar uma senha provisória nova.
+const MAX_CONTA_PROVISORIA = 10, BLOQUEIO_ATE_REDEFINIR = '9999-12-31T23:59:59.999Z';
+const pinProvisorio = s => typeof s === 'string' && /^\d{4}$/.test(s);
 const limites = { ip: new Map(), par: new Map(), conhecidos: new Map() };
 // Aparelho compartilhado (revisão RC1, L1): quem já entrou com sucesso deste aparelho nos últimos 30 dias não é barrado pelo limite do
 // aparelho (só pelo próprio limite login+aparelho). Assim, chutes de terceiros num tablet compartilhado não impedem os colegas de entrar.
@@ -71,10 +75,12 @@ function login(db, ctx, loginNome, senha) {
   const u = db.prepare('SELECT * FROM usuarios WHERE login = ?').get(String(loginNome || ''));
   const falhar = () => { limiteFalha(limites.ip, ip, MAX_POR_IP); limiteFalha(limites.par, par, MAX_POR_PAR); throw erro(401, 'Usuário ou senha incorretos.'); };
   if (!u || !u.ativo) { conferirSenha(senha, HASH_FICTICIO()); falhar(); } // mesmo custo (um scrypt) para login inexistente
-  if (u.bloqueado_ate && u.bloqueado_ate > agora()) throw erro(429, msgBloqueio);
+  const msgProvisoria = 'Este acesso provisório foi bloqueado por excesso de tentativas. Peça à administração uma nova senha provisória.';
+  if (u.bloqueado_ate && u.bloqueado_ate > agora()) throw erro(429, u.bloqueado_ate === BLOQUEIO_ATE_REDEFINIR ? msgProvisoria : msgBloqueio);
   if (!conferirSenha(senha, u.senha_hash)) {
     const falhas = u.falhas + 1;
-    const bloqueio = falhas >= MAX_CONTA ? new Date(Date.now() + MINUTOS_BLOQUEIO * 60e3).toISOString() : null;
+    const bloqueio = u.trocar_senha && falhas >= MAX_CONTA_PROVISORIA ? BLOQUEIO_ATE_REDEFINIR
+      : falhas >= MAX_CONTA ? new Date(Date.now() + MINUTOS_BLOQUEIO * 60e3).toISOString() : null;
     db.prepare('UPDATE usuarios SET falhas = ?, bloqueado_ate = ? WHERE id = ?').run(bloqueio ? 0 : falhas, bloqueio, u.id);
     registrar(db, ctx, 'login_falhou', 'usuario', u.id, { falhas });
     falhar();
@@ -156,14 +162,15 @@ function registrar(db, ctx, acao, entidade, entidadeId, detalhes) {
     .run(agora(), ctx?.usuario?.id || null, acao, entidade || null, entidadeId || null, detalhes ? JSON.stringify(detalhes) : null, ctx?.ip || null);
 }
 
+const MSG_PROVISORIA = 'A senha provisória precisa ter 4 números ou pelo menos 10 caracteres, com letras e números.';
 function criarUsuario(db, { login: l, nome, senha, papel, funcionarioId = null, estabelecimentoId = null, trocarSenha = false }) {
   if (!PAPEIS.includes(papel)) throw erro(400, 'Papel inválido.');
-  if (!senhaForte(senha)) throw erro(400, 'A senha precisa ter pelo menos 10 caracteres, com letras e números.');
+  if (!senhaForte(senha) && !(trocarSenha && pinProvisorio(senha))) throw erro(400, trocarSenha ? MSG_PROVISORIA : 'A senha precisa ter pelo menos 10 caracteres, com letras e números.');
   const id = novoId();
   db.prepare('INSERT INTO usuarios (id, login, nome, senha_hash, papel, funcionario_id, estabelecimento_id, trocar_senha, criado_em) VALUES (?,?,?,?,?,?,?,?,?)')
     .run(id, l, nome, hashSenha(senha), papel, funcionarioId, estabelecimentoId, trocarSenha ? 1 : 0, agora());
   return id;
 }
 
-module.exports = { limparLimites, PAPEIS, hashSenha, conferirSenha, senhaForte, sha256, tokenAleatorio, criarSessao, cookieSessao, login, carregarSessao,
+module.exports = { limparLimites, PAPEIS, pinProvisorio, MSG_PROVISORIA, MAX_CONTA_PROVISORIA, hashSenha, conferirSenha, senhaForte, sha256, tokenAleatorio, criarSessao, cookieSessao, login, carregarSessao,
   encerrarSessao, exigir, exigirQuiosque, podeVerFuncionario, garantirAcessoFuncionario, filtroEstabelecimento, registrar, criarUsuario };

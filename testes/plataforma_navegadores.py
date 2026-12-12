@@ -1,7 +1,8 @@
 """RC1 §2 (A2) — Executa os fluxos completos da Plataforma (plataforma_e2e.py e plataforma_ux.py) em cada navegador.
 
-Navegadores: chromium (Playwright), chrome e edge (instalados), firefox e webkit (Playwright). WebKit é o motor do Safari,
-mas NÃO é o Safari: a homologação em iPhone/iPad/Mac real continua necessária.
+Navegadores (decisão de 12/12/2026): Chrome e Edge (instalados) e Safari, representado pelo WebKit do Playwright. WebKit é o
+motor do Safari, mas NÃO é o Safari: a homologação em iPhone/iPad/Mac real continua necessária. Chromium e Firefox deixaram de
+fazer parte da bateria padrão (ainda podem ser pedidos pelo nome: plataforma_navegadores.py firefox).
 Uso: python -X utf8 testes/plataforma_navegadores.py [navegador ...]
 Grava o resumo (versões e resultados) em testes/capturas/navegadores.json (pasta local, fora do Git).
 """
@@ -10,7 +11,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from comum import CAPTURAS
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
-NAVS = sys.argv[1:] or ["chromium", "chrome", "edge", "firefox", "webkit"]
+NAVS = sys.argv[1:] or ["chrome", "edge", "webkit"]
 resultado, falhou = [], False
 for i, nav in enumerate(NAVS):
     item = {"navegador": nav}
