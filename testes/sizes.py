@@ -2,7 +2,7 @@ import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from comum import abrir_navegador, URL, servidor
 from playwright.sync_api import sync_playwright
 import json
-names=[("Ana Paula","Gerente"),("Silvania","Gerente"),("Kay","Caixa"),("Suelen","Vendedor"),("Lay","Vendedor"),("Junior","Vendedor")]
+names=[("Ana Clara","Gerente"),("Sonia","Gerente"),("Kim","Caixa"),("Sabrina","Vendedor"),("Lia","Vendedor"),("Julio","Vendedor")]
 emps=[{"id":f"e{i}","name":n,"store":"Local","role":r,"hours":40,"days":5,"in":"08:00","out":"18:00","break":120} for i,(n,r) in enumerate(names)]
 st={"employees":emps,"roles":[{"name":r,"group":"individual"} for r in ["Gerente","Caixa","Vendedor"]],"configs":{"Local":{"open":[True]*6+[False],"minimum":{"Gerente":1,"Vendedor":1},"maxOff":0,"block":True}},"weeks":{},"_savedAt":"2026-11-16T12:00:00Z"}
 sizes=[(320,568,"Android pequeno / iPhone SE 1ª"),(360,780,"Android comum"),(390,844,"iPhone 14/15"),(430,932,"iPhone Pro Max"),(844,390,"Celular deitado"),(768,1024,"iPad em pé"),(1024,768,"iPad deitado"),(1280,800,"Notebook"),(1920,1080,"PC Full HD")]

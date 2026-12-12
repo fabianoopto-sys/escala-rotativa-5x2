@@ -3,8 +3,8 @@ import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from comum import abrir_navegador, URL, servidor
 from playwright.sync_api import sync_playwright
 import json,sys
-team=[("Silvania","Gerente"),("Paula","Sub Gerente"),("Bruna","Vendedor"),("Jordana","Vendedor"),("Vend3","Vendedor"),("Vend4","Vendedor"),("Vend5","Vendedor"),("Vend6","Vendedor"),
-      ("Kai","Caixa"),("Elvira","Caixa"),("Margareth","Escritório"),("Toninho","Ótico"),("Otico2","Ótico"),("Ourives1","Ourives"),("Ourives2","Ourives"),("Relojoeiro1","Relojoeiro")]
+team=[("Sonia","Gerente"),("Patricia","Sub Gerente"),("Beatriz","Vendedor"),("Joana","Vendedor"),("Vend3","Vendedor"),("Vend4","Vendedor"),("Vend5","Vendedor"),("Vend6","Vendedor"),
+      ("Kelly","Caixa"),("Edna","Caixa"),("Marta","Escritório"),("Tiago","Ótico"),("Otico2","Ótico"),("Ourives1","Ourives"),("Ourives2","Ourives"),("Relojoeiro1","Relojoeiro")]
 emps=[{"id":f"e{i}","name":n,"store":"Local","role":r,"hours":42,"days":5,"in":"08:00","out":"18:00","break":96} for i,(n,r) in enumerate(team)]
 mins={"Gerente":1,"Vendedor":5,"Caixa":1,"Escritório":1,"Ótico":1,"Relojoeiro":0,"Ourives":1,"Sub Gerente":0}
 st={"employees":emps,"roles":[{"name":r,"group":"individual"} for r in mins],"configs":{"Local":{"open":[True]*6+[False],"minimum":mins,"maxOff":0,"block":True,"legalLimit":"42"}},"weeks":{},"_savedAt":"2026-12-03T12:00:00Z"}

@@ -44,7 +44,9 @@ Este guia leva o conteúdo homologado até os colaboradores. Ele é para quem ad
 7. **Matriz pedagógica:** crie as regras de aplicação (função ou loja → curso). Sem regra vigente, nenhum colaborador recebe cursos.
 8. **Certificação (opcional):**
    - cadastre e aprove os requisitos de cada curso;
-   - configure os signatários do certificado.
+   - configure os signatários do certificado em **Certificados › Identidade**. Decisão da direção (12/12/2026): **2 signatários**, com os nomes e cargos informados pela direção. Os nomes não ficam neste repositório público: são digitados na plataforma. A imagem de assinatura é opcional e nunca vai para o Git;
+   - no cadastro, use o mesmo cargo **"Vendedor"** nas duas lojas (decisão de 12/12/2026), para que a seleção por cargo funcione;
+   - complete os sobrenomes **antes** de criar os acessos em lote: o login nome.sobrenome é gerado na criação e não muda depois.
 9. **Prontidão da Academia:** confira que não há item "Pendente" e leia os itens de "Atenção".
 10. **Backup final**, com a nova base já em uso.
 

@@ -196,7 +196,7 @@ with sync_playwright() as p:
 
     # --- Cenário F: equipe real (fotos 03/12): cargo único com mínimo 1, substituto e semana de feriado ---
     errors.clear()
-    teamF=[("Silvania","Gerente"),("Paula","Sub Gerente")]+[(f"V{i}","Vendedor") for i in range(6)]+[("Kai","Caixa"),("Elvira","Caixa"),("Margareth","Escritório"),("Toninho","Ótico"),("O2","Ótico"),("R1","Ourives"),("R2","Ourives"),("Rel","Relojoeiro")]
+    teamF=[("Sonia","Gerente"),("Patricia","Sub Gerente")]+[(f"V{i}","Vendedor") for i in range(6)]+[("Kelly","Caixa"),("Edna","Caixa"),("Marta","Escritório"),("Tiago","Ótico"),("O2","Ótico"),("R1","Ourives"),("R2","Ourives"),("Rel","Relojoeiro")]
     empsF=[emp(i,n,r,hours=42,brk=96) for i,(n,r) in enumerate(teamF)]
     minsF={"Gerente":1,"Vendedor":5,"Caixa":1,"Escritório":1,"Ótico":1,"Relojoeiro":0,"Ourives":1,"Sub Gerente":0}
     load_state(page, base_state(empsF, minimum=dict(minsF), extra={"legalLimit":"42","autoAdjust":False}))
@@ -229,9 +229,9 @@ with sync_playwright() as p:
     # --- Cenário G: times do atendimento, novatas e férias (equipe de 03/12/2026) ---
     errors.clear()
     import datetime as _dt
-    pplG=[("Silvania","Gerente","1","2012-03-01"),("VA","Vendedor","1","2019-05-10"),("VB","Vendedor","1","2021-02-01"),("VC","Vendedor","1","2023-08-15"),("Layane","Vendedor","1","2026-10-04"),
-          ("Paula","Sub Gerente","2","2016-07-01"),("VD","Vendedor","2","2020-01-20"),("VE","Vendedor","2","2024-03-11"),("Nova","Vendedor","2","2026-11-20"),
-          ("Kai","Caixa","",""),("Elvira","Caixa","",""),("Marg","Escritório","",""),("Ton","Ótico","",""),("Ot2","Ótico","",""),("Our1","Ourives","",""),("Our2","Ourives","",""),("Rel","Relojoeiro","","")]
+    pplG=[("Sonia","Gerente","1","2012-03-01"),("VA","Vendedor","1","2019-05-10"),("VB","Vendedor","1","2021-02-01"),("VC","Vendedor","1","2023-08-15"),("Luana","Vendedor","1","2026-10-04"),
+          ("Patricia","Sub Gerente","2","2016-07-01"),("VD","Vendedor","2","2020-01-20"),("VE","Vendedor","2","2024-03-11"),("Nova","Vendedor","2","2026-11-20"),
+          ("Kelly","Caixa","",""),("Edna","Caixa","",""),("Mart","Escritório","",""),("Tio","Ótico","",""),("Ot2","Ótico","",""),("Our1","Ourives","",""),("Our2","Ourives","",""),("Rel","Relojoeiro","","")]
     def runG(vac):
         empsG=[]
         for i,(n,r,t,a) in enumerate(pplG):

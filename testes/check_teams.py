@@ -3,9 +3,9 @@ from comum import abrir_navegador, URL, servidor
 from playwright.sync_api import sync_playwright
 import json,sys
 VAC=len(sys.argv)>1 and sys.argv[1]=="ferias"
-people=[("Silvania","Gerente","1","2012-03-01"),("Vend A","Vendedor","1","2019-05-10"),("Vend B","Vendedor","1","2021-02-01"),("Vend C","Vendedor","1","2023-08-15"),("Layane","Vendedor","1","2026-10-04"),
-        ("Paula","Sub Gerente","2","2016-07-01"),("Vend D","Vendedor","2","2020-01-20"),("Vend E","Vendedor","2","2024-03-11"),("Novata","Vendedor","2","2026-11-20"),
-        ("Kai","Caixa","",""),("Elvira","Caixa","",""),("Margareth","Escritório","",""),("Toninho","Ótico","",""),("Ótico 2","Ótico","",""),("Ourives 1","Ourives","",""),("Ourives 2","Ourives","",""),("Relojoeiro","Relojoeiro","","")]
+people=[("Sonia","Gerente","1","2012-03-01"),("Vend A","Vendedor","1","2019-05-10"),("Vend B","Vendedor","1","2021-02-01"),("Vend C","Vendedor","1","2023-08-15"),("Luana","Vendedor","1","2026-10-04"),
+        ("Patricia","Sub Gerente","2","2016-07-01"),("Vend D","Vendedor","2","2020-01-20"),("Vend E","Vendedor","2","2024-03-11"),("Novata","Vendedor","2","2026-11-20"),
+        ("Kelly","Caixa","",""),("Edna","Caixa","",""),("Marta","Escritório","",""),("Tiago","Ótico","",""),("Ótico 2","Ótico","",""),("Ourives 1","Ourives","",""),("Ourives 2","Ourives","",""),("Relojoeiro","Relojoeiro","","")]
 emps=[{"id":f"e{i}","name":n,"store":"Local","role":r,"hours":42,"days":5,"in":"08:00","out":"18:00","break":96,"team":t,"admission":a,"vacations":([{"start":"2026-12-14","end":"2026-12-27"}] if (VAC and n=="Vend A") else [])} for i,(n,r,t,a) in enumerate(people)]
 mins={"Gerente":1,"Vendedor":5,"Caixa":1,"Escritório":1,"Ótico":1,"Relojoeiro":0,"Ourives":1,"Sub Gerente":0}
 st={"employees":emps,"roles":[{"name":r,"group":"individual"} for r in mins],"configs":{"Local":{"open":[True]*6+[False],"minimum":mins,"maxOff":0,"block":True,"legalLimit":"42"}},"weeks":{},"_savedAt":"2026-12-04T12:00:00Z"}

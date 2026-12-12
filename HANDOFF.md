@@ -94,11 +94,11 @@ Gerado em **05/12/2026**, a partir da conversa no claude.ai (16/11 a 05/12/2026)
   - **Time 1 almoça das 11h às 13h e Time 2 das 13h às 15h.** Os rótulos são "Time 1" e "Time 2", não o horário.
   - **Segundo dia de folga:** nunca duas pessoas do mesmo time no mesmo dia. Férias contam como ausência; se não houver outra saída, o app amplia e explica.
   - **Novatas:** menos de **6 meses** de casa, contados pela data de admissão. A novata sempre trabalha com **pelo menos uma veterana do mesmo time**. O painel avisa se um time concentra novatas.
-  - Hoje há duas novatas: **Layane** (cerca de 2 meses) e outra com cerca de 2 semanas, cujo nome o dono não lembrou.
+  - Hoje há duas novatas: uma com cerca de 2 meses e outra com cerca de 2 semanas (nomes fora do repositório público).
   - **O dono vai informar os nomes de cada time.** Sugestão já apresentada: Gerente no Time 1 e Sub Gerente no Time 2, uma novata em cada time.
   - **Férias:** períodos por pessoa. Os dias aparecem como `V` / "🏖 Férias" no calendário. A pessoa sai do rodízio e da cobertura. Em semana com férias, o descanso devido é min(2, dias fora das férias), e os dias fechados contam como folga. **Confirmar essa regra com o RH/contador.**
 - Equipe real (fotos de 03/12/2026, 16 colaboradores; com 7 vendedoras são 17):
-  - Silvania (Gerente), Paula (Sub Gerente), Bruna e Jordana (Vendedor), Kai e Elvira (Caixa), Margareth (Escritório), Toninho (Ótico) e outros.
+  - Uma pessoa em cada função de liderança e de apoio (Gerente, Sub Gerente, Caixa, Escritório, Ótico etc.), além dos vendedores. Os nomes reais ficam fora do repositório público.
   - Mínimos: Gerente 1, Vendedor 5, Caixa 1, Escritório 1, Ótico 1, Ourives 1, Relojoeiro 0, Sub Gerente 0.
   - Jornada: 42 h, das 8h às 18h, com 1h36 de intervalo.
 

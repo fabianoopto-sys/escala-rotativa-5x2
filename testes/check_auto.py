@@ -2,7 +2,7 @@ import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from comum import abrir_navegador, URL, servidor
 from playwright.sync_api import sync_playwright
 import json
-team=[("Silvania","Gerente"),("Paula","Sub Gerente")]+[(f"Vend{i}","Vendedor") for i in range(1,7)]+[("Kai","Caixa"),("Elvira","Caixa"),("Margareth","Escritório"),("Toninho","Ótico"),("Ótico2","Ótico"),("Ourives1","Ourives"),("Ourives2","Ourives"),("Relojoeiro1","Relojoeiro")]
+team=[("Sonia","Gerente"),("Patricia","Sub Gerente")]+[(f"Vend{i}","Vendedor") for i in range(1,7)]+[("Kelly","Caixa"),("Edna","Caixa"),("Marta","Escritório"),("Tiago","Ótico"),("Ótico2","Ótico"),("Ourives1","Ourives"),("Ourives2","Ourives"),("Relojoeiro1","Relojoeiro")]
 emps=[{"id":f"e{i}","name":n,"store":"Local","role":r,"hours":42,"days":5,"in":"08:00","out":"18:00","break":96} for i,(n,r) in enumerate(team)]
 mins={"Gerente":1,"Vendedor":5,"Caixa":1,"Escritório":1,"Ótico":1,"Relojoeiro":0,"Ourives":1,"Sub Gerente":0}
 st={"employees":emps,"roles":[{"name":r,"group":"individual"} for r in mins],"configs":{"Local":{"open":[True]*6+[False],"minimum":mins,"maxOff":0,"block":True,"legalLimit":"42"}},"weeks":{},"_savedAt":"2026-12-03T12:00:00Z"}
@@ -35,5 +35,5 @@ with sync_playwright() as p:
                 if not any(role[x]==r for x in work): probs.append((f"sem {r}",w["week"],d))
     print(f"\nSemanas salvas: {len(data['weeks'])} | problemas: {probs or 'nenhum'}")
     print(f"Vendedores em serviço — mínimo nas semanas normais: {minVend}; nas semanas de Natal/Ano-Novo: {minVendHol}")
-    print(f"Dias sem Escritório (folga da Margareth): {escZero} | erros JS: {errs}")
+    print(f"Dias sem Escritório (folga da Marta): {escZero} | erros JS: {errs}")
     b.close()

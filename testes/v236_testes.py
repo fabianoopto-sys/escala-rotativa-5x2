@@ -12,11 +12,11 @@ def check(name, cond, detail=""):
     results.append((name, bool(cond)))
     print(("PASS " if cond else "FAIL ") + name + (f" — {detail}" if detail else ""))
 
-PEOPLE = [("Silvania", "Gerente", "1", "2012-03-01"), ("Vend A", "Vendedor", "1", "2019-05-10"), ("Vend B", "Vendedor", "1", "2021-02-01"),
-          ("Vend C", "Vendedor", "1", "2023-08-15"), ("Layane", "Vendedor", "1", "2026-10-04"),
-          ("Paula", "Sub Gerente", "2", "2016-07-01"), ("Vend D", "Vendedor", "2", "2020-01-20"), ("Vend E", "Vendedor", "2", "2024-03-11"),
-          ("Novata", "Vendedor", "2", "2026-11-20"), ("Kai", "Caixa", "", ""), ("Elvira", "Caixa", "", ""), ("Margareth", "Escritório", "", ""),
-          ("Toninho", "Ótico", "", ""), ("Ótico 2", "Ótico", "", ""), ("Ourives 1", "Ourives", "", ""), ("Ourives 2", "Ourives", "", ""), ("Relojoeiro", "Relojoeiro", "", "")]
+PEOPLE = [("Sonia", "Gerente", "1", "2012-03-01"), ("Vend A", "Vendedor", "1", "2019-05-10"), ("Vend B", "Vendedor", "1", "2021-02-01"),
+          ("Vend C", "Vendedor", "1", "2023-08-15"), ("Luana", "Vendedor", "1", "2026-10-04"),
+          ("Patricia", "Sub Gerente", "2", "2016-07-01"), ("Vend D", "Vendedor", "2", "2020-01-20"), ("Vend E", "Vendedor", "2", "2024-03-11"),
+          ("Novata", "Vendedor", "2", "2026-11-20"), ("Kelly", "Caixa", "", ""), ("Edna", "Caixa", "", ""), ("Marta", "Escritório", "", ""),
+          ("Tiago", "Ótico", "", ""), ("Ótico 2", "Ótico", "", ""), ("Ourives 1", "Ourives", "", ""), ("Ourives 2", "Ourives", "", ""), ("Relojoeiro", "Relojoeiro", "", "")]
 MINS = {"Gerente": 1, "Vendedor": 5, "Caixa": 1, "Escritório": 1, "Ótico": 1, "Relojoeiro": 0, "Ourives": 1, "Sub Gerente": 0}
 
 def state(vac=None, absn=None, extra=None, people=PEOPLE, mins=MINS):
@@ -74,7 +74,7 @@ with sync_playwright() as p:
     errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
 
     # V1 — férias de quarta a domingo, regra proporcional (padrão)
-    st = state(vac={"Vend A": [{"start": "2026-12-09", "end": "2026-12-22"}], "Paula": [{"start": "2026-12-16", "end": "2026-12-18"}]})
+    st = state(vac={"Vend A": [{"start": "2026-12-09", "end": "2026-12-22"}], "Patricia": [{"start": "2026-12-16", "end": "2026-12-18"}]})
     load(pg, st); data, notice = generate(pg); I = ids(st)
     w1 = week(data, "2026-12-07"); row = "".join(w1["rows"][I["Vend A"]]) if w1 else ""
     check("V1 semana de 07/12 salva", w1 is not None, notice[:120])
@@ -102,14 +102,14 @@ with sync_playwright() as p:
 
     # V4 — ausência justificada (dispensa) não substitui descanso; V5 — licença tira do rodízio
     st4 = state(absn={"Vend B": [{"start": "2026-12-17", "end": "2026-12-17", "type": "dispensa"}],
-                      "Toninho": [{"start": "2026-12-14", "end": "2026-12-16", "type": "licenca"}]})
+                      "Tiago": [{"start": "2026-12-14", "end": "2026-12-16", "type": "licenca"}]})
     load(pg, st4); data4, n4 = generate(pg, "14/12/2026", "20/12/2026"); I4 = ids(st4); w4 = week(data4, "2026-12-14")
     check("V4 semana com dispensa e licença salva", w4 is not None, n4[:200])
     if w4:
-        rb = "".join(w4["rows"][I4["Vend B"]]); rt = "".join(w4["rows"][I4["Toninho"]])
+        rb = "".join(w4["rows"][I4["Vend B"]]); rt = "".join(w4["rows"][I4["Tiago"]])
         check("V4 dispensa (A) mantém 2 descansos próprios e 5 dias de expediente", rb[3] == "A" and rb.count("F") == 2 and rb.count("T") + rb.count("A") == 5, rb)
         check("V5 licença (L) tira do rodízio e segue a regra de semana parcial", rt[:3] == "LLL" and rt.count("F") == 1 and rt.count("T") == 3, rt)
-        check("V5 licença parcial gera revisão administrativa", any("Revisão administrativa" in n and "Toninho" in n for n in w4["adjustments"]))
+        check("V5 licença parcial gera revisão administrativa", any("Revisão administrativa" in n and "Tiago" in n for n in w4["adjustments"]))
     pg.click('[data-tab="month"]'); pg.evaluate("monthShown='2026-12';monthView='grid';drawMonth()"); pg.wait_for_timeout(300)
     check("V4 calendário mostra a etiqueta de ausência", "ausência" in pg.inner_text('.month-main').lower())
 
@@ -121,13 +121,13 @@ with sync_playwright() as p:
     pg.click('[data-tab="scale"]'); pg.wait_for_timeout(200)
     alerts = pg.inner_text('#alerts') if pg.locator('#alerts').count() else ""
     check("V6 alerta de novata acompanhando sem veterana do time (ou gerência cobre)", w6 is not None and ("só com novatas" in alerts or all(
-        not (w6["rows"][ids(st6)["Novata"]][d] == "T" and w6["rows"][ids(st6)["Paula"]][d] != "T") for d in range(6))), alerts[:200])
+        not (w6["rows"][ids(st6)["Novata"]][d] == "T" and w6["rows"][ids(st6)["Patricia"]][d] != "T") for d in range(6))), alerts[:200])
 
     # V7 — gerente de férias: Sub Gerente segura a gerência; aviso de dia sem gerência quando inevitável
-    st7 = state(vac={"Silvania": [{"start": "2026-12-14", "end": "2026-12-20"}]})
+    st7 = state(vac={"Sonia": [{"start": "2026-12-14", "end": "2026-12-20"}]})
     load(pg, st7); data7, n7 = generate(pg, "14/12/2026", "20/12/2026"); w7 = week(data7, "2026-12-14")
     check("V7 semana com gerente de férias salva", w7 is not None, n7[:200])
-    check("V7 aviso de gerência explica as férias", w7 is not None and any("Gerência" in n and "Silvania" in n for n in w7["adjustments"]), str((w7 or {}).get("adjustments"))[:200])
+    check("V7 aviso de gerência explica as férias", w7 is not None and any("Gerência" in n and "Sonia" in n for n in w7["adjustments"]), str((w7 or {}).get("adjustments"))[:200])
 
     # V8 — férias simultâneas na semana do Natal + composição desequilibrada (Time 1 com 7, Time 2 com 2)
     ppl = [(n, r, ("1" if n in ("Vend D", "Vend E") else t) if t else t, a) for n, r, t, a in PEOPLE]
