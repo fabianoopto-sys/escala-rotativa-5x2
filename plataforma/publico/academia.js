@@ -362,7 +362,8 @@ TELAS.aprender = async function () {
   const [e, ev] = await Promise.all([api('GET', '/api/meu/academia'), api('GET', '/api/evolution/meu').catch(() => null)]);
   const esp = await api('GET', '/api/meu/espelho').catch(() => null);
   const rev = typeof cartaoRevisoes === 'function' ? await cartaoRevisoes() : null;
-  return [h('h1', {}, 'Minha Academia'), h('p', { class: 'lema-discreto' }, 'MISSÃO MUNDIAL — “Juntos Somos Mais Fortes, Unidos Somos Invencíveis”'), comoUsarAcademia(), cartaoEspelho(esp), ...experienciaView(e, { ev }), rev];
+  const foco = typeof window.cartaoPlanoFoco === 'function' ? await window.cartaoPlanoFoco() : null;
+  return [h('h1', {}, 'Minha Academia'), h('p', { class: 'lema-discreto' }, 'MISSÃO MUNDIAL — “Juntos Somos Mais Fortes, Unidos Somos Invencíveis”'), comoUsarAcademia(), foco, cartaoEspelho(esp), ...experienciaView(e, { ev }), rev];
 };
 // Academia 2.3 — orientação de primeiro acesso (recolhível; descreve só o que a plataforma faz).
 function comoUsarAcademia() {

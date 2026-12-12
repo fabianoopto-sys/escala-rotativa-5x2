@@ -2,6 +2,8 @@
 
 Para continuar o trabalho em uma nova sessão. Histórico completo da escala: `../HANDOFF.md`.
 
+- **Academia 2.4 (11/12/2026):** a branch local `academia-2.4-acompanhamento-individual` (a partir de `ed3682c`) traz os acessos em lote, o ciclo trimestral, a Minha Jornada, o Meu Plano Personalizado (regras fixas, sem IA externa) e o Acompanhamento da equipe. Esquema 16. Ver `ACADEMIA_2.4.md`.
+  - Decisão: **sem testes psicológicos**.
 - **Academia 2.3 (11/12/2026):** a branch local `academia-2.3-pronta-para-implantacao` (a partir de `f381629`) traz a revisão humana separada da importação, as exportações restrita, de aprovados e sem gabaritos, a transferência entre bases e o painel de prontidão. **Esquema 16** (migração 016). Ver `ACADEMIA_2.3.md`.
   - Para levar a Academia ao uso real: `IMPLANTACAO_ACADEMIA.md`. Merge em `main` e publicação dependem da aprovação do Fabiano.
 - **Academia 2.2 (08/12/2026):** a branch local `academia-2.2-excelencia-pedagogica` (a partir de `faf2881`) traz o Lab ampliado, o Mundial Cinema (`sequencia`) e o selo da Academia. Esquema 15. Ver `ACADEMIA_2.2.md`.

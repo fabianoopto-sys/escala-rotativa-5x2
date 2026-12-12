@@ -44,3 +44,16 @@
 **Limitações conhecidas** (registradas em [PENDENCIAS.md](PENDENCIAS.md) 57–64): atrás de um proxy, todos os aparelhos compartilham o limite por IP; pedidos feitos durante uma restauração recebem 503; a prova não tem limite de tempo; planilhas `.xlsx` não têm limite próprio de descompactação.
 
 Os testes não comprovam conformidade legal integral com a LGPD.
+
+## Academia 2.4 — acompanhamento individual
+
+- **Acessos em lote:**
+  - a senha provisória é mostrada uma única vez (folha de primeiro acesso) e guardada só como hash;
+  - a auditoria não guarda senha;
+  - a troca no primeiro acesso é exigida no servidor.
+- **Jornada na visão da liderança:**
+  - sem autoavaliação, reflexões ou Mundial Talentos;
+  - restrita à loja da gerência;
+  - cada consulta é auditada (`jornada_consultada`).
+- **Plano personalizado:** gerado localmente, com regras fixas. Nenhum dado é enviado a serviço externo de IA.
+- **Testes psicológicos:** não são aplicados nem armazenados (decisão de 11/12/2026). Exigem psicólogo e instrumento aprovado no SATEPSI, e o resultado é dado sensível.

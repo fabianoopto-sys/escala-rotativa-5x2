@@ -138,3 +138,24 @@ Bateria completa com `--navegadores` no conteúdo do commit `ed3682c`:
 - **Navegadores:** os 5 (Chromium 159, Chrome 158, Edge 158, Firefox 159, WebKit 27.2), com e2e 211/211 e UX 693/0 em cada um.
 
 **Não executado:** aparelhos físicos e leitor de tela real.
+
+## Branch `academia-2.4-acompanhamento-individual` (12/12/2026)
+
+Bateria completa com `--navegadores`:
+
+- **Node:** 234/234. Inclui `academia24.test.js` (5 testes):
+  - acessos em lote e primeiro acesso;
+  - ciclo trimestral;
+  - Minha Jornada (própria × liderança);
+  - plano personalizado (terceira pessoa, não grava nada).
+- **Escala:** verificações aprovadas.
+- **Plataforma e2e:** 218/218. Inclui Acompanhamento da equipe, jornada da liderança, folha de primeiro acesso, foco do plano na Minha Academia e Minha Jornada.
+- **UX:** 693 telas e diálogos em 12 aparelhos, 0 problemas.
+- **Navegadores:** os 5 (Chromium 159, Chrome 159, Edge 159, Firefox 159, WebKit 27.2), com e2e 218/218 e UX 693/0 em cada um.
+
+**Repetições na mesma bateria:**
+- No Chromium e no Chrome, a auditoria de UX teve um tempo esgotado pontual. Repetida isoladamente, deu 693/0 nos dois.
+- O e2e desses dois navegadores ficou fora do registro, que saiu cortado. Repetido isoladamente, deu 218/218.
+- `beta_check` falhou só porque a worktree não tinha a BETA gerada. Depois de `build_beta.py`, deu 5/5.
+
+**Não executado:** aparelhos físicos e leitor de tela real.

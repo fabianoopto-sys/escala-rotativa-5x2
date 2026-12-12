@@ -33,6 +33,10 @@ const TAL = require('./modulos/talentos');
 const FOR = require('./modulos/formacao');
 const LAB = require('./modulos/lab_regras');
 const AULA = require('./modulos/aula_mundial');
+const ACESSOS = require('./modulos/acessos');
+const CICLO = require('./modulos/ciclo_avaliacao');
+const JORNADA = require('./modulos/jornada');
+const PLANO = require('./modulos/plano_personalizado');
 const path = require('node:path');
 const fs = require('node:fs');
 
@@ -693,6 +697,19 @@ function criarRotas() {
   // Pessoal: somente a própria pessoa. Liderança: só o que foi compartilhado (gerência da loja da pessoa ou administração; avaliador não).
   // A trilha de acesso NUNCA registra o conteúdo das respostas, reflexões ou PDI.
   r.get('/api/meu/talentos', FUNC, ctx => TAL.meu(ctx.db, ctx.usuario.funcionario_id));
+  // ---------- Academia 2.4: acompanhamento individual ----------
+  // Acessos em lote (login nome.sobrenome; senha provisória mostrada uma vez; troca obrigatória no 1º acesso).
+  r.get('/api/acessos/previa', ADM, ctx => ACESSOS.previa(ctx.db, { lojas: lojasEscopo(ctx) }));
+  r.post('/api/acessos/lote', ADM, ctx => ACESSOS.criar(ctx.db, { funcionario_ids: ctx.corpo.funcionario_ids, lojas: lojasEscopo(ctx) }, ctx));
+  // Ciclo trimestral de avaliação (somente leitura; sem notas).
+  r.get('/api/ciclo-avaliacao', GES, ctx => CICLO.painel(ctx.db, { trimestre: ctx.query.trimestre || null, lojas: lojasEscopo(ctx) }));
+  r.get('/api/meu/ciclo', FUNC, ctx => CICLO.meu(ctx.db, ctx.usuario.funcionario_id));
+  // Minha Jornada e Meu Plano Personalizado (regras fixas, sem IA externa).
+  r.get('/api/meu/jornada', FUNC, ctx => JORNADA.jornada(ctx.db, ctx.usuario.funcionario_id, { visao: 'propria' }));
+  r.get('/api/meu/plano-personalizado', FUNC, ctx => PLANO.plano(ctx.db, ctx.usuario.funcionario_id, { visao: 'propria' }));
+  r.get('/api/funcionarios/:id/jornada', GES, ctx => { escopoFunc(ctx, ctx.params.id); log(ctx, 'jornada_consultada', 'funcionario', ctx.params.id);
+    return { ...JORNADA.jornada(ctx.db, ctx.params.id, { visao: 'lideranca' }), plano: PLANO.plano(ctx.db, ctx.params.id, { visao: 'lideranca' }) }; });
+  r.get('/api/acompanhamento/equipe', GES, ctx => PLANO.equipe(ctx.db, { lojas: lojasEscopo(ctx) }));
   r.post('/api/meu/talentos/preferencias', FUNC, ctx => { const res = TAL.responder(ctx.db, ctx.usuario.funcionario_id, ctx.corpo.respostas); log(ctx, 'talentos_preferencias', 'funcionario', ctx.usuario.funcionario_id, { versao: res.versao }); return res; });
   r.post('/api/meu/talentos/reflexoes', FUNC, ctx => TAL.refletir(ctx.db, ctx.usuario.funcionario_id, ctx.corpo.pergunta, ctx.corpo.texto));
   r.post('/api/meu/talentos/compartilhamentos', FUNC, ctx => { const res = TAL.compartilhar(ctx.db, ctx.usuario.funcionario_id, ctx.corpo.escopo, ctx.corpo.ativo === true); log(ctx, res.compartilhado ? 'talentos_compartilhou' : 'talentos_revogou', 'funcionario', ctx.usuario.funcionario_id, { escopo: res.escopo }); return res; });

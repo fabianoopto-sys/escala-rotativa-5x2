@@ -1,6 +1,6 @@
 # STATUS — Projeto Mundial
 
-Atualizado em **11/12/2026**. Branches locais: **`v2.36-plataforma`** (RC1 congelada), **`academia-1.3-fundamentos`** (Academia 1.3, Fases 0–2 e preparação da Fase 3, a partir de `cd062fa`) e **`academia-2.1-homologacao-integrada`** (Academia 2.1, a partir de `37c747a`) e **`academia-2.2-excelencia-pedagogica`** (Academia 2.2, a partir de `faf2881`) e **`academia-2.3-pronta-para-implantacao`** (Academia 2.3, a partir de `f381629`). Nada foi enviado ao GitHub; `main` intocada (site publicado = 2.34).
+Atualizado em **11/12/2026**. Branches locais: **`v2.36-plataforma`** (RC1 congelada), **`academia-1.3-fundamentos`** (Academia 1.3, Fases 0–2 e preparação da Fase 3, a partir de `cd062fa`) e **`academia-2.1-homologacao-integrada`** (Academia 2.1, a partir de `37c747a`) e **`academia-2.2-excelencia-pedagogica`** (Academia 2.2, a partir de `faf2881`) e **`academia-2.3-pronta-para-implantacao`** (Academia 2.3, a partir de `f381629`) e **`academia-2.4-acompanhamento-individual`** (Academia 2.4, a partir de `ed3682c`). Nada foi enviado ao GitHub; `main` intocada (site publicado = 2.34).
 
 ## Resumo
 
@@ -70,6 +70,14 @@ Atualizado em **11/12/2026**. Branches locais: **`v2.36-plataforma`** (RC1 conge
 - painel "Prontidão da Academia";
 - guia `IMPLANTACAO_ACADEMIA.md`;
 - ver `ACADEMIA_2.3.md` | ✅ ver `TESTES.md`. **Nada aprovado, liberado ou publicado** |
+| 28 | **Academia 2.4 — acompanhamento individual** (11/12/2026, branch `academia-2.4-acompanhamento-individual`, versão `1.1.0-dev.academia24`, esquema 16):
+- acessos em lote (`nome.sobrenome`);
+- ciclo trimestral;
+- Minha Jornada;
+- Meu Plano Personalizado;
+- Acompanhamento da equipe;
+- sem testes psicológicos (decisão);
+- ver `ACADEMIA_2.4.md` | ✅ ver `TESTES.md`. **Nada publicado** |
 | 11 | Homologação | ⏳ Depende do Fabiano: testar a BETA, aprovar conteúdo, informar pendências (ver `PENDENCIAS.md`) |
 
 ## Commits locais (não enviados)

@@ -751,3 +751,15 @@ textarea.mono { font-family: ui-monospace, Consolas, monospace; font-size: .85re
 .selo-academia { background: var(--acad-azul-claro); color: var(--acad-azul); border: 1px solid #c9d0ea; border-radius: 999px; padding: .1em .6em; font-size: var(--fonte-pp); white-space: nowrap; }
 .selo-curto { display: none; }
 @media (max-width: 700px) { .selo-longo { display: none; } .selo-curto { display: inline; } .selo-academia { font-size: .68rem; padding: .05em .45em; } }
+
+/* ---- Academia 2.4: Minha Jornada, plano personalizado e folha de primeiro acesso ---- */
+.plano-abertura { font-size: 1.05rem; font-weight: 600; }
+.plano-acoes > li.plano-acao { padding: .6rem 0; border-bottom: 1px solid var(--borda, #e5e5e5); }
+.plano-acoes > li.plano-acao:last-child { border-bottom: 0; }
+.plano-acao p { margin: .3rem 0; }
+.linha-tempo { list-style: none; padding: 0; margin: 0; border-left: 3px solid var(--ouro-escuro, #9a7b2f); }
+.linha-tempo > li { position: relative; padding: .45rem 0 .45rem 1rem; overflow-wrap: anywhere; }
+.linha-tempo > li::before { content: ''; position: absolute; left: -8px; top: .85rem; width: 12px; height: 12px; border-radius: 50%; background: var(--ouro-escuro, #9a7b2f); }
+.folhas-acesso { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 1rem; }
+.folha-acesso .codigo { font-size: 1.1rem; }
+@media print { .folha-acesso { break-inside: avoid; border: 1px dashed #777; } .folhas-acesso { display: block; } .folha-acesso + .folha-acesso { margin-top: 1rem; } }

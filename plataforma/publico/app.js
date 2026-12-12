@@ -1,8 +1,8 @@
 'use strict';
 // Plataforma Mundial — interface administrativa (SPA por hash, sem bibliotecas).
 const { trocar, api, h, br, brHora, toast, erroTexto, dialogo, etiqueta, detalhe, botaoAcao, tabela, campo, opcoes, icone } = PM;
-const VERSAO = '1.1.0-dev.academia23';
-const ACADEMIA_HOMOLOGACAO = '2.3'; // selo interno da Academia (homologação); a versão oficial da Plataforma continua 1.0 RC1
+const VERSAO = '1.1.0-dev.academia24';
+const ACADEMIA_HOMOLOGACAO = '2.4'; // selo interno da Academia (homologação); a versão oficial da Plataforma continua 1.0 RC1
 let EU = null, ESTRUTURA = null;
 const raiz = () => document.getElementById('raiz');
 // Equipes de almoço: rótulo visível A/B (valor interno '1'/'2' preservado por compatibilidade com a Escala 5×2).
@@ -32,6 +32,7 @@ const STATUS_Q = { rascunho: 'Rascunho', revisao: 'Em revisão', aprovado: 'Apro
 const MENU = [
   { grupo: 'Minha área' },
   { id: 'meu', titulo: 'Meu passaporte', papeis: ['funcionario'] },
+  { id: 'jornada', titulo: 'Minha Jornada', papeis: ['funcionario'] },
   { id: 'aprender', titulo: 'Minha Academia', papeis: ['funcionario'] },
   { id: 'espelho', titulo: 'Meu Espelho Profissional', papeis: ['funcionario'] },
   { id: 'talentos', titulo: 'Meus Talentos', papeis: ['funcionario'] },
@@ -40,6 +41,7 @@ const MENU = [
   { id: 'painel', titulo: 'Painel', papeis: ['admin', 'gerente', 'avaliador'] },
   { id: 'alertas', titulo: 'Central de alertas', papeis: ['admin', 'gerente'] },
   { id: 'funcionarios', titulo: 'Funcionários', papeis: ['admin', 'gerente', 'avaliador'] },
+  { id: 'acompanhamento', titulo: 'Acompanhamento da equipe', papeis: ['admin', 'gerente'] },
   { id: 'ferias', titulo: 'Férias e ausências', papeis: ['admin', 'gerente'] },
   { id: 'equipes', titulo: 'Equipes de almoço', papeis: ['admin', 'gerente'] },
   { grupo: 'Mundial Academia', dica: 'Conhecimento e desenvolvimento' },
@@ -601,6 +603,7 @@ const TELAS = {
     const [us, aud] = await Promise.all([api('GET', '/api/usuarios'), api('GET', '/api/auditoria')]);
     return [h('h1', {}, 'Usuários e sistema'),
       h('div', { class: 'linha-acoes' }, h('button', { class: 'primario', onclick: novoUsuario }, 'Novo usuário'),
+        h('button', { type: 'button', onclick: () => window.criarAcessosLote() }, 'Criar acessos dos funcionários'),
         h('a', { class: 'botao', href: '#sistema/backup' }, 'Backup e restauração')),
       h('div', { class: 'cartao' }, h('h2', {}, 'Usuários'), tabela([{ titulo: 'Nome', valor: u => u.nome }, { titulo: 'Login', valor: u => u.login }, { titulo: 'Perfil', valor: u => u.papel }, { titulo: 'Loja', valor: u => u.estabelecimento_id ? nomeEst(u.estabelecimento_id) : 'Todas' }, { titulo: 'Ativo', valor: u => u.ativo ? 'Sim' : 'Não' }], us)),
       h('div', { class: 'cartao' }, h('h2', {}, 'Auditoria (registro imutável)'), tabela([{ titulo: 'Quando', valor: a => brHora(a.quando) }, { titulo: 'Usuário', valor: a => a.usuario || '—' }, { titulo: 'Ação', valor: a => a.acao }, { titulo: 'Entidade', valor: a => a.entidade || '' }], aud.slice(0, 100)))];

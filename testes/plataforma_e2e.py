@@ -74,7 +74,7 @@ def main():
             entrar(pg, "admin")
             checar(pg.is_visible(".demo-faixa"), "faixa de DEMONSTRAÇÃO visível")
             checar("RC1" in pg.inner_text(".selo-versao"), "selo da versão (1.0 RC1) no cabeçalho")
-            checar("Academia 2.3" in (pg.text_content(".selo-academia") or "") and "1.0 RC1" in (pg.get_attribute(".selo-academia", "title") or ""), "selo da Academia 2.3 (homologação) sem alterar a versão oficial 1.0 RC1")
+            checar("Academia 2.4" in (pg.text_content(".selo-academia") or "") and "1.0 RC1" in (pg.get_attribute(".selo-academia", "title") or ""), "selo da Academia 2.4 (homologação) sem alterar a versão oficial 1.0 RC1")
             ids = percorrer(pg, "admin")
             checar(len(ids) >= 13, f"admin vê os módulos ({len(ids)})")
             pg.goto(BASE + "/#painel"); pg.wait_for_selector(".kpi")
@@ -102,6 +102,26 @@ def main():
             checar(pg.locator("tr.clicavel").count() >= 80, "banco de atendimento listado")
             pg.goto(BASE + "/#academia_prontidao"); pg.wait_for_selector("#conteudo h2", timeout=8000)
             checar("Prontidão" in pg.inner_text("#conteudo") and pg.query_selector("#conteudo .aviso.erro") is None, "prontidão da Academia abre (somente leitura) para a administração")
+            # Academia 2.4: acompanhamento da equipe e acessos em lote (folha de primeiro acesso).
+            pg.goto(BASE + "/#acompanhamento"); pg.wait_for_selector("#conteudo h1:has-text('Acompanhamento da equipe')", timeout=8000)
+            checar("Ciclo trimestral" in pg.inner_text("#conteudo") and pg.query_selector("#conteudo .aviso.erro") is None, "acompanhamento da equipe: ciclo trimestral e ação principal de cada pessoa")
+            if pg.query_selector("#conteudo button:has-text('Ver jornada')"):
+                pg.click("#conteudo button:has-text('Ver jornada') >> nth=0"); pg.wait_for_selector("dialog[open] h2:has-text('Linha do tempo')", timeout=8000)
+                checar(pg.query_selector("dialog[open] .selo:has-text('Autoconhecimento')") is None, "jornada na visão da liderança, sem autoconhecimento")
+                pg.click("dialog[open] button:has-text('Fechar')")
+            pg.goto(BASE + "/#sistema"); pg.wait_for_selector("button:has-text('Criar acessos dos funcionários')")
+            pg.click("button:has-text('Criar acessos dos funcionários')")
+            try:
+                pg.wait_for_selector("dialog[open] h2:has-text('Criar acessos')", timeout=5000); abriu = True
+            except Exception:
+                abriu = False
+            if abriu:
+                caixas = pg.locator("dialog[open] input[type=checkbox]")
+                for i in range(1, caixas.count()): caixas.nth(i).uncheck()
+                pg.click("dialog[open] button:has-text('Criar acessos')"); pg.wait_for_selector("h1:has-text('Folha de primeiro acesso')", timeout=8000)
+                checar("Senha provisória" in pg.inner_text("#conteudo") and pg.locator(".folha-acesso").count() == 1, "acessos em lote: folha de primeiro acesso com login e senha provisória")
+            else:
+                checar(pg.is_visible(".toast"), "acessos em lote: todos já têm login (aviso)")
             # Certificado e validação pública.
             pg.goto(BASE + "/#certificados"); pg.wait_for_selector("a:has-text('PDF')")
             resp = ctx.request.get(BASE + pg.get_attribute("a:has-text('PDF') >> nth=0", "href"))
@@ -420,6 +440,11 @@ def main():
             t = pg.inner_text("#conteudo")
             checar(all(x in t for x in ["Minhas escolas", "Cursos em andamento", "Próxima aula", "Exercícios", "Certificações", "Medalhas"]), "minha academia: escolas, cursos, próxima aula, exercícios, certificações e medalhas")
             checar(pg.query_selector("details.como-usar summary:has-text('Como usar a Minha Academia')") is not None, "minha academia: orientação de primeiro acesso (recolhível)")
+            checar(pg.query_selector("#conteudo .plano-personalizado h2:has-text('Seu foco agora')") is not None, "minha academia: foco do plano personalizado")
+            pg.goto(f"{BASE}/#jornada"); pg.wait_for_selector("#conteudo h1:has-text('Minha Jornada')", timeout=8000)
+            tj = pg.inner_text("#conteudo")
+            checar(all(x in tj for x in ["Meu plano personalizado", "Ciclo de avaliação", "Linha do tempo"]) and pg.query_selector("#conteudo .aviso.erro") is None, "minha jornada: plano personalizado, ciclo trimestral e linha do tempo")
+            pg.goto(f"{BASE}/#aprender"); pg.wait_for_selector(".curso-card")
             checar("Obrigatório para você" in t and "autodeclarado" in t, "minha academia: aplicação (matriz pedagógica) e progresso autodeclarado")
             pg.locator(".curso-card button.primario").first.click(); pg.wait_for_selector("dialog[open] .aula-lista")
             antes = pg.locator("dialog[open] .aula-lista li.feita").count()

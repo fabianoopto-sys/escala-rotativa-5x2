@@ -1,5 +1,17 @@
 # Changelog — Escala Rotativa 5×2
 
+## Plataforma Mundial `1.1.0-dev.academia24` — Academia 2.4: acompanhamento individual — 11/12/2026 (branch local `academia-2.4-acompanhamento-individual`, não publicada)
+
+Esquema 16, sem migração nova. Decisões do Fabiano de 11/12/2026. Detalhes em `docs/ACADEMIA_2.4.md`.
+
+- **Login próprio:** criação em lote no formato `nome.sobrenome`. A senha provisória aparece uma única vez, na folha de primeiro acesso, e a troca é obrigatória.
+- **Ciclo de avaliação trimestral:** prova, prática observada, observação da gerência e devolutiva. Somente leitura, sem notas.
+- **Minha Jornada:** linha do tempo única do colaborador. A visão da liderança não mostra autoconhecimento nem Talentos e fica auditada.
+- **Meu Plano Personalizado:** regras e textos fixos, sem IA externa. Prioriza as ações de cada pessoa e mostra os pontos fortes. O foco aparece na Minha Academia.
+- **Acompanhamento da equipe:** ciclo e ação principal de cada pessoa, para a gerência.
+- **Testes psicológicos:** não incluídos, por decisão do Fabiano (privativos de psicólogo e dado sensível).
+- **Testes:** `academia24.test.js` (5) e e2e das telas novas.
+
 ## Plataforma Mundial `1.1.0-dev.academia23` — Academia 2.3: pronta para implantação — 11/12/2026 (branch local `academia-2.3-pronta-para-implantacao`, não publicada)
 
 **Migração 016 (aditiva; a base migrada não abre em versões anteriores).** RC1, Escala 5×2 e Mundial Alertas não foram alterados. Detalhes em `docs/ACADEMIA_2.3.md`; roteiro de uso real em `docs/IMPLANTACAO_ACADEMIA.md`.
