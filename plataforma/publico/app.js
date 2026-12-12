@@ -74,7 +74,8 @@ const MENU = [
 // ---------- Inicialização e login ----------
 async function iniciar() {
   try { const r = await api('GET', '/api/eu'); EU = r; PM.definirCsrf(r.csrf); await montar(); }
-  catch {
+  catch (e) {
+    if (e.status === 403 && e.detalhes?.trocarSenha) return telaTrocaObrigatoria(null);
     const est = await api('GET', '/api/implantacao/estado').catch(() => null);
     if (est?.necessaria) telaImplantacaoInicial(); else telaLogin();
   }
@@ -104,12 +105,37 @@ function telaLogin(msg) {
   const aviso = h('div', { class: msg ? 'aviso erro' : 'oculto' }, msg || '');
   const form = h('form', { class: 'cartao caixa-login', onsubmit: async ev => {
     ev.preventDefault(); aviso.className = 'oculto';
-    try { const r = await api('POST', '/api/login', { login: login.value.trim(), senha: senha.value }); PM.definirCsrf(r.csrf); EU = await api('GET', '/api/eu'); PM.definirCsrf(EU.csrf); await montar(); }
+    try { const r = await api('POST', '/api/login', { login: login.value.trim(), senha: senha.value }); PM.definirCsrf(r.csrf);
+      // Senha provisória: o servidor só libera a troca de senha; a troca vem antes de qualquer outra tela.
+      if (r.usuario?.trocarSenha) return telaTrocaObrigatoria(senha.value);
+      EU = await api('GET', '/api/eu'); PM.definirCsrf(EU.csrf); await montar(); }
     catch (e) { aviso.textContent = erroTexto(e); aviso.className = 'aviso erro'; senha.value = ''; senha.focus(); }
   } }, h('h1', {}, 'Plataforma Mundial'), h('p', { class: 'muted' }, 'Gestão de Pessoas, Academia e Inteligência Operacional'),
     campo('Usuário', login), campo('Senha', senha), aviso, h('div', { class: 'linha-acoes' }, h('button', { class: 'primario', type: 'submit' }, 'Entrar')),
     h('p', { class: 'muted' }, 'Para fazer uma avaliação, use o endereço ', h('a', { href: '/avaliacao' }, '/avaliacao'), ' com o código fornecido pela gerência.'));
   trocar(raiz(), h('div', { class: 'centro' }, form)); login.focus();
+}
+// Primeiro acesso (ou senha redefinida pela administração): troca obrigatória antes de entrar.
+// A senha provisória digitada no login fica só na memória desta tela, para não pedir de novo.
+function telaTrocaObrigatoria(provisoria) {
+  const atual = h('input', { type: 'password', autocomplete: 'current-password', required: true });
+  const nova = h('input', { type: 'password', autocomplete: 'new-password', required: true }), nova2 = h('input', { type: 'password', autocomplete: 'new-password', required: true });
+  const aviso = h('div', { class: 'oculto', role: 'alert' });
+  const form = h('form', { class: 'cartao caixa-login', onsubmit: async ev => {
+    ev.preventDefault(); aviso.className = 'oculto';
+    if (nova.value !== nova2.value) { aviso.textContent = 'As duas senhas novas não conferem.'; aviso.className = 'aviso erro'; return; }
+    try {
+      await api('POST', '/api/senha', { atual: provisoria ?? atual.value, nova: nova.value });
+      provisoria = null; EU = await api('GET', '/api/eu'); PM.definirCsrf(EU.csrf); toast('Senha definida. Bem-vindo(a)!'); await montar();
+    } catch (e) { aviso.textContent = erroTexto(e); aviso.className = 'aviso erro'; nova.value = ''; nova2.value = ''; nova.focus(); }
+  } }, h('h1', {}, 'Defina sua senha'),
+    h('p', {}, 'Este é o seu primeiro acesso (ou a sua senha foi redefinida). Crie uma senha pessoal para continuar.'),
+    provisoria == null ? campo('Senha provisória (recebida na folha de acesso)', atual) : null,
+    campo('Nova senha (mín. 10 caracteres, com letras e números)', nova), campo('Repita a nova senha', nova2), aviso,
+    h('div', { class: 'linha-acoes' }, h('button', { class: 'primario', type: 'submit' }, 'Salvar e entrar'),
+      h('button', { type: 'button', onclick: async () => { await api('POST', '/api/logout', {}).catch(() => {}); location.reload(); } }, 'Sair')),
+    h('p', { class: 'muted' }, 'A senha é pessoal: não compartilhe.'));
+  trocar(raiz(), h('div', { class: 'centro' }, form)); (provisoria == null ? atual : nova).focus();
 }
 async function montar() {
   ESTRUTURA = await api('GET', '/api/estrutura');

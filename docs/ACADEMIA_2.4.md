@@ -21,6 +21,7 @@ Branch local `academia-2.4-acompanhamento-individual`, a partir de `ed3682c` (2.
 | Criação de acessos | **Seleção por cargo** na janela de criação em lote |
 | Revisão do plano | **Revisão semestral** das regras do plano, feita com o Claude a partir de indicadores agregados e anônimos. Se não houver necessidade de mudança, as regras atuais continuam. Nenhum dado individual sai da plataforma. Próxima revisão sugerida: **junho de 2027**. |
 | Navegadores testados | **Chrome, Edge e Safari** (o Safari é representado pelo WebKit nos testes automáticos; a conferência em iPhone/iPad real continua necessária). Chromium e Firefox saíram da bateria padrão. |
+| Primeiro acesso | **Defeito corrigido**, vindo da RC1: a troca obrigatória de senha travava na tela de login. Agora o login leva à tela "Defina sua senha" (encontrado pelo roteiro automatizado). |
 | Conteúdo | O Fabiano declarou o conteúdo aprovado. A aprovação oficial de cada questão continua sendo registrada **na plataforma**, pela revisão humana com o login de quem aprova (regra da 2.3): não é feita por importação nem por decisão automatizada. |
 
 ## 1. Acessos em lote (`src/modulos/acessos.js`)

@@ -19,7 +19,8 @@ Esquema 16, sem migração nova. Decisões do Fabiano de 11/12/2026. Detalhes em
 - **seleção por cargo** na criação de acessos em lote;
 - revisão **semestral** das regras do plano com o Claude, só com dados agregados e anônimos (próxima: junho de 2027);
 - bateria de navegadores reduzida a **Chrome, Edge e Safari (WebKit)**;
-- testes: `academia24.test.js` passa a ter 6 casos.
+- testes: `academia24.test.js` passa a ter 6 casos;
+- **correção (defeito vindo da RC1):** quem tinha senha provisória não conseguia entrar pela tela de login. O servidor exige a troca antes de qualquer outra tela, mas a tela de entrada tentava abrir a plataforma e voltava ao login com a mensagem "Troque a senha provisória". Agora o login leva à tela **"Defina sua senha"**. Encontrado no roteiro automatizado de 12/12/2026; o e2e passou a cobrir esse primeiro acesso.
 
 ## Plataforma Mundial `1.1.0-dev.academia23` — Academia 2.3: pronta para implantação — 11/12/2026 (branch local `academia-2.3-pronta-para-implantacao`, não publicada)
 

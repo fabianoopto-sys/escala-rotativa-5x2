@@ -100,7 +100,7 @@ def main():
             # Academia: questão com gabarito visível só aqui (gestão).
             pg.goto(BASE + "/#academia"); pg.wait_for_selector("tr.clicavel")
             checar(pg.locator("tr.clicavel").count() >= 80, "banco de atendimento listado")
-            pg.goto(BASE + "/#academia_prontidao"); pg.wait_for_selector("#conteudo h2", timeout=8000)
+            pg.goto(BASE + "/#academia_prontidao"); pg.wait_for_selector("#conteudo h1:has-text('Prontidão da Academia')", timeout=10000)  # espera a tela nova (não o h2 da anterior)
             checar("Prontidão" in pg.inner_text("#conteudo") and pg.query_selector("#conteudo .aviso.erro") is None, "prontidão da Academia abre (somente leitura) para a administração")
             # Academia 2.4: acompanhamento da equipe e acessos em lote (folha de primeiro acesso).
             pg.goto(BASE + "/#acompanhamento"); pg.wait_for_selector("#conteudo h1:has-text('Acompanhamento da equipe')", timeout=8000)
@@ -124,6 +124,17 @@ def main():
                 pg.click("dialog[open] button:has-text('Criar acessos')"); pg.wait_for_selector("h1:has-text('Folha de primeiro acesso')", timeout=8000)
                 senha_folha = pg.inner_text(".folha-acesso p:has-text('Senha provisória') .codigo").strip()
                 checar(pg.locator(".folha-acesso").count() == 1 and senha_folha.isdigit() and len(senha_folha) == 4, "acessos em lote: folha de primeiro acesso com login e senha provisória de 4 números")
+                # Primeiro acesso real pela tela de login (defeito encontrado em 12/12/2026: a troca obrigatória travava no login).
+                login_folha = pg.inner_text(".folha-acesso p:has-text('Login') .codigo").strip()
+                ctx_novo = nav.new_context(viewport={"width": 390, "height": 800}); pn = ctx_novo.new_page()
+                pn.goto(BASE + "/"); pn.fill("input[autocomplete=username]", login_folha); pn.fill("input[type=password]", senha_folha); pn.click("button[type=submit]")
+                pn.wait_for_selector("h1:has-text('Defina sua senha')", timeout=8000)
+                novas = pn.locator("input[autocomplete=new-password]"); novas.nth(0).fill("5937"); novas.nth(1).fill("5937"); pn.click("button:has-text('Salvar e entrar')")
+                pn.wait_for_selector("[role=alert].erro", timeout=5000)
+                novas.nth(0).fill("PrimeiroAcesso2026x"); novas.nth(1).fill("PrimeiroAcesso2026x"); pn.click("button:has-text('Salvar e entrar')")
+                pn.wait_for_selector("nav.lateral a", state="attached", timeout=8000)
+                checar(True, "primeiro acesso: tela 'Defina sua senha', recusa 4 números e entra com a senha nova")
+                ctx_novo.close()
             else:
                 checar(pg.is_visible(".toast"), "acessos em lote: todos já têm login (aviso)")
             # Certificado e validação pública.

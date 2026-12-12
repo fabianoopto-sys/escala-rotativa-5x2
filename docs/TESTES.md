@@ -168,3 +168,9 @@ Bateria completa (`rodar_todos.py --navegadores`, agora com Chrome, Edge e Safar
 - e2e: **219/219**; UX: 693 telas, 0 problemas;
 - Chrome 159.0.8154.58 e Edge 159.0.4402.55: e2e 219/0 e UX 693/0;
 - WebKit 27.2: UX 693/0. O e2e teve **1 falha** na bateria, não identificada no resumo. Repetido isoladamente **duas vezes**, deu 219/0 nas duas. É provável que seja uma instabilidade de tempo, mas isso não foi comprovado.
+
+### Roteiro automatizado e correção do primeiro acesso (12/12/2026)
+
+- **Roteiro de homologação automatizado** (Chrome, cópia do ambiente de testes da Academia, dados fictícios): 15/15. Cobre criação de acessos por cargo, folha com senha de 4 números, jornada do Admin e da gerência, primeiro acesso do funcionário, Minha Jornada e Minha Academia (PC e celular). Esse roteiro **encontrou o defeito do primeiro acesso**, que vinha da RC1 e foi corrigido.
+- Bateria completa: Node 235/235; e2e 220/220 (agora com o primeiro acesso); UX 693/0; Chrome e Edge: e2e 220/0 e UX 693/0.
+- WebKit: a falha intermitente era do próprio teste. Ao abrir a tela "Prontidão da Academia", ele lia o título da tela anterior. Agora espera o título da tela nova. Depois disso, o WebKit passou 220/0 três vezes (duas isoladas e uma pelo `plataforma_navegadores.py webkit`), com UX 693/0.
