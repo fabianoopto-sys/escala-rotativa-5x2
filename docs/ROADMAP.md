@@ -27,6 +27,8 @@
 - **Easydots/ERP Five**: implementar adaptadores reais quando houver documentação oficial.
 - **WhatsApp**: API oficial após credenciais, modelos aprovados e autorização.
 - **Testes manuais**: iPhone/Safari, Samsung A9, impressão do certificado.
+- **Hospedagem** (sugestão de 14/12/2026, aguarda decisão): VPS com Linux para a plataforma, Cloudflare gratuita como porta de entrada (endereço fixo e HTTPS) e cópia de segurança diária do banco. A Escala continua no GitHub Pages: os dados dela ficam presos ao endereço do site.
+- **App instalável (PWA)** (sugestão de 14/12/2026): ícone na tela inicial e tela cheia para a Escala e a Academia; a Escala passa a funcionar sem internet. Sem lojas de aplicativos.
 
 ## Autoconhecimento — próximos passos
 

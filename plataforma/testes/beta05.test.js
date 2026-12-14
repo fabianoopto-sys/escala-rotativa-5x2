@@ -175,10 +175,16 @@ test('disponibilidade: folga, férias, feriado, ausência, jornada, almoço e ou
   // Semana marcada para revisão na escala → revisão administrativa.
   ESC.aplicar(db, backup([emp('e1', f.nome)], { inicio: D.somarDias(seg, 7), semanas: 1, revisar: true }), { estabelecimentoId: l2 });
   assert.equal(DISP.consultar(db, f.id, `${D.somarDias(seg, 7)}T15:00`, `${D.somarDias(seg, 7)}T15:30`).estado, 'revisao');
-  // Sem jornada no cadastro nem na escala → informação insuficiente.
+  // Sem jornada no cadastro nem na escala → informação insuficiente antes da jornada padrão provisória;
+  // a partir da vigência dela (16/12/2026) a disponibilidade passa a "prevista", com o aviso de provisória.
   const h = db.prepare('SELECT * FROM funcionarios WHERE estabelecimento_id = ? AND ativo = 1 AND id NOT IN (?, ?) LIMIT 1').get(l2, f.id, g.id);
   db.prepare('UPDATE funcionarios SET jornada_entrada = NULL, jornada_saida = NULL WHERE id = ?').run(h.id);
-  assert.equal(DISP.consultar(db, h.id, `${seg}T15:00`, `${seg}T15:30`).estado, 'insuficiente');
+  const antesPadrao = D.somarDias(H.JORNADA_PADRAO.vigencia_inicio, -1);
+  assert.equal(DISP.consultar(db, h.id, `${antesPadrao}T15:00`, `${antesPadrao}T15:30`).estado, 'insuficiente');
+  const depois = D.somarDias(H.JORNADA_PADRAO.vigencia_inicio, 5); // segunda-feira, 21/12/2026
+  const cp = DISP.consultar(db, h.id, `${depois}T15:00`, `${depois}T15:30`);
+  assert.equal(cp.estado, 'prevista', JSON.stringify(cp));
+  assert.match(cp.motivos.join(' '), /provisória/);
 });
 
 test('desligamento e transferência: desligado fica indisponível; fechamentos pendentes são recuperados de forma idempotente', () => {

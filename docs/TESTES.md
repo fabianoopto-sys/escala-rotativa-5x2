@@ -6,6 +6,21 @@
 python -X utf8 testes/rodar_todos.py
 ```
 
+### Bateria rápida (durante o trabalho; 14/12/2026)
+
+```bash
+python -X utf8 testes/rodar_todos.py --so escala       # só a Escala (~3 min)
+python -X utf8 testes/rodar_todos.py --so plataforma   # Node + fluxos da plataforma, sem UX nem navegadores
+python -X utf8 testes/rodar_todos.py --so node         # só os testes Node
+```
+
+A bateria completa continua obrigatória antes de cada entrega.
+Em 14/12/2026, dois testes Node dependiam da data de hoje e passaram a falhar sem que nenhuma regra tivesse mudado:
+- `integracao`: as férias usavam um início fixo em 11/01/2027, e o prazo de 30 dias (art. 135) venceu em 12/12. O início agora é calculado a partir de hoje.
+- `beta05`: a disponibilidade "insuficiente" usava a próxima segunda-feira, mas desde 16/12/2026 vale a jornada padrão provisória. O teste agora confere os dois lados da vigência.
+
+O ambiente Python dos testes fica em `~/.venvs/mundial-testes`, fora da pasta temporária, porque uma limpeza automática apagou o anterior.
+
 Requisitos: Node.js ≥ 22.5; Python 3 com Playwright (`pip install playwright`; para Firefox e WebKit: `python -m playwright install firefox webkit`). O navegador padrão é o Chrome/Edge instalado (ou o Chromium do Playwright); escolha outro com a variável `NAVEGADOR` = `chromium`, `chrome`, `edge`, `firefox` ou `webkit`. `python -X utf8 testes/rodar_todos.py --navegadores` roda o fluxo completo nos cinco e grava as versões em `testes/capturas/navegadores.json`. Capturas em `testes/capturas/` (ignorado pelo Git).
 
 ## Baterias

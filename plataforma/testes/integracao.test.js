@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { iniciar } = require('../servidor');
 const { SENHAS_DEMO } = require('../seed/demo');
+const D = require('../src/util/datas');
 
 let app, base;
 test.before(async () => { app = await iniciar({ porta: 0, arquivoBanco: ':memory:', demo: true, agendador: false, silencioso: true }); base = `http://127.0.0.1:${app.porta}`; });
@@ -174,7 +175,9 @@ test('férias: simulação com alertas e bloqueio de programação inválida', a
   assert.ok(ruim.dados.erros.length > 0, 'véspera de feriado deve gerar erro');
   const r = await adm.req('POST', '/api/ferias', { funcionario_id: fid, periodo_id: periodo.id, inicio: '2026-12-24', dias: 20 });
   assert.equal(r.status, 422);
-  const bom = await adm.req('POST', '/api/ferias/simular', { funcionario_id: fid, periodo_id: periodo.id, inicio: '2027-01-11', dias: 30 });
+  // Início válido: segunda-feira com mais de 30 dias de antecedência (art. 135), calculada a partir de hoje.
+  let inicioBom = D.somarDias(D.hoje(), 40); while (D.diaSemana(inicioBom) !== 1) inicioBom = D.somarDias(inicioBom, 1);
+  const bom = await adm.req('POST', '/api/ferias/simular', { funcionario_id: fid, periodo_id: periodo.id, inicio: inicioBom, dias: 30 });
   assert.deepEqual(bom.dados.erros, [], JSON.stringify(bom.dados.erros));
 });
 

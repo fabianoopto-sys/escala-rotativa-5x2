@@ -1,120 +1,45 @@
 # STATUS — Projeto Mundial
 
-Atualizado em **12/12/2026**. Branches locais: **`v2.36-plataforma`** (RC1 congelada), **`academia-1.3-fundamentos`** (Academia 1.3, Fases 0–2 e preparação da Fase 3, a partir de `cd062fa`) e **`academia-2.1-homologacao-integrada`** (Academia 2.1, a partir de `37c747a`) e **`academia-2.2-excelencia-pedagogica`** (Academia 2.2, a partir de `faf2881`) e **`academia-2.3-pronta-para-implantacao`** (Academia 2.3, a partir de `f381629`) e **`academia-2.4-acompanhamento-individual`** (Academia 2.4, a partir de `ed3682c`). **Publicado em 12/12/2026, com autorização do Fabiano:** a Academia 2.4 foi juntada na `main` (avanço direto) e enviada ao GitHub. O site da Escala passou para a **2.36**. A plataforma ainda não está instalada nas lojas: siga `IMPLANTACAO_ACADEMIA.md`.
+Atualizado em **14/12/2026**. Documento curto: só o estado atual e o próximo passo.
+Histórico completo (fases 1–29, commits, RC1): `docs/historico/STATUS_ATE_2026-12-14.md`.
+Regras e forma de trabalhar da Escala: `HANDOFF.md`.
 
-## Resumo
+## No ar
 
-| Frente | Situação | Testes |
+| O quê | Onde | Versão |
 |---|---|---|
-| Escala 5×2 — versão **2.36** (`index.html`) | Pronta para avaliação via BETA (`BETA_Escala_5x2_v2.36.html`, não versionado) | e2e 48/48 • v236 29/29 • check_auto, check_teams, repro_dez, sizes, beta_check aprovados |
-| Plataforma Mundial — **1.0 RC1** (`1.0.0-rc1`, `plataforma/`) | **Versão candidata para homologação. Não autoriza a produção.** Funciona em modo demonstração, com dados fictícios. Ciclo RC1: auditorias A1 (escala, cadastro, histórico, férias), A2 (5 navegadores) e A3 (revisão independente em 5 rodadas, sem achado Crítico ou Alto em aberto); banco de questões reescrito e versionado; procedimento da chave do backup; lançadores robustos; carga com escritas concorrentes; investigação do Windows Server 2016; roteiro único A–G. Inclui tudo da BETA 0.8 (jornada padrão, backup cifrado, implantação, matriz pedagógica, conteúdo preliminar) e das versões anteriores | Node: 183/183 • Navegador: 203/203 e UX 681/0 (12 aparelhos) em cada um: Chromium, Chrome, Edge, Firefox e WebKit |
+| Escala 5×2 | GitHub Pages, publicado da `main` | **2.36** |
+| Plataforma Mundial (Gestão, Academia, Intelligence, Evolution) | Código na `main` (Academia 2.4, publicado em 12/12/2026 com autorização do Fabiano). **Não instalada nas lojas.** | `1.1.0-dev.academia24`, esquema 16 |
 
-## Fases do pedido
+## Em andamento (ramos locais, sem push)
 
-| # | Fase | Situação |
+| Ramo | Conteúdo | Situação |
 |---|---|---|
-| 1 | Correções 2.35 → BETA 2.36 | ✅ Concluída (commit `d586e9e`) |
-| 2 | Arquitetura, banco privado, autenticação, cadastro central | ✅ Servidor Node sem dependências, SQLite com migrações, sessões seguras, papéis e escopo por loja |
-| 3 | Férias e ausências (CLT), competências | ✅ Regras arts. 130–145, alertas 180/120/90/60/30/vencido, simulação de impacto, importação Excel/CSV, matriz de competências |
-| 4 | Academia | ✅ Estrutura, 8 módulos, manual por etapa do método, checklist observável, questionário de estilos (sem diagnóstico), **100 questões em rascunho** (80 atendimento + 20 cultura) |
-| 5 | Avaliações | ✅ Quiosque com código de 8 dígitos, autoavaliação, prova sem gabarito no navegador, correção automática, correção humana, avaliação prática/gerência |
-| 6 | Aprendizagem adaptativa | ✅ Plano por necessidade, reavaliação, agendamento dentro da jornada (evita almoço/folgas/férias), passaporte, treinamentos coletivos sugeridos |
-| 7 | Inteligência gerencial | ✅ Matriz individual/coletiva, autonomia, dependência de especialista, cobertura no almoço, carreira Júnior/Pleno/Sênior (pesos 30/30/20/10/10, só sugestão), sugestão de times |
-| 8 | Certificados | ✅ AM-AAAA-NNNNNN atômico, PDF A4 paisagem marfim/dourado, QR, validação pública mínima, livro de registro, 2ª via, cancelamento justificado |
-| 9 | Comunicação | ✅ Central de alertas (4 cores), fila com janela de horário e retentativas, simulador de WhatsApp (envio real bloqueado) |
-| 10 | Integrações Easydots/ERP | ✅ Adaptadores por arquivo; APIs **aguardando documentação** (nada inventado) |
-| 12 | Padrão visual global + auditoria automática de UX | ✅ `docs/PADRAO_VISUAL.md`, `testes/plataforma_ux.py` |
-| 13 | Seletor global de estabelecimento (Consolidado / Loja 1 / Loja 2), blocos por loja, cores das lojas | ✅ aplicado a Painel, Funcionários, Férias, Alertas, Competências, Times, Avaliações, Treinamentos, Certificados, Relatórios/exportações, Comunicação, Integrações e Evolution |
-| 14 | Mundial Evolution: elegibilidade, IEM normalizado, Marco Zero, pontos, níveis, medalhas, missões, temporadas, Missão Mundial, reconhecimentos, liderança, painel coletivo, configuração | ✅ parâmetros **provisórios** (ver `GAMIFICACAO.md` e `PENDENCIAS.md` 17–21) |
-| 15 | BETA 0.3 — histórico funcional (linha do tempo com vigência, responsável, justificativa e correções), lotação histórica no Evolution, fechamento mensal persistente do IEM (agendador + conferência), gráficos mensal/trimestral/semestral/anual/desde o Marco Zero, evolução desde o Marco Zero, auditoria de metodologia (índice padronizado por função) | ✅ parâmetros **provisórios** (ver `GAMIFICACAO.md` §13–15) |
-| 16 | BETA 0.4 — nomenclatura **Equipe** (Equipe A/B, Equipes de almoço, Equipe Loja 1/2), painel reorganizado com indicadores clicáveis e lojas lado a lado, menu com ícones/categorias/barra recolhíveis e preferências salvas, volta ao topo, férias Tabela/Cartões/Automático, certificações e treinamentos na linha do tempo, medalhas/insígnias/troféus vetoriais e próxima conquista, Missão Mundial com objetivos (A) × avanço (B) separados e Troféu da União, mapa da matriz de competências, comparativo Equipe A × B (teórico × efetivo, por faixa), **Central de treinamentos** (necessidade → resultado), passaporte com trajetória e trilhas, comparativo de liderança por pessoa, painel coletivo em tela cheia com atualização a cada 5 min, selo e lema no certificado | ✅ (ver `ESPECIFICACAO_MESTRE.md` §BETA 0.4) |
-| 17 | BETA 0.5 — **integração com a escala** (importação controlada do backup JSON da 2.36, vínculo seguro por id com sugestão por nome, duplicidades, divergências e não vinculados, data/origem da última atualização, dados desatualizados/incompletos sinalizados; nunca cria funcionários), **horários de almoço** (loja, Equipe A/B, dia da semana, funcionário, vigência, calendário especial; a escala tem prioridade), **Agenda Inteligente Mundial** (diária/semanal/mensal, por loja/funcionário/responsável/tipo, cores das lojas com texto, criar/editar/reagendar/cancelar/registrar mentoria, avaliação, reavaliação, feedback e integração), **disponibilidade efetiva** (confirmada/prevista/insuficiente/conflito/revisão; nada é confirmado sem dados), **impacto na cobertura** com aprovação gerencial justificada, **formatos e durações** (micro a especialização, exceção justificada), **reavaliação adaptativa** 15/30/60/180 dias, **cobertura/concentração** com 5 estados, coletivos por proporção e criticidade, combinação de necessidades, **lembretes simulados** configuráveis sem duplicidade, **identidade do certificado** (logo, 3 signatários, imagens de assinatura, modelo e impressão — só na base local) | ✅ parâmetros **provisórios** (ver `PENDENCIAS.md` 24–33) |
-| 18 | BETA 0.6 — **DSR × segundo dia de folga** (classificação só humana, com justificativa; sem dado = "folga não identificada" + revisão), **sincronização semiautomática somente leitura** (pasta monitorada ou envio; versão, atualização na fonte, período, alterações e divergências; aplicar/descartar com confirmação; situação além da regra fixa de 7 dias), **grade horária semanal** da agenda e detalhe com situação atual, ponto de integração futura com movimento comercial (sem ERP), **Academia → Escola → Trilha → Curso → Módulo → Aula → Atividade → Avaliação → Certificação** com 9 escolas, modelos editáveis, materiais existentes organizados (rascunho) preservando versões, **editor** (14 tipos, arquivos PNG/JPEG/WebP/PDF privados, versões, revisão e aprovação só do administrador), importação estruturada (JSON), **Minha Academia** filtrada por função, investigação e correção da **rolagem lateral intermitente** (ver `TESTES.md`), datas exibidas em horário local, roteiro de homologação (`ROTEIRO_HOMOLOGACAO.md`) | ✅ conteúdo pedagógico **pendente** (ver `PENDENCIAS.md` 34–41) |
-| 19 | BETA 0.7 — **Metodologia Mundial de Autoconhecimento e Desenvolvimento Profissional** (`METODOLOGIA_AUTOCONHECIMENTO.md`), matriz de rastreabilidade (`MATRIZ_RASTREABILIDADE.md`), decisões técnicas, relatório de auditoria. **Não declarada 1.0 RC1** (ver `RELATORIO_AUDITORIA.md`) | ✅ instrumento, pesos e unidade **preliminares** (ver `PENDENCIAS.md` 42–47) |
-| 20 | BETA 0.8 — comando mestre consolidado (§1–48 + Anexo A): jornada padrão, matriz pedagógica, conteúdo preliminar, auditoria de questões, backup/restauração, implantação, segurança, fluxos, HTTPS, carga, instalação | ✅ parâmetros e conteúdo **preliminares** (ver `PENDENCIAS.md` 48–56) |
-| 21 | **1.0 RC1**: comando de conclusão §1–§15 (A1, A2, A3, questões, provas, Marco Zero, chave do backup, Windows Server 2016, lançadores, concorrência, roteiro A–G, matriz) | ✅ ver `RELATORIO_AUDITORIA.md`; pendências 57–66 |
-| 22 | **Congelamento da 1.0 RC1** para homologação (06/12/2026): tag local `plataforma-1.0.0-rc1` em `cd7bff8`; backup cifrado completo da demonstração (chave guardada à parte); central de homologação e pacote de revisão pedagógica fora do repositório (`../HOMOLOGACAO_MUNDIAL_RC1/`); `PENDENCIAS_CONSOLIDADAS_RC1.md`, `DECISOES_ADMINISTRATIVAS_RC1.md` e `INFRAESTRUTURA_COMPARATIVO_RC1.md` | ✅ **sem novas funcionalidades** até a homologação e a aprovação dos conteúdos |
-| 23 | **Academia 1.3 — Fases 0, 1 e 2** (07/12/2026, branch `academia-1.3-fundamentos`, versão `1.1.0-dev.academia13`):
-- **migração 013:**
-  - chaves de `acad_nos` e códigos `MAT-` imutáveis;
-  - históricos de versões e vínculos imutáveis;
-  - lotes e liberações;
-- **revisão humana protegida** e snapshot da AT-9001;
-- **testes e interface:** `fluxo 3` estável; Agenda com 44 px em toque e sem blocos sobrepostos;
-- **importador e exportador `academia-mundial/2`:** plano, diff de três vias, simulação, aplicação administrativa com backup e transação única, reversão, portões com liberação por hash;
-- **documentação:** decisões em `ACADEMIA_1.3_DECISOES.md`; formato em `ACADEMIA_INTERCAMBIO_V2.md` | ✅ Node 202/202 • e2e 203/203 • UX 693/0 • 5 navegadores. **Sem carga pedagógica real; Fases 3–6 não iniciadas.** A base migrada não abre na RC1 |
-| 24 | **Academia 1.3 — preparação da Fase 3** (07/12/2026, mesma branch e versão):
-- ambiente de testes da Academia exclusivo (base, dados, backups e porta 8095 próprios; dados fictícios; marca `academia_testes`);
-- migração 014;
-- permissões D-A7 nas telas antigas (gerência consulta sem gabarito e propõe; administração edita, aprova, importa e libera);
-- liberação em lote só do portão editorial (RR4);
-- termos institucionais adicionais (RR7);
-- exportação v2 com identificação da base;
-- mapas das 8 lacunas editoriais e do SER MUNDIAL entregues fora do repositório | ✅ Node 209/209 (ver `TESTES.md`). **Sem carga pedagógica real; Fases 4–6 não iniciadas** |
-| 25 | **Academia 2.1 — Talentos, Fase 4 e Fase 5** (08/12/2026, branch `academia-2.1-homologacao-integrada`, versão `1.1.0-dev.academia21`, esquema 15):
-- **Mundial Talentos:** voluntário, versionado, sem pontuação nem diagnóstico; compartilhamento granular e revogável; reflexões sempre privadas;
-- **formação:** matrícula com versão do curso, retomada formativa, prática 0/1/2/P/NA, requisitos aprovados pela administração;
-- **certificação:** proposta → conferência por outra pessoa → emissão;
-- **Aula Mundial** (blocos validados, exibidos só como texto), **Mundial Lab** e **Mundial Recall**; intercâmbio v2 com `estrutura`;
-- ver `ACADEMIA_2.1_FASES_4_5.md`. Conteúdo revisado (34 aulas 2.1, 16 materiais 1.4, revisão das 124 questões) entregue **fora do repositório**, como proposta | ✅ Node 213/213 (ver `TESTES.md`). **Nada aprovado, liberado ou publicado; instrumento Talentos e questões aguardam aprovação humana** |
-| 26 | **Academia 2.2 — excelência pedagógica** (08/12/2026, branch `academia-2.2-excelencia-pedagogica`, versão `1.1.0-dev.academia22`, esquema 15):
-- **Mundial Lab:** 9 ferramentas novas (matemáticas e demonstrativas);
-- **Mundial Cinema:** bloco `sequencia`;
-- identidade educacional e selo da Academia;
-- ambiente de homologação 2.2 (porta 8098);
-- ver `ACADEMIA_2.2.md`. Apostilas, aulas, roteiros, banco revisado (restrito), segurança, backup e certificação foram entregues **fora do repositório** | ✅ Node 223/223; e2e 208/208 e UX 693/0 nos 5 navegadores (ver `TESTES.md`). **Nada aprovado, liberado ou publicado** |
-| 27 | **Academia 2.3 — pronta para implantação** (11/12/2026, branch `academia-2.3-pronta-para-implantacao`, versão `1.1.0-dev.academia23`, esquema 16):
-- revisão humana separada da importação (S1);
-- exportação sem gabaritos e exportação só de aprovados (S6);
-- transferência homologação → produção;
-- painel "Prontidão da Academia";
-- guia `IMPLANTACAO_ACADEMIA.md`;
-- ver `ACADEMIA_2.3.md` | ✅ ver `TESTES.md`. **Nada aprovado, liberado ou publicado** |
-| 28 | **Academia 2.4 — acompanhamento individual** (11/12/2026, branch `academia-2.4-acompanhamento-individual`, versão `1.1.0-dev.academia24`, esquema 16):
-- acessos em lote (`nome.sobrenome`);
-- ciclo trimestral;
-- Minha Jornada;
-- Meu Plano Personalizado;
-- Acompanhamento da equipe;
-- sem testes psicológicos (decisão);
-- ajustes de 12/12/2026: senha provisória de 4 números com trava da conta, jornada completa para a administração, seleção por cargo, revisão semestral do plano, navegadores Chrome/Edge/Safari;
-- ver `ACADEMIA_2.4.md` | ✅ ver `TESTES.md`. **Nada publicado** |
-| 11 | Homologação | ⏳ Depende do Fabiano: testar a BETA, aprovar conteúdo, informar pendências (ver `PENDENCIAS.md`) |
+| `academia-2.5-primeiro-uso` | Tela "Comece por aqui" por perfil, `GUIA_PRIMEIRO_USO.md`, modo de validação livre (só demonstração, `--validacao-livre`) | Em validação externa por 4 colaboradores das duas lojas, em base de demonstração protegida (fora do repositório) |
+| `produtividade-dev` (a partir da 2.5) | STATUS curto, HANDOFF só da Escala, bateria rápida (`--so`), comandos `/testar`, `/entrega-beta`, `/fechar-dia`, testes sem datas vencidas | Aguardando revisão do Fabiano |
 
-## Commits locais (não enviados)
+Ramos preservados (não apagar): `v2.36-plataforma` (RC1 congelada) e `academia-1.3` … `academia-2.4`.
 
-- `d586e9e` v2.36: férias no meio da semana, tipos de ausência, avisos fiéis dos times e testes portáveis
-- `ff6eadb` Plataforma: servidor local, banco, autenticação e módulos (BETA, dados fictícios)
-- `bc1ee70` Plataforma: interface web, quiosque, validação, iniciador Windows, testes de navegador e documentação
-- `295a73c` / `9bc3b6d` Layout da tela de férias
-- `058a731` Padrão visual global e auditoria automática de UX
-- `c59939b` Seletor global de estabelecimento e Mundial Evolution — BETA 0.2.0
-- `40df415` Histórico funcional e evolução temporal do IEM — BETA 0.3.0
-- `414c9fe` Aprimoramento visual, funcional, gerencial e motivacional — BETA 0.4.0
-- `16feed9` Integração operacional e Agenda Inteligente — BETA 0.5.0
-- `fda09c5` Estabilização, integração e preparação pedagógica — BETA 0.6.0
-- `ff0e8d7` / `5ec8288` / `56a703d` Metodologia de Autoconhecimento — BETA 0.7.0 (servidor, interface, documentação)
-- `bf3040d` docs da BETA 0.8 • `050e2aa` RC1 §1/§4/§5 • `44c3929` RC1 §9 • `78d2bad` RC1 §2/§3/§7/§8/§10 • `a13a195` 2ª rodada da revisão • commit final da RC1 (3ª e 4ª rodadas, versão e documentação)
-- `f8e01ad` jornada • `8364a44` backup • `24a0fb6` implantação • `243d41b` fluxos • `d871d74` segurança • `93c5da3` HTTPS e carga • `74f2917` matriz, conteúdo e questões • `b27dbc6` instalação • commit final de interface e documentação — BETA 0.8.0
+## Testes (última bateria completa)
+
+Node 238/238 • e2e da plataforma 224/224 • UX 693/0 • Chrome, Edge e Safari/WebKit aprovados • Escala: e2e, v236, check_*, repro_dez, sizes e beta_check aprovados. Detalhes: `TESTES.md`.
 
 ## Como executar
 
-- **Plataforma (demonstração):** dar dois cliques em `iniciar_plataforma.bat` (recriar: `resetar_demonstracao.bat`; produção: `iniciar_producao.bat`, porta 8090) (precisa do Node.js 22.5+). Abre `http://localhost:8080`.
-  Usuários: `admin / demo-admin-2026`, `gerente1 / demo-gerente-2026`, `avaliador / demo-avaliador-2026`, `carla / demo-func-2026`, `hugo / demo-func-2026`.
-- **Escala 2.36 (BETA):** `python ferramentas/build_beta.py index.html BETA_Escala_5x2_v2.36.html` e abrir o arquivo no Chrome.
-- **Testes:** `python -X utf8 testes/rodar_todos.py` (precisa de Playwright: `pip install playwright`). Use `--navegadores` para rodar nos 5 navegadores.
+- **Testes rápidos:** `python -X utf8 testes/rodar_todos.py --so escala | plataforma | node`
+- **Bateria completa (antes de entregar):** `python -X utf8 testes/rodar_todos.py [--navegadores]`
+- **Demonstração:** `iniciar_plataforma.bat` ou `cd plataforma && node servidor.js --demo --porta 8080`
+- **BETA da Escala:** `python -I -X utf8 ferramentas/build_beta.py index.html BETA_Escala_5x2_vX.YY.html`
 
-## Não implementado nesta etapa (sem dados ou decisão)
+## Decisões pendentes (do Fabiano)
 
-A escala segue no app próprio: a plataforma só **lê** o backup JSON (envio manual ou pasta monitorada com `--pasta-escala`); toda alteração detectada fica pendente até o administrador aplicar — não há sincronização automática nem escrita na escala. Conteúdo pedagógico real não foi criado (só estruturas e modelos). Controle de ponto só por importação de arquivo. Na demonstração, os 12 meses anteriores ao primeiro fechamento real são simulados e identificados como tais (somente para ilustrar gráficos e comparação de períodos equivalentes); fora da demonstração nada é simulado.
+1. **Hospedagem da plataforma:** proposta = VPS (Hostinger) + Cloudflare gratuita como porta de entrada; confirmar conta Cloudflare e domínio próprio. Hoje a validação roda num túnel temporário, no notebook.
+2. **Academia:** sobrenomes da equipe (RH) antes de criar os acessos; cargos dos dois signatários do certificado.
+3. **Homologação RC1:** `ROTEIRO_HOMOLOGACAO.md`, `PENDENCIAS_CONSOLIDADAS_RC1.md`, `DECISOES_ADMINISTRATIVAS_RC1.md`.
+4. **Próxima etapa sugerida:** transformar a Escala e a Academia em app instalável (PWA). Registrado em `ROADMAP.md`.
 
 ## Próximo passo
 
-1. O Fabiano homologa a **1.0 RC1** pelo `ROTEIRO_HOMOLOGACAO.md`, nas partes A (Administrador), B (Gerente), C (Avaliador), D (Funcionário), E (Equipamentos físicos), F (Impressão do certificado) e G (Configuração de produção).
-2. Responde às pendências agrupadas em `PENDENCIAS_CONSOLIDADAS_RC1.md` e às decisões D1–D12 de `DECISOES_ADMINISTRATIVAS_RC1.md`. Na lista completa de `PENDENCIAS.md`, as principais são:
-   - validação trabalhista: 1, 28, 48, 58 e 65;
-   - aprovação pedagógica: 6, 35, 42, 45, 50 e 51;
-   - servidor: 53. O Windows Server 2016 não é recomendado;
-   - chave do backup: 54.
-
-A produção só começa com a aprovação explícita dele. Nada vai para a `main` sem essa aprovação.
+1. Recolher o retorno da validação externa da 2.5 e corrigir o que surgir.
+2. Contratar a hospedagem e migrar a validação para ela.
+3. Publicar a 2.5 na `main` **somente com aprovação explícita do Fabiano**.

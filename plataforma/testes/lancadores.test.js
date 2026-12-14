@@ -91,8 +91,9 @@ test('produção: base ausente com backups existentes gera alerta; iniciar, para
 
 test('demonstração: reset via lançador recria dados fictícios e guarda cópia da anterior', async () => {
   const dir = tmp(), demo = path.join(dir, 'demonstracao.db'), porta = String(await portaLivre());
-  const a = await rodar(['--demo', '--porta', porta], { BANCO: demo }, { esperarInicio: true }); await parar(a.processo);
-  const b = await rodar(['--demo', '--resetar-demo', '--porta', porta], { BANCO: demo }, { esperarInicio: true });
+  // Criar a demonstração no disco pode passar de 30 s em máquina carregada (medido em 14/12/2026): limite de 120 s por subida.
+  const a = await rodar(['--demo', '--porta', porta], { BANCO: demo }, { esperarInicio: true, limite: 120000 }); await parar(a.processo);
+  const b = await rodar(['--demo', '--resetar-demo', '--porta', porta], { BANCO: demo }, { esperarInicio: true, limite: 120000 });
   try { assert.match(b.saida(), /Cópia da base anterior/); } finally { await parar(b.processo); }
   assert.equal(fs.readdirSync(path.join(dir, 'descartes_demonstracao')).length, 1);
 });
