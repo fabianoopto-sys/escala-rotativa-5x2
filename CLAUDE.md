@@ -21,4 +21,4 @@
 
 ## Comandos do projeto (`.claude/commands/`)
 
-`/testar <área>` (bateria rápida) • `/entrega-beta` (nova versão da Escala até o BETA) • `/fechar-dia` (atualiza STATUS e faz commit local, sem push)
+`/testar <área>` (bateria rápida) • `/entrega-beta` (nova versão da Escala até o BETA) • `/fechar-dia` (atualiza STATUS e faz commit local, sem push) • `/retorno <mensagens>` (organiza o retorno de quem testou; modelo em `docs/MODELO_RETORNO_VALIDACAO.md`)

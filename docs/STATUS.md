@@ -15,8 +15,8 @@ Regras e forma de trabalhar da Escala: `HANDOFF.md`.
 
 | Ramo | Conteúdo | Situação |
 |---|---|---|
-| `academia-2.5-primeiro-uso` | Tela "Comece por aqui" por perfil, `GUIA_PRIMEIRO_USO.md`, modo de validação livre (só demonstração, `--validacao-livre`) | Em validação externa por 4 colaboradores das duas lojas, em base de demonstração protegida (fora do repositório) |
-| `produtividade-dev` (a partir da 2.5) | STATUS curto, HANDOFF só da Escala, bateria rápida (`--so`), comandos `/testar`, `/entrega-beta`, `/fechar-dia`, testes sem datas vencidas | Aguardando revisão do Fabiano |
+| `academia-2.5-primeiro-uso` | Tela "Comece por aqui" por perfil, `GUIA_PRIMEIRO_USO.md`, modo de validação livre (só demonstração, `--validacao-livre`) | Em validação externa por 4 colaboradores das duas lojas, em base de demonstração protegida, no servidor da Locaweb |
+| `produtividade-dev` (a partir da 2.5) | STATUS curto, HANDOFF só da Escala, bateria rápida (`--so`), comandos `/testar`, `/entrega-beta`, `/fechar-dia`, `/retorno`, modelo de retorno da validação, testes sem datas vencidas | Aguardando revisão do Fabiano |
 
 Ramos preservados (não apagar): `v2.36-plataforma` (RC1 congelada) e `academia-1.3` … `academia-2.4`.
 
@@ -33,7 +33,7 @@ Node 238/238 • e2e da plataforma 224/224 • UX 693/0 • Chrome, Edge e Safar
 
 ## Decisões pendentes (do Fabiano)
 
-1. **Hospedagem da plataforma:** proposta = VPS (Hostinger) + Cloudflare gratuita como porta de entrada; confirmar conta Cloudflare e domínio próprio. Hoje a validação roda num túnel temporário, no notebook.
+1. **Hospedagem:** VPS Linux contratada na Locaweb (14/12/2026). A validação da 2.5 já roda nela, com HTTPS e endereço fixo provisório, serviço que volta sozinho e cópia diária do banco. Pendente: domínio próprio e decisão sobre a instalação real (dados reais só depois dos cuidados de LGPD).
 2. **Academia:** sobrenomes da equipe (RH) antes de criar os acessos; cargos dos dois signatários do certificado.
 3. **Homologação RC1:** `ROTEIRO_HOMOLOGACAO.md`, `PENDENCIAS_CONSOLIDADAS_RC1.md`, `DECISOES_ADMINISTRATIVAS_RC1.md`.
 4. **Próxima etapa sugerida:** transformar a Escala e a Academia em app instalável (PWA). Registrado em `ROADMAP.md`.
@@ -41,5 +41,5 @@ Node 238/238 • e2e da plataforma 224/224 • UX 693/0 • Chrome, Edge e Safar
 ## Próximo passo
 
 1. Recolher o retorno da validação externa da 2.5 e corrigir o que surgir.
-2. Contratar a hospedagem e migrar a validação para ela.
+2. Registrar um domínio próprio e apontá-lo para o servidor.
 3. Publicar a 2.5 na `main` **somente com aprovação explícita do Fabiano**.
