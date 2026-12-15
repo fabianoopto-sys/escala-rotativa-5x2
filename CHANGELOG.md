@@ -1,5 +1,15 @@
 # Changelog — Escala Rotativa 5×2
 
+## 2.40 — 15/12/2026 — Sábado com horário diferente (CCT em negociação)
+
+Decisões do Fabiano: o sábado é o mesmo para a loja toda; a semana pode ficar abaixo de 42 h, sem bloqueio nem compensação automática.
+
+- **Equipes 1 e 2:** o sábado já tem linha própria na aba 🕘 Horários (ex.: 08:00–14:00 com almoço de 1 h, ou 09:00–14:00 sem intervalo).
+- **Quem está fora das equipes** (Caixa, Escritório etc.): novo campo **"Sábado diferente"** no cadastro, com entrada, saída e almoço opcional. Em branco, o sábado segue os outros dias. Usado na calculadora, na escala semanal, na impressão e no CSV.
+- **9h–14h sem intervalo** (5 h): aviso amarelo, porque a CLT pede 15 min de intervalo entre 4 h e 6 h, salvo convenção coletiva. Não bloqueia.
+- **Compatível:** campo `sat` só acrescentado ao cadastro; sem ele, nada muda.
+- **Testes:** 6 verificações novas em `testes/v238_testes.py` (25/25).
+
 ## 2.39 — 15/12/2026 — Horários na impressão e no CSV (pedido do Fabiano)
 
 - **CSV:** novas colunas **Equipe, Entrada, Saída, Almoço, Jantar e Horas no dia** para quem trabalha, calculadas pela data (horário normal ou período especial, como o Natal; quem está fora das equipes usa o próprio cadastro).

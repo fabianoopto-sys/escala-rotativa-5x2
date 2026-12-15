@@ -61,6 +61,28 @@ with sync_playwright() as p:
     html = pg.evaluate("reportData('2026-12-01','2026-12-31')")
     check("R5 impressão mostra o horário do dia no calendário (Natal com jantar)", "🕘 09:00–22:00 • E1: 11:00–13:00 / jantar 18:00–19:00" in html)
     check("R6 relação individual com horas no período (47h00, +5h00 sobre a normal)", "Horas no período" in html and "47h00" in html and "+5h00" in html)
+
+    # T — 2.40: sábado diferente para quem está fora das equipes (ex.: CCT 9h–14h sem intervalo)
+    pg = b.new_page(viewport={"width": 1366, "height": 900}, accept_downloads=True); pg.on("dialog", lambda d: d.accept()); pg.on("pageerror", lambda e: errs.append(str(e)))
+    st = W.state(schedule={"base": W.BASE, "periods": []}, weeks={"Local|2026-12-14": W.wk("2026-12-14", "TTTTFTF", "TTTTFTF")})
+    for w in st["weeks"].values(): w["openSnapshot"] = st["configs"]["Local"]["open"]; w["rosterSnapshot"] = st["employees"]
+    W.load(pg, st); pg.click('[data-tab="team"]'); pg.click('[data-edit="e1"]'); pg.wait_for_timeout(150)
+    check("T1 pessoa de equipe não vê 'Sábado diferente' (segue a aba Horários)", not pg.is_visible('#empSatBox'))
+    pg.click('[data-edit="e2"]'); pg.wait_for_timeout(150)
+    check("T2 quem está fora das equipes vê 'Sábado diferente'", pg.is_visible('#empSatBox'))
+    pg.fill('#empSatIn', '09:00'); pg.fill('#empSatOut', '14:00')
+    h = pg.inner_text('#empSatHint')
+    check("T3 9h–14h sem intervalo = 5h00, com aviso dos 15 min (CLT/CCT)", "5h00" in h and "sem intervalo" in h and "15 min" in h, h)
+    pg.click('#saveEmployeeBtn'); pg.wait_for_timeout(500)
+    bia = [e for e in json.loads(pg.evaluate("localStorage.getItem('mundial_escalas_v2')"))["employees"] if e["id"] == "e2"][0]
+    check("T4 sábado gravado no cadastro (campo novo, aditivo)", bia.get("sat") == {"in": "09:00", "out": "14:00", "la": "", "lb": ""} and bia["in"] == "08:00", json.dumps(bia.get("sat")))
+    wsum = pg.evaluate("auditEmp(state.employees.find(e=>e.id==='e2'),'2026-12-14','2026-12-20',schedCfg()).weeks[0].sum")
+    check("T5 semana com sábado curto fica abaixo de 42 h, sem bloquear (4×8h24 + 5h = 38h36)", wsum == 38 * 60 + 36, str(wsum))
+    pg.click('[data-tab="scale"]'); pg.fill('#periodStart', '14/12/2026'); pg.fill('#rangeEnd', '20/12/2026')
+    with pg.expect_download() as dl: pg.click('#csvBtn')
+    csv = open(dl.value.path(), encoding="utf-8-sig").read().splitlines()
+    sab = [l for l in csv if '"19/12/2026"' in l and '"Bia"' in l]; seg = [l for l in csv if '"14/12/2026"' in l and '"Bia"' in l]
+    check("T6 CSV: sábado 09:00–14:00 sem intervalo (5h00); segunda segue 8h24", sab and '"09:00";"14:00";"sem intervalo";"";"5h00"' in sab[0] and seg and '"8h24"' in seg[0], (sab + seg)[:2])
     # A — avançado recolhido, abas curtas
     check("A1 backup, detalhes da escala e simulação começam recolhidos", pg.evaluate("['advStorage','advScale','advSim'].every(i=>!document.getElementById(i).open)"))
     tabs = pg.eval_on_selector_all('.tabs button', 'b=>b.map(x=>x.innerText.trim())')
@@ -71,5 +93,5 @@ with sync_playwright() as p:
     b.close()
 
 ok = sum(1 for _, c in results if c)
-print(f"\n{ok}/{len(results)} verificações v2.38/2.39 aprovadas")
+print(f"\n{ok}/{len(results)} verificações v2.38–2.40 aprovadas")
 sys.exit(0 if ok == len(results) else 1)
