@@ -56,7 +56,7 @@ def team_audit(data, st):
             for t in ("1", "2"):
                 ab = [k for k, e in info.items() if e["team"] == t and w["rows"][k][d] in "FVLA"]
                 tag = date[8:10] + "/" + date[5:7]
-                if len(ab) > 1 and not (f"Time {t}: ausências no mesmo dia" in notes and tag in notes):
+                if len(ab) > 1 and not (f"Equipe {t}: ausências no mesmo dia" in notes and tag in notes):
                     bad.append((date, t, [info[k]["name"] + ":" + w["rows"][k][d] for k in ab]))
         for n in w.get("adjustments") or []:
             if "não coincidiu" in n:

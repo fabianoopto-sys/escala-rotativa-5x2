@@ -260,7 +260,7 @@ with sync_playwright() as p:
     page.click('[data-tab="month"]'); page.evaluate("monthShown='2026-12';monthView='grid';drawMonth()")
     check("G3 calendário mostra 🏖 Férias e o aviso do time", page.locator('.cal-vac').count()>0 and "de férias" in page.inner_text('#monthOpenSummary'))
     page.click('[data-tab="team"]')
-    check("G4 lista da equipe mostra Time, Novata e Férias", "Time 1" in page.inner_text('#rosterBody') and "Novata" in page.inner_text('#rosterBody'))
+    check("G4 lista da equipe mostra Equipe, Novata e Férias", "Equipe 1" in page.inner_text('#rosterBody') and "Novata" in page.inner_text('#rosterBody'))
     check("G  sem erros de JS", not errors, "; ".join(errors[:3]))
 
     # --- Cenário D: data especial salva na data digitada (regressão 26/12 → 01/12) ---
