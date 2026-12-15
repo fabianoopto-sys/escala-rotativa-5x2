@@ -1,5 +1,12 @@
 # Changelog — Escala Rotativa 5×2
 
+## 2.37.1 — 15/12/2026 — Correção pontual: horários e almoço preenchidos à mão (pedido do Fabiano)
+
+- **Cadastro do colaborador:** sem modelos prontos e sem "ajustar intervalo para a meta". A pessoa preenche entrada, saída, **início e fim do almoço**; a única escolha é a **jornada semanal: 42 h ou 40 h**. A aplicação só faz as contas (almoço, horas por dia, total da semana) e mostra a diferença quando não fecha. Não corrige sozinha.
+- **Simulação livre:** a mesma lógica (almoço com início e fim, jornada de 42 h ou 40 h, sem atalhos prontos).
+- **Compatível:** o intervalo continua gravado em minutos (`break`), e os campos `lunchStart` e `lunchEnd` são só acrescentados. Colaboradores já cadastrados continuam iguais: ao editar (ex.: lançar férias), o intervalo salvo é mantido enquanto entrada e saída não mudarem; para trocar, basta informar o início e o fim do almoço.
+- **Testes:** 9 verificações novas no `testes/v237_testes.py` (42/42).
+
 ## 2.37 — 15/12/2026 — Kaizen: equipes de intervalo, horários e calculadora de jornada (publicada na `main` em 15/12/2026 com autorização do Fabiano; desenvolvimento no ramo `kaizen/escala-2.37`)
 
 Base: 2.36, sem reconstruir nada. Requisitos: `docs/KAIZEN_INTERVALOS_CALCULADORA_JORNADA.md` e decisões do Fabiano de 15/12/2026.

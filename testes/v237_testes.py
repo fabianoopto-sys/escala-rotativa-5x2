@@ -111,6 +111,29 @@ with sync_playwright() as p:
     r = pg.evaluate("""()=>{const v=evaluate(state.weeks['Local|2026-12-14'].rows,'Local','2026-12-14');return [v.issues.join('|'),v.alerts.join('|')]}""")
     check("W2 47 h programadas viram alerta, não bloqueio por horário", "acima de 42 h" in r[1] and "ultrapassam 10 h" not in r[0], r[1][:200])
 
+
+    # M — 2.37.1: cadastro e simulador com almoço manual; única escolha 42 h ou 40 h; sem ajuste automático
+    pg.set_viewport_size({"width": 1366, "height": 900}); load(pg, state()); pg.click('[data-tab="team"]')
+    check("M1 jornada semanal só 42 h ou 40 h", pg.eval_on_selector_all('#empHours option', 'o=>o.map(x=>x.value)') == ["", "42", "40"])
+    check("M2 sem modelos prontos nem botão de ajuste automático", pg.locator('#jornadaModels, #fitEmployeeHours, #autoBreak, #apply42').count() == 0)
+    pg.fill('#empName', 'Caio'); pg.select_option('#empRole', 'Vendedor'); pg.select_option('#empHours', '42')
+    pg.fill('#empIn', '08:00'); pg.fill('#empOut', '18:00'); pg.fill('#empLunchA', '11:00'); pg.fill('#empLunchB', '12:36')
+    pv = pg.inner_text('#empHoursPreview')
+    check("M3 calcula almoço 1h36, 8h24/dia e 42h00 na semana", "1h36" in pg.inner_text('#empLunchHint') and "8h24" in pv and "42h00" in pv and "coincide" in pv, pv[:120])
+    pg.select_option('#empHours', '40'); pv = pg.inner_text('#empHoursPreview')
+    check("M4 trocar para 40 h não mexe no almoço: só mostra a diferença", pg.input_value('#empLunchB') == "12:36" and "Diferença" in pv and "2h00" in pv, pv[:160])
+    pg.select_option('#empHours', '42'); pg.click('#saveEmployeeBtn'); pg.wait_for_timeout(500)
+    e = [x for x in json.loads(pg.evaluate("localStorage.getItem('mundial_escalas_v2')"))["employees"] if x["name"] == "Caio"]
+    check("M5 cadastro salvo com almoço e intervalo calculado", e and e[0]["break"] == 96 and e[0]["lunchStart"] == "11:00" and e[0]["hours"] == 42, json.dumps(e)[:160])
+    pg.click('[data-edit="e1"]')
+    check("M6 colaborador antigo: mantém o intervalo já salvo (sem redigitar) e permite trocar pelo almoço", "Intervalo cadastrado: 1h36 (mantido)" in pg.inner_text('#empLunchHint') and pg.input_value('#empBreak') == "96")
+    pg.click('[data-tab="hours"]'); pg.wait_for_timeout(200)
+    check("M7 simulador só 42 h ou 40 h", pg.eval_on_selector_all('#calcTarget option', 'o=>o.map(x=>x.value)') == ["", "42", "40"])
+    pg.fill('#calcIn', '08:00'); pg.fill('#calcOut', '18:00'); pg.fill('#calcLunchA', '11:00'); pg.fill('#calcLunchB', '12:36'); pg.select_option('#calcTarget', '42')
+    r = pg.inner_text('#calcResult')
+    check("M8 simulador faz as contas (8h24/dia, 42h00)", "8h24" in r and "42h00" in r and "Total exato" in r, r[:120])
+    pg.fill('#calcLunchB', '10:00'); r = pg.inner_text('#calcResult')
+    check("M9 almoço com fim antes do início é recusado", "fim depois do início" in r)
     # L — rótulos e armazenamento
     pg.click('[data-tab="team"]')
     body = pg.inner_text('#teamsPanel') + pg.inner_text('#rosterBody')
