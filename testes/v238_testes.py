@@ -83,6 +83,37 @@ with sync_playwright() as p:
     csv = open(dl.value.path(), encoding="utf-8-sig").read().splitlines()
     sab = [l for l in csv if '"19/12/2026"' in l and '"Bia"' in l]; seg = [l for l in csv if '"14/12/2026"' in l and '"Bia"' in l]
     check("T6 CSV: sábado 09:00–14:00 sem intervalo (5h00); segunda segue 8h24", sab and '"09:00";"14:00";"sem intervalo";"";"5h00"' in sab[0] and seg and '"8h24"' in seg[0], (sab + seg)[:2])
+
+    # U — 2.41: rodízio de sábados (longo, longo, curto, curto), tudo em branco até preencher
+    pg = b.new_page(viewport={"width": 1366, "height": 900}, accept_downloads=True); pg.on("dialog", lambda d: d.accept()); pg.on("pageerror", lambda e: errs.append(str(e)))
+    W.load(pg, W.state()); pg.click('[data-tab="hours"]'); pg.wait_for_timeout(150)
+    check("U1 rodízio começa desligado e sem tabela extra", not pg.is_checked('#rotOn') and pg.locator('[data-blk="alt"]').count() == 0)
+    pg.check('#rotOn'); pg.wait_for_timeout(150)
+    vals = pg.eval_on_selector_all('[data-blk="alt"]', 'x=>x.map(i=>i.value).filter(Boolean)')
+    check("U2 ao ligar, a semana de sábado curto aparece em branco", pg.locator('[data-blk="alt"]').count() == 70 and vals == [])
+    check("U3 prévia dos próximos sábados (longo/curto)", "longo" in pg.inner_text('#rotPreview') and "curto" in pg.inner_text('#rotPreview'))
+    L = [W.day("08:00", "18:00", "11:00-12:00", "12:00-13:00")] * 5 + [W.day("08:00", "17:00", "11:00-12:00", "12:00-13:00"), W.day()]
+    C = [W.day("08:00", "18:00", "11:00-12:30", "12:30-14:00")] * 5 + [W.day("09:00", "14:00"), W.day()]
+    st = W.state(schedule={"base": L, "periods": [], "rot": {"on": True, "alt": C}},
+                 weeks={"Local|2026-12-14": W.wk("2026-12-14", "TTTTFTF", "TTTTFTF"), "Local|2026-12-28": W.wk("2026-12-28", "TTTTFTF", "TTTTFTF")})
+    for w in st["weeks"].values(): w["openSnapshot"] = st["configs"]["Local"]["open"]; w["rosterSnapshot"] = st["employees"]
+    st["employees"][1]["sat"] = {"in": "08:00", "out": "17:00", "la": "12:00", "lb": "13:00"}; st["employees"][1]["satShort"] = {"in": "09:00", "out": "14:00", "la": "", "lb": ""}
+    pg = b.new_page(viewport={"width": 1366, "height": 900}, accept_downloads=True); pg.on("dialog", lambda d: d.accept()); pg.on("pageerror", lambda e: errs.append(str(e)))
+    W.load(pg, st)
+    r = pg.evaluate("""()=>{const s=schedCfg();return ['2026-12-05','2026-12-12','2026-12-19','2026-12-26','2026-12-28','2027-01-09','2027-01-16','2027-01-30'].map(d=>weekType(d,s))}""")
+    check("U4 1º e 2º sábados do mês longos, demais curtos (semana de 28/12 segue o sábado 02/01)", r == ["L", "L", "C", "C", "L", "L", "C", "C"], str(r))
+    a = pg.evaluate("""()=>{const e=state.employees,s=schedCfg(),A=auditEmp(e[0],'2026-12-14','2027-01-03',s),B=auditEmp(e[1],'2026-12-14','2027-01-03',s);
+        return {a:A.weeks.map(w=>formatMinutes(w.sum)),b:B.weeks.map(w=>formatMinutes(w.sum)),al:A.alerts.filter(x=>x.date==='2026-12-28').map(x=>x.c+':'+x.msg)}}""")
+    check("U5 equipe: semana de sábado curto (19/12) 39h00 e de sábado longo (02/01) 44h00", a["a"][0] == "39h00" and a["a"][2] == "44h00", str(a["a"]))
+    check("U6 44 h vira amarelo de excedente (2h00), não bloqueio", any(x.startswith("yel") and "2h00 acima" in x for x in a["al"]), str(a["al"])[:200])
+    check("U7 fora das equipes: sábado longo 8h00 e sábado curto 5h00 pelo cadastro", a["b"][0] == "38h36" and a["b"][2] == "41h36", str(a["b"]))
+    pg.click('[data-tab="scale"]'); pg.fill('#periodStart', '14/12/2026'); pg.fill('#rangeEnd', '20/12/2026')
+    with pg.expect_download() as dl: pg.click('#csvBtn')
+    csv = open(dl.value.path(), encoding="utf-8-sig").read().splitlines()
+    ana = [l for l in csv if '"19/12/2026"' in l and '"Ana"' in l]; seg = [l for l in csv if '"14/12/2026"' in l and '"Ana"' in l]
+    check("U8 CSV no sábado curto 09:00–14:00 (5h00) e segunda com almoço de 1h30 (8h30)", ana and '"09:00";"14:00"' in ana[0] and '"sem intervalo"' in ana[0] and '"5h00"' in ana[0] and seg and '"11:00–12:30"' in seg[0] and '"8h30"' in seg[0], (ana + seg)[:2])
+    pg.click('[data-tab="team"]'); pg.click('[data-edit="e2"]'); pg.wait_for_timeout(150)
+    check("U9 cadastro mostra Sábado longo e Sábado curto com os valores", pg.is_visible('#empSat2Row') and pg.input_value('#empSat2In') == "09:00" and "Sábado longo" in pg.inner_text('#empSatBox'))
     # A — avançado recolhido, abas curtas
     check("A1 backup, detalhes da escala e simulação começam recolhidos", pg.evaluate("['advStorage','advScale','advSim'].every(i=>!document.getElementById(i).open)"))
     tabs = pg.eval_on_selector_all('.tabs button', 'b=>b.map(x=>x.innerText.trim())')
@@ -93,5 +124,5 @@ with sync_playwright() as p:
     b.close()
 
 ok = sum(1 for _, c in results if c)
-print(f"\n{ok}/{len(results)} verificações v2.38–2.40 aprovadas")
+print(f"\n{ok}/{len(results)} verificações v2.38–2.41 aprovadas")
 sys.exit(0 if ok == len(results) else 1)

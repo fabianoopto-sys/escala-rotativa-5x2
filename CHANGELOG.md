@@ -1,5 +1,16 @@
 # Changelog — Escala Rotativa 5×2
 
+## 2.41 — 15/12/2026 — Sábados longos e curtos (CCT em negociação)
+
+Decisões do Fabiano: o **1º e o 2º sábados do mês são longos** (o início do mês é mais movimentado e coincide com o pagamento); os **demais sábados são curtos**. Conta pela posição no calendário: se um dos dois primeiros for feriado, o mês fica com um longo só. A loja toda faz o mesmo tipo de sábado, e a semana inteira segue o tipo do seu sábado (ex.: 28/12 a 02/01 é semana de sábado longo, porque 02/01 é o 1º sábado de janeiro). Horários **em branco** para preencher quando a CCT sair. Exemplo informado (a confirmar): sábado longo 8h–17h com 1 h de almoço e semana com almoço de 1 h; sábado curto 9h–14h sem intervalo e semana com almoço de 1h30.
+
+- **Aba 🕘 Horários:** opção **"🔁 Sábados longos e curtos"**. A tabela de cima vira "Semana de sábado longo", e aparece a tabela **"Semana de sábado curto"**, em branco, com o botão para copiar da de cima e a prévia dos próximos sábados. Dias em branco na semana curta seguem a tabela de cima; o período especial (Natal) continua com prioridade.
+- **Cadastro de quem está fora das equipes:** com a opção ligada, "Sábado longo" e "Sábado curto".
+- **Contas e alertas:** semana de sábado longo de 44 h fica em amarelo (excedente sobre 42 h; hora extra ou compensação), sem bloqueio; semana curta fica abaixo de 42 h, sem bloqueio.
+- **CSV:** "sem intervalo" quando a equipe não tem almoço no dia.
+- **Compatível:** `schedule.rot` e `satShort` só acrescentados; com a opção desligada, tudo funciona como antes.
+- **Testes:** 9 verificações novas em `testes/v238_testes.py` (34/34).
+
 ## 2.40 — 15/12/2026 — Sábado com horário diferente (CCT em negociação)
 
 Decisões do Fabiano: o sábado é o mesmo para a loja toda; a semana pode ficar abaixo de 42 h, sem bloqueio nem compensação automática.

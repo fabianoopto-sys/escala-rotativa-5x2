@@ -2,6 +2,8 @@
 
 Atualizado em **12/12/2026**. Branches locais: **`v2.36-plataforma`** (RC1 congelada), **`academia-1.3-fundamentos`** (Academia 1.3, Fases 0–2 e preparação da Fase 3, a partir de `cd062fa`) e **`academia-2.1-homologacao-integrada`** (Academia 2.1, a partir de `37c747a`) e **`academia-2.2-excelencia-pedagogica`** (Academia 2.2, a partir de `faf2881`) e **`academia-2.3-pronta-para-implantacao`** (Academia 2.3, a partir de `f381629`) e **`academia-2.4-acompanhamento-individual`** (Academia 2.4, a partir de `ed3682c`). **Publicado em 12/12/2026, com autorização do Fabiano:** a Academia 2.4 foi juntada na `main` (avanço direto) e enviada ao GitHub. O site da Escala passou para a **2.36**. A plataforma ainda não está instalada nas lojas: siga `IMPLANTACAO_ACADEMIA.md`.
 
+> **15/12/2026 (noite) — Escala 2.41:** 1º e 2º sábados do mês longos, demais curtos (movimento do pagamento); horários em branco até a CCT.
+>
 > **15/12/2026 (noite) — Escala 2.40:** sábado com horário diferente (equipes pela aba Horários; demais pelo cadastro). CCT ainda pendente.
 >
 > **15/12/2026 (noite) — Escala 2.39 publicada:** horários (equipe, entrada, saída, almoço, jantar, horas) na impressão e no CSV.
