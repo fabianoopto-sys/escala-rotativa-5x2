@@ -1,5 +1,15 @@
 # Changelog — Escala Rotativa 5×2
 
+## 2.38 — 15/12/2026 — Simplificação do uso (pedido do Fabiano: "está mais complexo do que eu gostaria")
+
+Nenhuma regra, alerta ou dado salvo mudou; só a organização da tela.
+
+- **Passo a passo no topo:** ① Equipe → ② Horários → ③ Gerar escala → ④ Conferir e imprimir, com ✓ no que já foi feito e destaque na próxima etapa, mais o botão **💾 Backup** (baixa a cópia dos dados).
+- **Horário em um lugar só:** quem está na Equipe 1 ou 2 recebe no cadastro o horário da equipe (aba Horários), com os campos travados e a conta pronta. Só quem está fora das equipes (Caixa, Escritório etc.) preenche o horário no próprio cadastro.
+- **Avançado recolhido:** backup e dados do aparelho, detalhes de cobertura e histórico da escala, e a simulação livre ficam fechados até alguém abrir.
+- **Abas com nomes curtos:** 👥 Equipe • 📅 Gerar escala • 🗓 Calendário • 🕘 Horários • ⚖ Lei. Textos de ajuda encurtados.
+- **Testes:** `testes/v238_testes.py` (13).
+
 ## 2.37.1 — 15/12/2026 — Correção pontual: horários e almoço preenchidos à mão (pedido do Fabiano)
 
 - **Cadastro do colaborador:** sem modelos prontos e sem "ajustar intervalo para a meta". A pessoa preenche entrada, saída, **início e fim do almoço**; a única escolha é a **jornada semanal: 42 h ou 40 h**. A aplicação só faz as contas (almoço, horas por dia, total da semana) e mostra a diferença quando não fecha. Não corrige sozinha.

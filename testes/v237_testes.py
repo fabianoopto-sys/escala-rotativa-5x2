@@ -127,7 +127,7 @@ with sync_playwright() as p:
     check("M5 cadastro salvo com almoço e intervalo calculado", e and e[0]["break"] == 96 and e[0]["lunchStart"] == "11:00" and e[0]["hours"] == 42, json.dumps(e)[:160])
     pg.click('[data-edit="e1"]')
     check("M6 colaborador antigo: mantém o intervalo já salvo (sem redigitar) e permite trocar pelo almoço", "Intervalo cadastrado: 1h36 (mantido)" in pg.inner_text('#empLunchHint') and pg.input_value('#empBreak') == "96")
-    pg.click('[data-tab="hours"]'); pg.wait_for_timeout(200)
+    pg.click('[data-tab="hours"]'); pg.wait_for_timeout(200); pg.click('#advSim > summary')
     check("M7 simulador só 42 h ou 40 h", pg.eval_on_selector_all('#calcTarget option', 'o=>o.map(x=>x.value)') == ["", "42", "40"])
     pg.fill('#calcIn', '08:00'); pg.fill('#calcOut', '18:00'); pg.fill('#calcLunchA', '11:00'); pg.fill('#calcLunchB', '12:36'); pg.select_option('#calcTarget', '42')
     r = pg.inner_text('#calcResult')

@@ -65,7 +65,7 @@ with sync_playwright() as p:
     n0 = len(json.loads(pg.evaluate("localStorage.getItem('mundial_escalas_v2')"))["employees"])
     pg.fill('#empName', 'Teste'); pg.click('#saveEmployeeBtn'); pg.wait_for_timeout(400)
     check("M2 cadastro sem horários é recusado", len(json.loads(pg.evaluate("localStorage.getItem('mundial_escalas_v2')"))["employees"]) == n0)
-    check("M3 simulador livre em branco pede preenchimento", "Preencha entrada" in pg.evaluate("(showTab('hours'),$('calcResult').innerText)"))
+    check("M3 simulador livre em branco pede preenchimento", "Preencha entrada" in pg.evaluate("(showTab('hours'),$('calcResult').textContent)"))
     check("X5 sem erros de JS", not errs, str(errs[:2]))
     b.close()
 print(f"\n{sum(R)}/{len(R)} homologação 2.37"); sys.exit(0 if all(R) else 1)
