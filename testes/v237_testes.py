@@ -113,7 +113,8 @@ with sync_playwright() as p:
 
 
     # M — 2.37.1: cadastro e simulador com almoço manual; única escolha 42 h ou 40 h; sem ajuste automático
-    pg.set_viewport_size({"width": 1366, "height": 900}); load(pg, state()); pg.click('[data-tab="team"]')
+    pg = b.new_page(viewport={"width": 1366, "height": 900}); pg.on("dialog", lambda d: d.accept()); pg.on("pageerror", lambda e: errs.append(str(e)))  # aba limpa: sem horários de cenários anteriores
+    load(pg, state()); pg.click('[data-tab="team"]')
     check("M1 jornada semanal só 42 h ou 40 h", pg.eval_on_selector_all('#empHours option', 'o=>o.map(x=>x.value)') == ["", "42", "40"])
     check("M2 sem modelos prontos nem botão de ajuste automático", pg.locator('#jornadaModels, #fitEmployeeHours, #autoBreak, #apply42').count() == 0)
     pg.fill('#empName', 'Caio'); pg.select_option('#empRole', 'Vendedor'); pg.select_option('#empHours', '42')

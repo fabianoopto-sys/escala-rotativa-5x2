@@ -1,5 +1,11 @@
 # Changelog — Escala Rotativa 5×2
 
+## 2.39 — 15/12/2026 — Horários na impressão e no CSV (pedido do Fabiano)
+
+- **CSV:** novas colunas **Equipe, Entrada, Saída, Almoço, Jantar e Horas no dia** para quem trabalha, calculadas pela data (horário normal ou período especial, como o Natal; quem está fora das equipes usa o próprio cadastro).
+- **Impressão do mês:** cada dia mostra o horário (entrada–saída e almoço/jantar das Equipes 1 e 2). A relação individual ganhou a coluna **Horas no período**, com a jornada normal e o excedente.
+- **Testes:** 6 verificações novas em `testes/v238_testes.py` (19/19).
+
 ## 2.38 — 15/12/2026 — Simplificação do uso (pedido do Fabiano: "está mais complexo do que eu gostaria")
 
 Nenhuma regra, alerta ou dado salvo mudou; só a organização da tela.

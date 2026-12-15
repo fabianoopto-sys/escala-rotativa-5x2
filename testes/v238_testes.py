@@ -40,6 +40,27 @@ with sync_playwright() as p:
     pg.click('[data-edit="e2"]'); pg.wait_for_timeout(100)
     check("H4 cargo fora das equipes (Caixa) usa o próprio cadastro", not pg.is_disabled('#empIn') and pg.input_value('#empIn') == "08:00")
 
+
+    # R — 2.39: horários na impressão e no CSV (inclusive período especial)
+    natal = [W.day("09:00", "22:00", "11:00-13:00", "13:00-15:00", "18:00-19:00", "19:00-20:00")] * 4 + [W.day()] * 3
+    sched = {"base": W.BASE, "periods": [{"id": "n", "name": "Natal", "start": "2026-12-14", "end": "2026-12-23", "days": natal}]}
+    pg = b.new_page(viewport={"width": 1366, "height": 900}, accept_downloads=True); pg.on("dialog", lambda d: d.accept()); pg.on("pageerror", lambda e: errs.append(str(e)))  # aba limpa
+    st = W.state(schedule=sched, weeks={"Local|2026-12-14": W.wk("2026-12-14", "TTTTFTF", "TTTTFTF")})
+    for w in st["weeks"].values(): w["openSnapshot"] = st["configs"]["Local"]["open"]; w["rosterSnapshot"] = st["employees"]  # como o app grava
+    W.load(pg, st)
+    pg.click('[data-tab="scale"]'); pg.fill('#periodStart', '14/12/2026'); pg.fill('#rangeEnd', '20/12/2026')
+    with pg.expect_download() as dl: pg.click('#csvBtn')
+    csv = open(dl.value.path(), encoding="utf-8-sig").read().splitlines()
+    check("R1 CSV com colunas Equipe, Entrada, Saída, Almoço, Jantar e Horas", csv[0].replace('"', '') == "Data;Dia;Funcionário;Cargo;Situação;Equipe;Entrada;Saída;Almoço;Jantar;Horas no dia", csv[0])
+    ana = [l for l in csv if '"14/12/2026"' in l and '"Ana"' in l]
+    check("R2 CSV no Natal: Equipe 1, 09:00–22:00, almoço e jantar, 10h00", ana and all(x in ana[0] for x in ('"Equipe 1"', '"09:00"', '"22:00"', '"11:00–13:00"', '"18:00–19:00"', '"10h00"')), ana[:1])
+    bia = [l for l in csv if '"14/12/2026"' in l and '"Bia"' in l]
+    check("R3 CSV de quem está fora das equipes usa o cadastro (8h24)", bia and '"08:00"' in bia[0] and '"8h24"' in bia[0], bia[:1])
+    sab = [l for l in csv if '"19/12/2026"' in l and '"Ana"' in l]
+    check("R4 sábado fora do período usa o horário normal (7h00)", sab and '"08:00"' in sab[0] and '"7h00"' in sab[0], sab[:1])
+    html = pg.evaluate("reportData('2026-12-01','2026-12-31')")
+    check("R5 impressão mostra o horário do dia no calendário (Natal com jantar)", "🕘 09:00–22:00 • E1: 11:00–13:00 / jantar 18:00–19:00" in html)
+    check("R6 relação individual com horas no período (47h00, +5h00 sobre a normal)", "Horas no período" in html and "47h00" in html and "+5h00" in html)
     # A — avançado recolhido, abas curtas
     check("A1 backup, detalhes da escala e simulação começam recolhidos", pg.evaluate("['advStorage','advScale','advSim'].every(i=>!document.getElementById(i).open)"))
     tabs = pg.eval_on_selector_all('.tabs button', 'b=>b.map(x=>x.innerText.trim())')
@@ -50,5 +71,5 @@ with sync_playwright() as p:
     b.close()
 
 ok = sum(1 for _, c in results if c)
-print(f"\n{ok}/{len(results)} verificações v2.38 aprovadas")
+print(f"\n{ok}/{len(results)} verificações v2.38/2.39 aprovadas")
 sys.exit(0 if ok == len(results) else 1)
