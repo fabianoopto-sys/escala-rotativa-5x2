@@ -1,5 +1,17 @@
 # Changelog — Escala Rotativa 5×2
 
+## Escala `2.37-beta` — Kaizen etapa 2: equipes de intervalos, jantar/períodos e pendência CCT — 15/12/2026 (BETA, sem merge/produção)
+
+Migração aditiva: chaves `mundial_escalas_v2`/IndexedDB e campo `team` preservados; `config.teams` ganha `dinner` e `periods`, `config.cct` é novo. Dados antigos sem esses campos carregam com padrões (jantar Equipe 1 18:00–19:00, Equipe 2 19:00–20:00).
+
+- **Fim da falha silenciosa:** "Time do almoço"/"Times do atendimento" viram **Equipe de intervalos 1/2** (ids e campo `team` mantidos). O seletor do funcionário fica desabilitado com o motivo quando o cargo está fora de `teams.roles` ou as equipes estão desligadas.
+- **Seleção em massa** no painel das equipes: lista de todos os funcionários com Equipe 1/2/sem equipe (desabilitado + motivo se cargo fora), **Equilibrar automaticamente** (só preenche, gerência dividida quando possível) e **Aplicar em massa** salvando via `savePersistent`.
+- **Almoço + jantar por equipe e períodos com vigência** (ex.: Natal): inputs de jantar, editor de período especial (nome, vigência, almoço/jantar das duas equipes, salvar/editar/excluir); `teamScheduleFor(data)` resolve o período vigente ou o padrão; semana gerada grava `teamsSnapshot` com os horários resolvidos.
+- **Exibição:** equipe e horários de almoço/jantar na tabela da escala, na relação individual do relatório de impressão (coluna Equipe/intervalos) e no CSV (colunas Equipe, Almoço, Jantar resolvidas pela data).
+- **Pendência jurídica CCT:** cadastro da CCT vigente (nome + vigência) na aba Lei & conformidade; sem CCT vigente na data atual, banner, escala gerada e impressão mostram "⚠ Pendência jurídica: CCT vigente não cadastrada — escala sem selo de conformidade. EC 141/2026: 42h desde 16/12/2026." Com CCT vigente, mostra nome/vigência.
+- **Validações:** horários com início antes do fim e vigências com início ≤ fim; inválido não salva e mostra o motivo.
+- **Testes:** novo `testes/teste_kaizen_equipes.py` (seletor desabilitado, massa, jantar/período Natal, CSV, CCT, migração, 8h24×5=42h, interjornada 22h→9h=11h).
+
 ## Plataforma Mundial `1.1.0-dev.academia24` — Academia 2.4: acompanhamento individual — 11/12/2026 (branch local `academia-2.4-acompanhamento-individual`, não publicada)
 
 Esquema 16, sem migração nova. Decisões do Fabiano de 11/12/2026. Detalhes em `docs/ACADEMIA_2.4.md`.
