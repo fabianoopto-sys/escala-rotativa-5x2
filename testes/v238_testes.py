@@ -114,6 +114,25 @@ with sync_playwright() as p:
     check("U8 CSV no sábado curto 09:00–14:00 (5h00) e segunda com almoço de 1h30 (8h30)", ana and '"09:00";"14:00"' in ana[0] and '"sem intervalo"' in ana[0] and '"5h00"' in ana[0] and seg and '"11:00–12:30"' in seg[0] and '"8h30"' in seg[0], (ana + seg)[:2])
     pg.click('[data-tab="team"]'); pg.click('[data-edit="e2"]'); pg.wait_for_timeout(150)
     check("U9 cadastro mostra Sábado longo e Sábado curto com os valores", pg.is_visible('#empSat2Row') and pg.input_value('#empSat2In') == "09:00" and "Sábado longo" in pg.inner_text('#empSatBox'))
+
+    # V — 2.42: cadastro novo salva mesmo quando os horários não fecham a jornada escolhida (só avisa)
+    pg = b.new_page(viewport={"width": 1366, "height": 900}); pg.on("dialog", lambda d: d.accept()); pg.on("pageerror", lambda e: errs.append(str(e)))
+    base = [W.day("08:00", "18:00", "11:00-12:30", "12:30-14:00")] * 5 + [W.day("08:00", "17:00", "11:00-12:00", "12:00-13:00"), W.day()]
+    W.load(pg, W.state(schedule={"base": base, "periods": []})); pg.click('[data-tab="team"]')
+    def novo(nome, role, team, i="", o="", la="", lb=""):
+        pg.fill('#empName', nome); pg.select_option('#empRole', role); pg.select_option('#empTeam', team); pg.select_option('#empHours', '42')
+        for k, v in (('#empIn', i), ('#empOut', o), ('#empLunchA', la), ('#empLunchB', lb)):
+            if v and not pg.is_disabled(k): pg.fill(k, v)
+        pg.click('#saveEmployeeBtn'); pg.wait_for_timeout(600)
+        return pg.inner_text('#empNotice'), [e["name"] for e in json.loads(pg.evaluate("localStorage.getItem('mundial_escalas_v2')"))["employees"]]
+    msg, nomes = novo("Nova Equipe", "Vendedor", "1")
+    check("V1 pessoa nova da Equipe 1 salva com horário da equipe que não fecha 42 h (42h30)", "Nova Equipe" in nomes and "42h30" in msg and "Atenção" in msg, msg[:160])
+    msg, nomes = novo("Nova Caixa", "Caixa", "", "08:00", "17:00", "12:00", "13:00")
+    check("V2 pessoa nova fora das equipes salva com aviso (40h00 em vez de 42 h)", "Nova Caixa" in nomes and "40h00" in msg, msg[:160])
+    pg.click('[data-tab="scale"]'); pg.fill('#periodStart', '04/01/2027'); pg.fill('#rangeEnd', '17/01/2027'); pg.click('#generatePeriod')
+    pg.wait_for_selector('#legalDisclaimer[open]'); pg.click('#legalConfirm'); pg.wait_for_timeout(2500)
+    n = pg.inner_text('#periodNotice')
+    check("V3 a escala é gerada mesmo com horários que não fecham 42 h", "semana(s) salvas" in n and "não completam" not in n, n[:200])
     # A — avançado recolhido, abas curtas
     check("A1 backup, detalhes da escala e simulação começam recolhidos", pg.evaluate("['advStorage','advScale','advSim'].every(i=>!document.getElementById(i).open)"))
     tabs = pg.eval_on_selector_all('.tabs button', 'b=>b.map(x=>x.innerText.trim())')
@@ -124,5 +143,5 @@ with sync_playwright() as p:
     b.close()
 
 ok = sum(1 for _, c in results if c)
-print(f"\n{ok}/{len(results)} verificações v2.38–2.41 aprovadas")
+print(f"\n{ok}/{len(results)} verificações v2.38–2.42 aprovadas")
 sys.exit(0 if ok == len(results) else 1)

@@ -1,5 +1,13 @@
 # Changelog — Escala Rotativa 5×2
 
+## 2.42 — 15/12/2026 — Cadastro de novos funcionários volta a salvar
+
+Problema relatado pelo Fabiano: não era possível salvar funcionários novos. O cadastro bloqueava quando "5 × horas do dia" não fechava exatamente a jornada escolhida (42 h ou 40 h), e, para quem entra em uma equipe, os campos ficam travados com o horário da equipe, então não havia como corrigir.
+
+- **Cadastro:** salva sempre. Se os horários não fecham a jornada, aparece um aviso: "com esses horários a semana dá X, diferente das Y escolhidas — confira na calculadora (aba Horários)".
+- **Equipes 1 e 2:** quando a aba Horários está preenchida, quem vale é o horário de cada dia; o horário do cadastro não bloqueia mais o gerador nem a validação. A diferença contratual vira alerta amarelo, não bloqueio. Os alertas vermelhos (mais de 10 h no dia, interjornada, 7º dia seguido, descansos) continuam valendo pelo horário do dia.
+- **Testes:** 3 verificações novas em `testes/v238_testes.py` (37/37).
+
 ## 2.41 — 15/12/2026 — Sábados longos e curtos (CCT em negociação)
 
 Decisões do Fabiano: o **1º e o 2º sábados do mês são longos** (o início do mês é mais movimentado e coincide com o pagamento); os **demais sábados são curtos**. Conta pela posição no calendário: se um dos dois primeiros for feriado, o mês fica com um longo só. A loja toda faz o mesmo tipo de sábado, e a semana inteira segue o tipo do seu sábado (ex.: 28/12 a 02/01 é semana de sábado longo, porque 02/01 é o 1º sábado de janeiro). Horários **em branco** para preencher quando a CCT sair. Exemplo informado (a confirmar): semana de sábado longo com almoço de 1h30 (seg–sex 8h30 + sábado 8h–17h com 1 h = 42h00); semana de sábado curto com almoço de 1 h (seg–sex 9h00 + sábado 9h–14h sem intervalo = 41h00).
