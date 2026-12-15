@@ -133,6 +133,31 @@ with sync_playwright() as p:
     pg.wait_for_selector('#legalDisclaimer[open]'); pg.click('#legalConfirm'); pg.wait_for_timeout(2500)
     n = pg.inner_text('#periodNotice')
     check("V3 a escala é gerada mesmo com horários que não fecham 42 h", "semana(s) salvas" in n and "não completam" not in n, n[:200])
+
+    # N — 2.43: Natal/datas comemorativas — fechamento para compensar horas e saldo do período especial
+    pg = b.new_page(viewport={"width": 1366, "height": 900}); pg.on("dialog", lambda d: d.accept()); pg.on("pageerror", lambda e: errs.append(str(e)))
+    nat = [W.day("09:00", "22:00", "11:00-13:00", "13:00-15:00", "18:00-20:00", "20:00-22:00")] * 5 + [W.day("09:00", "17:00", "11:00-13:00", "13:00-15:00"), W.day()]
+    st = W.state(schedule={"base": W.BASE, "periods": [{"id": "n", "name": "Natal", "start": "2026-12-14", "end": "2026-12-23", "days": nat}]},
+                 weeks={"Local|2026-12-14": W.wk("2026-12-14", "TTTTTFF", "TTTTTFF"), "Local|2026-12-21": W.wk("2026-12-21", "TTTTHHF", "TTTTHHF")})
+    for w in st["weeks"].values(): w["openSnapshot"] = st["configs"]["Local"]["open"]; w["rosterSnapshot"] = st["employees"]
+    W.load(pg, st)
+    pg.click('[data-tab="month"]'); pg.fill('#monthSpecialDate', '26/12/2026'); pg.dispatch_event('#monthSpecialDate', 'change')
+    pg.fill('#monthSpecialName', 'Compensação Natal'); pg.select_option('#monthSpecialMode', 'comp'); pg.click('#saveSpecialDate'); pg.wait_for_timeout(600)
+    sd = json.loads(pg.evaluate("localStorage.getItem('mundial_escalas_v2')"))
+    check("N1 26/12/2026 salvo como “Fechado para compensar horas”", (sd.get("specialModes") or {}).get("2026-12-26") == "comp")
+    check("N2 ninguém trabalha no dia de compensação", pg.evaluate("noWorkSpecial('2026-12-26')&&holidayClosed('2026-12-26')"))
+    pg.click('[data-tab="hours"]'); pg.wait_for_timeout(300)
+    sal = pg.inner_text('#saldoResult')
+    ana = [l for l in sal.splitlines() if l.startswith("Ana")]
+    check("N3 saldo lista o 26/12 como fechamento de compensação", "26/12/2026" in sal, sal[:200])
+    rows = pg.evaluate("state.weeks['Local|2026-12-21'].rows.e1.join('')")
+    check("N4 fechamento refaz a semana: 25 e 26/12 fechados, 2 folgas, 3 dias de trabalho", rows[4:6] == "HH" and rows.count("T") == 3 and rows.count("F") == 2, rows)
+    dias = int(ana[0].split("\t")[1]) if ana else 0; mais = dias * 36
+    check("N5 Ana: +36 min por dia de 9h00 no período, −8h24 compensado, saldo = diferença", ana and f"+{mais//60}h{mais%60:02d}" in ana[0] and "−8h24" in ana[0] and f"{(504-mais)//60}h{(504-mais)%60:02d} devendo" in ana[0], ana[:1])
+    pg.fill('#jMonth', '2026-12'); pg.dispatch_event('#jMonth', 'change'); pg.wait_for_timeout(300)
+    jt = pg.text_content('#jornadaResult')
+    check("N6 alerta amarelo próprio do período especial (flexibilização, entra no saldo)", "flexibilização do período especial “Natal”" in jt)
+    check("N7 9h00 no dia e 11 h entre jornadas (22h→9h) não ficam em vermelho", "acima de 10 h" not in jt and "mínimo de 11 h" not in jt)
     # A — avançado recolhido, abas curtas
     check("A1 backup, detalhes da escala e simulação começam recolhidos", pg.evaluate("['advStorage','advScale','advSim'].every(i=>!document.getElementById(i).open)"))
     tabs = pg.eval_on_selector_all('.tabs button', 'b=>b.map(x=>x.innerText.trim())')
@@ -143,5 +168,5 @@ with sync_playwright() as p:
     b.close()
 
 ok = sum(1 for _, c in results if c)
-print(f"\n{ok}/{len(results)} verificações v2.38–2.42 aprovadas")
+print(f"\n{ok}/{len(results)} verificações v2.38–2.43 aprovadas")
 sys.exit(0 if ok == len(results) else 1)

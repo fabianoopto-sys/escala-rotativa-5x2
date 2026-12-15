@@ -1,5 +1,15 @@
 # Changelog — Escala Rotativa 5×2
 
+## 2.43 — 15/12/2026 — Natal e datas comemorativas: fechamento para compensar horas e saldo do período
+
+Pedido do Fabiano: no fim de ano a loja trabalha em horário estendido (ex.: 9h às 22h com 2 h de almoço e 2 h de jantar; sábados das 9h às 17h com 2 h de almoço, até 23/12) e fecha em dias que não são feriado para compensar as horas a mais (ex.: 26/12). Padrões adotados, ajustáveis com o uso: o fechamento vale a jornada normal do dia de cada pessoa (limite semanal ÷ 5; 42 h → 8h24); domingos, 24/12 e 31/12 são preenchidos pelo próprio administrador no período especial.
+
+- **Calendário do mês:** novo tipo de data **"🟠 Fechado para compensar horas"** (ninguém trabalha; a escala da semana é refeita, como num feriado).
+- **Aba 🕘 Horários:** novo quadro **"🎄 Saldo de horas — períodos especiais"**, com cada pessoa, os dias trabalhados no período, as horas a mais (trabalho do dia − jornada normal), o que foi compensado nos fechamentos (do início do período até 90 dias depois) e o saldo (a compensar/pagar ou devendo à loja). Férias ou afastamento no dia do fechamento não contam como compensação.
+- **Alertas:** dentro do período especial, a jornada acima da normal aparece em amarelo como "flexibilização do período especial — entra no saldo de horas a compensar". O vermelho continua igual (mais de 10 h no dia, menos de 11 h entre jornadas, 7º dia seguido, descansos).
+- **Compatível:** só acrescenta `specialModes = 'comp'`; dados antigos intactos.
+- **Testes:** 7 verificações novas em `testes/v238_testes.py` (44/44).
+
 ## 2.42 — 15/12/2026 — Cadastro de novos funcionários volta a salvar
 
 Problema relatado pelo Fabiano: não era possível salvar funcionários novos. O cadastro bloqueava quando "5 × horas do dia" não fechava exatamente a jornada escolhida (42 h ou 40 h), e, para quem entra em uma equipe, os campos ficam travados com o horário da equipe, então não havia como corrigir.
