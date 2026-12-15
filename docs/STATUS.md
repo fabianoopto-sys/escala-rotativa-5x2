@@ -41,7 +41,7 @@ Node 238/238 • e2e da plataforma 224/224 • UX 693/0 • Chrome, Edge e Safar
 
 ## Próximo passo
 
-0. **Escala 2.37:** Fabiano testa o BETA; com aprovação explícita, publicar na `main`. Pendências: pares de vendedores que não folgam juntos, horas realizadas (ponto), exportação dos horários e validação jurídica (CCT/acordo de compensação).
+0. **Coordenação da Escala com o Muse desde 15/12/2026** (passagem em `docs/PASSAGEM_COORDENACAO_2026-12-15.md`). **Escala 2.37:** Fabiano testa o BETA; com aprovação explícita, publicar na `main`. Pendências: pares de vendedores que não folgam juntos, horas realizadas (ponto), exportação dos horários e validação jurídica (CCT/acordo de compensação).
 1. Recolher o retorno da validação externa da 2.5 e corrigir o que surgir.
 2. Registrar um domínio próprio e apontá-lo para o servidor.
 3. Publicar a 2.5 na `main` **somente com aprovação explícita do Fabiano**.
