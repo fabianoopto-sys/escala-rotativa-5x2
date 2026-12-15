@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from comum import servidor
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
-ESCALA = [["e2e_testes.py", "http://localhost:8765/index.html"], ["v236_testes.py"],
+ESCALA = [["e2e_testes.py", "http://localhost:8765/index.html"], ["v236_testes.py"], ["v237_testes.py"],
           ["check_auto.py"], ["check_teams.py"], ["check_teams.py", "ferias"], ["repro_dez.py"], ["sizes.py"], ["beta_check.py"]]
 PLATAFORMA = [["plataforma_e2e.py"]]
 UX = [["plataforma_ux.py"]]

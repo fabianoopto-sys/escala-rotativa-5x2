@@ -1,5 +1,20 @@
 # Changelog — Escala Rotativa 5×2
 
+## 2.37 — 15/12/2026 — Kaizen: equipes de intervalo, horários e calculadora de jornada (branch local `kaizen/escala-2.37` — BETA, não publicada)
+
+Base: 2.36, sem reconstruir nada. Requisitos: `docs/KAIZEN_INTERVALOS_CALCULADORA_JORNADA.md` e decisões do Fabiano de 15/12/2026.
+
+- **Equipe 1 e Equipe 2** na interface (antes "Time"). O campo `team` e os cadastros antigos continuam iguais.
+- **Horários preenchidos pelo administrador**, sem nada pré-definido: entrada, saída, almoço e jantar de cada equipe, por dia da semana. **Períodos especiais** (ex.: Natal) substituem os dias preenchidos. Botão para copiar um dia para os outros dias abertos e para copiar o horário normal para o período. O almoço salvo na 2.36 é preservado como ponto de partida.
+- **Calculadora de jornada (planejada)** na aba "Horários e jornada": permanência, almoço, jantar, intervalos e trabalho por dia; totais por semana e por mês civil (inclusive semanas parciais); diferença para a jornada normal (limite semanal da etapa ÷ 5) e horas excedentes. Recalcula na hora, antes de salvar. Cálculo em minutos inteiros, exibição em HhMM.
+- **Alertas:** vermelho = violação da regra configurada (acima de 10 h no dia, descanso entre jornadas abaixo de 11 h, 7º dia seguido sem descanso, descansos semanais abaixo do exigido); amarelo = atenção (excedente diário ou semanal, intervalo intrajornada, horário não preenchido, dias sem escala); verde = verificações configuradas atendidas (não é garantia jurídica). Sem acordo/convenção de compensação informado, aparece a pendência jurídica.
+- **Acima de 8h24 deixa de ser infração automática:** vira alerta de hora extra ou compensação autorizada. Continua bloqueado: acima de 10 h por dia e descanso entre jornadas abaixo de 11 h, agora também com os horários da equipe na validação da semana.
+- Escala semanal: horário do dia no cabeçalho e coluna "Horas" somando os horários reais de cada dia.
+- Simulador antigo mantido como "Simulação livre (não altera a escala)".
+- **Sem horário pré-preenchido também no cadastro de colaborador e no simulador** (antes vinham 08:00–18:00, 2 h e 40 h). Os modelos de jornada ficam como atalho opcional. O cadastro passa a exigir o intervalo informado: em branco, ele virava 0 sem aviso.
+- **Testes:** `testes/v237_testes.py` (33 verificações com os casos de aceitação da especificação) e `testes/v237_homologacao.py` (17: preservação da 2.36, geração de dez/jan com Natal 09–22, equipes, CSV, impressão e cadastro em branco). Roteiro: `docs/HOMOLOGACAO_ESCALA_2.37.md`.
+- **Fica para a 2.38:** pares/grupos de vendedores que não podem folgar juntos, horas realizadas (ponto) e exportação dos horários.
+
 ## Plataforma Mundial `1.1.0-dev.academia24` — Academia 2.4: acompanhamento individual — 11/12/2026 (branch local `academia-2.4-acompanhamento-individual`, não publicada)
 
 Esquema 16, sem migração nova. Decisões do Fabiano de 11/12/2026. Detalhes em `docs/ACADEMIA_2.4.md`.

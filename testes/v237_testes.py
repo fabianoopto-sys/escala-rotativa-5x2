@@ -1,0 +1,126 @@
+"""Testes da v2.37 (dados fictícios): Equipe 1/2, horários por dia e período especial,
+calculadora de jornada (dia, semana e mês) e alertas de conformidade.
+Casos de aceitação de docs/KAIZEN_INTERVALOS_CALCULADORA_JORNADA.md.
+Uso: python -X utf8 testes/v237_testes.py   (sobe o servidor local sozinho)
+"""
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from comum import abrir_navegador, URL, servidor
+import json
+from playwright.sync_api import sync_playwright
+
+results = []
+def check(name, cond, detail=""):
+    results.append((name, bool(cond)))
+    print(("PASS " if cond else "FAIL ") + name + (f" — {detail}" if detail else ""))
+
+def day(i="", o="", l1="", l2="", d1="", d2=""):
+    sp = lambda x: x.split("-") if x else ["", ""]
+    (a1, b1), (a2, b2), (c1, e1), (c2, e2) = sp(l1), sp(l2), sp(d1), sp(d2)
+    return {"in": i, "out": o, "l1a": a1, "l1b": b1, "l2a": a2, "l2b": b2, "d1a": c1, "d1b": e1, "d2a": c2, "d2b": e2}
+
+BASE = [day("08:00", "18:00", "11:00-12:36", "12:36-14:12")] * 5 + [day("08:00", "16:00", "11:00-12:00", "12:00-13:00"), day()]
+NATAL = [day("09:00", "22:00", "11:00-13:00", "13:00-15:00", "18:00-19:00", "19:00-20:00")] * 4 + [day(), day(), day()]
+
+def state(schedule=None, weeks=None, teams=None):
+    emps = [{"id": "e1", "name": "Ana", "store": "Local", "role": "Vendedor", "hours": 42, "days": 5, "in": "08:00", "out": "18:00", "break": 96,
+             "team": "1", "admission": "2020-01-01", "vacations": []},
+            {"id": "e2", "name": "Bia", "store": "Local", "role": "Caixa", "hours": 42, "days": 5, "in": "08:00", "out": "18:00", "break": 96,
+             "team": "", "admission": "2020-01-01", "vacations": []}]
+    cfg = {"open": [True] * 6 + [False], "minimum": {"Vendedor": 0, "Caixa": 0}, "maxOff": 0, "legalLimit": "auto",
+           "teams": teams or {"enabled": True, "roles": ["Vendedor"], "noviceMonths": 6}}
+    if schedule is not None: cfg["schedule"] = schedule
+    return {"employees": emps, "roles": [{"name": "Vendedor", "group": "individual"}, {"name": "Caixa", "group": "individual"}],
+            "configs": {"Local": cfg}, "weeks": weeks or {}, "_savedAt": "2026-12-15T12:00:00Z"}
+
+def wk(mon, a, b):
+    return {"week": mon, "store": "Local", "rows": {"e1": list(a), "e2": list(b)}, "issues": [], "adjustments": [], "status": "planejada", "savedAt": "2026-12-15T12:00:00Z"}
+
+def load(pg, st):
+    pg.goto(URL)
+    pg.evaluate("async st=>{localStorage.clear();localStorage.setItem('mundial_escalas_v2',JSON.stringify(st));await new Promise(r=>{const q=indexedDB.deleteDatabase('escala_rotativa_dados_local_2_8');q.onsuccess=q.onerror=q.onblocked=()=>r()})}", st)
+    pg.reload(); pg.wait_for_timeout(500)
+
+servidor()
+with sync_playwright() as p:
+    b = abrir_navegador(p); pg = b.new_page(viewport={"width": 1366, "height": 900}); pg.on("dialog", lambda d: d.accept())
+    errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
+
+    # C — cálculo de um dia (minutos inteiros, exibição HhMM)
+    load(pg, state())
+    f = lambda d, t: pg.evaluate("([d,t])=>{const r=calcDay(d,t);return [formatMinutes(r.work),r.errs.join('|')]}", [d, t])
+    check("C1 08–18 menos 1h36 = 8h24 (Equipe 1)", f(BASE[0], "1")[0] == "8h24")
+    check("C2 Equipe 2 com almoço 12:36–14:12 também 8h24", f(BASE[0], "2")[0] == "8h24")
+    check("C3 Natal 09–22 menos 2h almoço e 1h jantar = 10h00", f(NATAL[0], "1")[0] == "10h00")
+    check("C4 09–17 menos 1h = 7h00", f(day("09:00", "17:00", "12:00-13:00"), "1")[0] == "7h00")
+    check("C5 09–13 sem intervalo = 4h00", f(day("09:00", "13:00"), "1")[0] == "4h00")
+    check("C6 08–13 menos 15 min = 4h45", f(day("08:00", "13:00", "10:00-10:15"), "1")[0] == "4h45")
+    check("C7 almoço e jantar sobrepostos acusam erro", "sobrepõem" in f(day("09:00", "22:00", "11:00-13:00", "", "12:00-14:00"), "1")[1])
+    check("C8 intervalo fora do expediente acusa erro", "fora do expediente" in f(day("08:00", "18:00", "19:00-20:00"), "1")[1])
+    check("C9 virada de dia: 22:00–06:00 menos 1h = 7h00", f(day("22:00", "06:00", "02:00-03:00"), "1")[0] == "7h00")
+
+    # N — nada pré-preenchido; almoço antigo preservado
+    pg.click('[data-tab="hours"]'); pg.wait_for_timeout(200)
+    vals = pg.eval_on_selector_all('#schedBase input[type=time]', 'x=>x.map(i=>i.value).filter(Boolean)')
+    check("N1 horário normal começa em branco (sem horário imposto)", vals == [], str(vals[:4]))
+    check("N2 rótulo do almoço sem horário inventado", pg.evaluate("lunchLabel('1')") == "a preencher")
+    load(pg, state(teams={"enabled": True, "roles": ["Vendedor"], "lunch": {"1": "11:00-13:00", "2": "13:00-15:00"}, "noviceMonths": 6}))
+    pg.click('[data-tab="hours"]'); pg.wait_for_timeout(200)
+    check("N3 almoço salvo na 2.36 é preservado como ponto de partida", pg.input_value('[data-blk="base"][data-d="0"][data-f="l1a"]') == "11:00" and pg.input_value('[data-blk="base"][data-d="6"][data-f="l1a"]') == "")
+
+    # E — editor: preencher, copiar para os dias abertos, calcular na hora e salvar
+    load(pg, state()); pg.click('[data-tab="hours"]'); pg.wait_for_timeout(200)
+    for fld, v in [("in", "08:00"), ("out", "18:00"), ("l1a", "11:00"), ("l1b", "12:36"), ("l2a", "12:36"), ("l2b", "14:12")]:
+        pg.fill(f'[data-blk="base"][data-d="0"][data-f="{fld}"]', v)
+    check("E1 cálculo imediato antes de salvar", "8h24" in pg.inner_text('#sr-base-0'))
+    pg.click('[data-copy="base"][data-d="0"]')
+    check("E2 copiar preenche os dias abertos e não o domingo fechado", pg.input_value('[data-blk="base"][data-d="5"][data-f="in"]') == "08:00" and pg.input_value('[data-blk="base"][data-d="6"][data-f="in"]') == "")
+    pg.fill('#spName', 'Natal'); pg.fill('#spStart', '2026-12-14'); pg.fill('#spEnd', '2026-12-23'); pg.click('#spAdd')
+    check("E3 período especial adicionado", "Natal" in pg.inner_text('#schedPeriods'))
+    pg.click('#saveSched'); pg.wait_for_timeout(600)
+    saved = json.loads(pg.evaluate("localStorage.getItem('mundial_escalas_v2')"))["configs"]["Local"].get("schedule") or {}
+    check("E4 horários gravados por dia da semana", saved.get("base", [{}])[4].get("l2b") == "14:12" and len(saved.get("periods", [])) == 1, json.dumps(saved)[:150])
+    check("E5 equipes ainda gravadas sem almoço inventado", "lunch" not in json.loads(pg.evaluate("localStorage.getItem('mundial_escalas_v2')"))["configs"]["Local"]["teams"])
+
+    # J — calculadora do mês e alertas (escala injetada)
+    natal = [day("09:00", "22:00", "11:00-13:00", "13:00-15:00", "18:00-19:00", "19:00-20:00")] * 4 + [day()] * 3
+    sched = {"base": BASE, "periods": [{"id": "n", "name": "Natal", "start": "2026-12-14", "end": "2026-12-23", "days": natal}]}
+    weeks = {"Local|2026-12-14": wk("2026-12-14", "TTTTFTF", "TTTTFTF"),     # 4×10h + sábado 7h = 47h
+             "Local|2026-12-21": wk("2026-12-21", "TTTTHFF", "TTTTHFF")}     # 23/12 sai 22h, 24/12 entra 08h
+    load(pg, state(schedule=sched, weeks=weeks))
+    a = pg.evaluate("""()=>{const e=state.employees[0],r=auditEmp(e,'2026-12-14','2026-12-27',schedCfg());
+        return {total:formatMinutes(r.total),w:r.weeks.map(x=>formatMinutes(x.sum)+'/'+x.lim/60),level:r.level,al:r.alerts.map(x=>x.c+':'+x.date+':'+x.msg),excess:formatMinutes(r.excess),h:r.hDays}}""")
+    check("J1 semana de 14/12: 4×10h + sábado 7h = 47h00 sob limite de 42 h", a["w"][0] == "47h00/42", str(a["w"]))
+    check("J2 excedente semanal de 5h00 em amarelo (não infração automática)", any(x.startswith("yel:2026-12-14") and "5h00 acima" in x for x in a["al"]), str(a["al"])[:300])
+    check("J3 10 h no Natal é amarelo (hora extra), não vermelho", not any(x.startswith("red:2026-12-14") or x.startswith("red:2026-12-15") for x in a["al"]))
+    check("J4 interjornada 22h→08h = 10h00 em vermelho em 24/12", any(x.startswith("red:2026-12-24") and "10h00" in x for x in a["al"]), str(a["al"])[:300])
+    check("J5 feriado dispensado não conta como hora nem débito", a["h"] == 1)
+    check("J6 nível vermelho por causa da interjornada", a["level"] == "red")
+    m = pg.evaluate("""()=>{const e=state.employees[0];const r=auditEmp(e,'2026-12-01','2026-12-31',schedCfg());return [formatMinutes(r.total),r.tDays,r.noScale]}""")
+    check("J7 mês civil soma só as datas do mês e acusa dias sem escala", m[1] == 9 and m[2] > 0, str(m))
+    c = pg.evaluate("auditEmp(state.employees[1],'2026-12-14','2026-12-20',schedCfg()).weeks[0].sum")
+    check("J8 quem não tem equipe segue o horário do cadastro (5×8h24 = 42h)", c == 42 * 60, str(c))
+    pg.click('[data-tab="hours"]'); pg.fill('#jMonth', '2026-12'); pg.dispatch_event('#jMonth', 'change'); pg.wait_for_timeout(300)
+    t = pg.inner_text('#jornadaResult')
+    check("J9 calculadora mostra cores, pendência jurídica e detalhamento", "Violação" in t and "Pendência jurídica" in t and "Ana" in t, t[:200])
+    pg.fill('[data-blk="0"][data-d="0"][data-f="out"]', '23:00'); pg.wait_for_timeout(200)
+    check("J10 alteração não salva recalcula na hora (prévia)", "Prévia com horários ainda não salvos" in pg.inner_text('#jornadaResult'))
+
+    # W — escala semanal e validação
+    r = pg.evaluate("""()=>{const v=evaluate(state.weeks['Local|2026-12-21'].rows,'Local','2026-12-21');return [v.issues.join('|'),v.alerts.join('|')]}""")
+    check("W1 validação da semana bloqueia interjornada < 11 h", "descanso entre jornadas" in r[0], r[0][:200])
+    r = pg.evaluate("""()=>{const v=evaluate(state.weeks['Local|2026-12-14'].rows,'Local','2026-12-14');return [v.issues.join('|'),v.alerts.join('|')]}""")
+    check("W2 47 h programadas viram alerta, não bloqueio por horário", "acima de 42 h" in r[1] and "ultrapassam 10 h" not in r[0], r[1][:200])
+
+    # L — rótulos e armazenamento
+    pg.click('[data-tab="team"]')
+    body = pg.inner_text('#teamsPanel') + pg.inner_text('#rosterBody')
+    check("L1 interface usa Equipe 1/Equipe 2 (sem 'Time')", "Equipe 1" in body and "Time 1" not in body)
+    check("L2 chaves de armazenamento preservadas", pg.evaluate("!!localStorage.getItem('mundial_escalas_v2')"))
+    pg.set_viewport_size({"width": 390, "height": 844}); pg.click('[data-tab="hours"]'); pg.wait_for_timeout(200)
+    check("L3 celular sem rolagem lateral na aba Horários", pg.evaluate("document.documentElement.scrollWidth<=window.innerWidth+1"))
+    check("L4 sem erros de JS", not errs, str(errs[:2]))
+    b.close()
+
+ok = sum(1 for _, c in results if c)
+print(f"\n{ok}/{len(results)} verificações v2.37 aprovadas")
+sys.exit(0 if ok == len(results) else 1)
