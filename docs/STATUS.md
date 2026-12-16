@@ -2,7 +2,9 @@
 
 Atualizado em **12/12/2026**. Branches locais: **`v2.36-plataforma`** (RC1 congelada), **`academia-1.3-fundamentos`** (Academia 1.3, Fases 0–2 e preparação da Fase 3, a partir de `cd062fa`) e **`academia-2.1-homologacao-integrada`** (Academia 2.1, a partir de `37c747a`) e **`academia-2.2-excelencia-pedagogica`** (Academia 2.2, a partir de `faf2881`) e **`academia-2.3-pronta-para-implantacao`** (Academia 2.3, a partir de `f381629`) e **`academia-2.4-acompanhamento-individual`** (Academia 2.4, a partir de `ed3682c`). **Publicado em 12/12/2026, com autorização do Fabiano:** a Academia 2.4 foi juntada na `main` (avanço direto) e enviada ao GitHub. O site da Escala passou para a **2.36**. A plataforma ainda não está instalada nas lojas: siga `IMPLANTACAO_ACADEMIA.md`.
 
-> **16/12/2026 — Escala 2.52:** datas selecionadas valem em todas as telas (antes e depois sem marcação, inclusive na tabela da semana); jantar em branco ou depois da saída não impede salvar.
+> **16/12/2026 — Escala 2.53 (BETA, aguardando aprovação):** impressão do calendário com nome e sobrenome, "Loja fechada — descanso semanal de todos" no domingo e dias fora do período em branco.
+>
+> **16/12/2026 — Escala 2.52 (publicada):** datas selecionadas valem em todas as telas (antes e depois sem marcação, inclusive na tabela da semana); jantar em branco ou depois da saída não impede salvar.
 >
 > **16/12/2026 — Escala 2.51:** fila do rodízio (dia sem folga empurra o grupo e os seguintes para frente; com feriado, ele vira o descanso; sem feriado, aperta na semana).
 >

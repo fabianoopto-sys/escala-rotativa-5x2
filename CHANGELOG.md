@@ -1,5 +1,13 @@
 # Changelog — Escala Rotativa 5×2
 
+## 2.53 — 16/12/2026 — Impressão do calendário: nome e sobrenome, domingo sem lista de nomes
+
+- **Loja fechada:** no domingo (e em outro dia com a loja fechada e ninguém trabalhando) a impressão mostra só "Loja fechada — descanso semanal de todos" (no feriado, "Loja fechada — feriado"; no fechamento para compensar horas, "Loja fechada — compensação de horas"). A lista com o nome de todos foi retirada. Não se usa "DSR coletivo", porque o descanso semanal remunerado (Lei 605/1949) é um direito individual e "coletivas" lembra férias coletivas (CLT, art. 139), que é outro instituto.
+- **Nomes de quem está de folga:** saem em negrito e em letra maior, no formato primeiro nome + último sobrenome (ex.: "Ana Paula Rodrigues" → "Ana Rodrigues"). Se dois nomes curtos ficarem iguais, a impressão usa o nome completo.
+- **Cadastro:** aviso "⚠ inclua o sobrenome" (só na tela) quando duas pessoas têm o mesmo primeiro nome e uma delas foi cadastrada sem sobrenome.
+- **Dias fora do período:** na impressão, aparecem só com o número do dia, sem horários e sem folgas.
+- **Testes:** P1–P6 em `testes/v250_testes.py` (39/39) e conferência visual da impressão com o backup real (sem versionar).
+
 ## 2.52 — 16/12/2026 — Datas selecionadas valem em todas as telas; jantar do sábado opcional
 
 - **Período selecionado:** ao informar a data inicial e a final, essa passa a ser a escala exibida em todas as telas, mesmo sem gerar de novo. Os dias antes e depois ficam sem nenhuma marcação, e a escolha continua valendo depois de fechar e abrir.

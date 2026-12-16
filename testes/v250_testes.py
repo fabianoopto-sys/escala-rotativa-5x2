@@ -51,7 +51,7 @@ with sync_playwright() as p:
     csv = open(dl.value.path(), encoding="utf-8-sig").read()
     check("C6 CSV de 13 a 31/12 sem datas anteriores", "/12/2026" in csv and not any(f'"{d:02d}/12/2026"' in csv for d in range(1, 13)))
     rep = pg.evaluate("reportData('2026-12-13','2026-12-31')")
-    check("C7 impressão de 13 a 31/12: dias anteriores 'Fora do período'", "Fora do período" in rep)
+    check("C7 impressão de 13 a 31/12: os 12 dias anteriores saem sem marcação", rep.count('report-cell out') == 12, str(rep.count('report-cell out')))
     rep2 = pg.evaluate("reportData('2026-12-01','2026-12-31')")
     check("C8 impressão do mês inteiro (pedido): mostra também as escalas antigas de 01 a 12/12", rep2.count("Fora do período") == 0 and rep2.count("presentes") >= 31)
     # histórico sob demanda
@@ -104,6 +104,13 @@ with sync_playwright() as p:
     msg = pg.evaluate("""async()=>{const D=(i,o,x)=>({in:i,out:o,...x});const days=Array.from({length:7},(_,i)=>i<5?D('09:00','22:00',{l1a:'12:00',l1b:'14:00',l2a:'14:00',l2b:'16:00',d1a:'18:00',d1b:'20:00',d2a:'20:00'}):i===5?D('09:00','17:00',{l1a:'12:00',l1b:'13:00',l2a:'13:00',l2b:'14:00',d1a:'18:00',d1b:'19:00'}):{});
       renderSched();schedDraft.periods=[{id:'natal',name:'Natal',start:'2026-12-14',end:'2026-12-23',days}];$('saveSched').click();await new Promise(r=>setTimeout(r,600));return $('schedNotice').innerText}""")
     check("J5 salvar o período de Natal com jantar do sábado em branco/depois da saída", 'Corrija' not in msg, msg[:160])
+    # v2.53 — impressão do calendário: nome + sobrenome e domingo sem lista de nomes
+    nmx = pg.evaluate("""()=>{const L=n=>n.map((x,i)=>({id:'x'+i,name:x,store:'Local'}));const m=l=>[...printNames(l).values()];
+      return {a:m(L(['Ana Paula Rodrigues','Ana Paula Godoi','Maria da Silva','João'])),b:m(L(['Ana Rodrigues','Ana Paula Rodrigues'])),
+       c1:nameClash(L(['Ana','Ana Paula'])[0],L(['Ana','Ana Paula'])),c2:nameClash(L(['Ana Rodrigues','Ana Godoi'])[0],L(['Ana Rodrigues','Ana Godoi']))}}""")
+    check("P1 nome curto = primeiro nome + sobrenome", nmx['a'] == ['Ana Rodrigues', 'Ana Godoi', 'Maria Silva', 'João'], str(nmx['a']))
+    check("P2 se o nome curto repetir, imprime o nome completo", nmx['b'] == ['Ana Rodrigues', 'Ana Paula Rodrigues'], str(nmx['b']))
+    check("P3 cadastro avisa 'Ana' × 'Ana Paula' e não avisa 'Ana Rodrigues' × 'Ana Godoi'", nmx['c1'] and not nmx['c2'], str(nmx))
     # v2.51 — fila do rodízio: dia bloqueado empurra para frente, na ordem
     pg2 = b.new_page(viewport={"width": 1366, "height": 900}); pg2.on("dialog", lambda d: d.accept()); pg2.on("pageerror", lambda e: errs.append(str(e)))
     pg2.goto(URL)
@@ -126,10 +133,16 @@ with sync_playwright() as p:
     a = pg2.evaluate("""()=>{const G=rotGroups(),dayOf=(w,g)=>state.weeks['Local|'+w].rows[G[g][0]].slice(0,5).findIndex(x=>x==='F');return ['2027-08-02','2027-08-09','2027-08-16'].map(w=>G.map((_,g)=>dayOf(w,g)))}""")
     check("F6 semana sem feriado: ninguém de folga no dia bloqueado e ninguém trabalha 6 dias", all(d != 2 for d in a[1]) and all(d >= 0 for d in a[1]), str(a[1]))
     check("F7 semana seguinte volta ao rodízio normal (+1 dia por grupo em relação à semana anterior ao bloqueio, +2 semanas)", all((a[0][g] + 2) % 5 == a[2][g] for g in range(5)), str(a))
+    rep = pg2.evaluate("""()=>{const h=reportData('2026-12-13','2026-12-31'),d=document.createElement('div');d.innerHTML=h;
+      const cell=n=>[...d.querySelectorAll('.report-cell')].find(c=>c.querySelector('.report-day')?.textContent.trim().split(' ')[0]===String(n));
+      return {dom:cell(20).innerText,util:cell(15).innerText,fora:cell(5).innerText.trim()}}""")
+    check("P4 domingo impresso: 'Loja fechada / descanso semanal de todos', sem lista de nomes", 'descanso semanal de todos' in rep['dom'] and 'Folgas' not in rep['dom'], rep['dom'][:120])
+    check("P6 dia fora do período impresso só com o número (sem horários nem folgas)", rep['fora'] == '5', rep['fora'])
+    check("P5 dia útil impresso continua com os nomes em folga", 'Folgas:' in rep['util'], rep['util'][:120])
     pg2.close()
     check("C14 sem erros de JS", not errs, "; ".join(errs[:2]))
     b.close()
 
 ok = sum(1 for _, r in results if r)
-print(f"\n{ok}/{len(results)} verificações v2.50–2.52 aprovadas")
+print(f"\n{ok}/{len(results)} verificações v2.50–2.53 aprovadas")
 sys.exit(0 if ok == len(results) else 1)
