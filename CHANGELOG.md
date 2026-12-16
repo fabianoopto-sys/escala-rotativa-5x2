@@ -1,5 +1,17 @@
 # Changelog — Escala Rotativa 5×2
 
+## 2.50 — 16/12/2026 — O período selecionado vale para todas as telas, cálculos e relatórios
+
+Kaizen pedido pelo Fabiano após homologação com dados reais (13/12 a 31/12/2026): dias 01–05/12 com escalas antigas, ajustes automáticos de 30/11 e 07/12, calendário misturando gerações. Regra: o período selecionado é respeitado em todas as visualizações, cálculos e relatórios; as escalas anteriores continuam guardadas e disponíveis quando solicitado, sem interferir.
+
+- **Origem:** o calendário, a calculadora e os avisos liam todas as semanas salvas do mês, inclusive as de gerações anteriores (30/11 e 07/12); a 2.49 só tratava a semana parcial.
+- **Período em exibição:** o último período gerado (ou escolhido em **👁 Ver só este período**, sem gerar de novo). Fora dele: "Fora do período" no calendário, fora da calculadora, do saldo e dos ajustes automáticos/semanas bloqueadas do mês.
+- **Histórico preservado:** nada é apagado. Semanas antigas ficam salvas; ao gerar por cima de uma semana parcial, a escala anterior desses dias é guardada (`hist`). Consulta: calendário → **"Mostrar escalas fora do período (histórico)"**, ou **Ver só este período** com o intervalo desejado (ex.: o mês inteiro).
+- **Impressão e CSV:** usam exatamente o intervalo pedido.
+- **Dias sem folga no rodízio (ex.: 23 e 24/12):** quem tinha o rodízio nesses dias vai para o dia permitido com menos folgas, o mais perto do seu dia (antes amontoava na segunda).
+- **26/12:** nos dados reais não há marcação; o dia só fecha se marcado no Calendário como "Fechado para compensar horas" (teste confirma: marcado → ninguém trabalha).
+- **Testes:** `testes/v250_testes.py` (14 verificações) com escala antiga e nova no mesmo mês; reprodução local com o backup real (sem versionar dados).
+
 ## 2.49 — 16/12/2026 — Correção: gerar de novo respeita a data inicial
 
 Problema relatado pelo Fabiano: mesmo indicando 13/12 a 31/12/2026, o calendário continuava a partir de 07/12. Causa: a semana de 07/12 já estava salva (gerada antes da 2.46) e, ao gerar de novo por cima, o intervalo antigo (semana inteira) era somado ao novo. Agora a geração nova define o intervalo da semana.
