@@ -1,0 +1,85 @@
+"""Testes da v2.44 (dados fictícios): rodízio fixo do segundo dia de folga.
+Regras do Fabiano: o segundo dia de folga anda um dia por semana (seg→sex), sábado sem folga, domingo fechado;
+ninguém sai da ordem por férias de colega; feriado no dia do rodízio conta como a folga da pessoa (não gera outro dia).
+Uso: python -X utf8 testes/v244_testes.py   (sobe o servidor local sozinho)
+"""
+import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from comum import abrir_navegador, URL, servidor
+from playwright.sync_api import sync_playwright
+
+results = []
+def check(name, cond, detail=""):
+    results.append((name, bool(cond)))
+    print(("PASS " if cond else "FAIL ") + name + (f" — {detail}" if detail else ""))
+
+def estado(n, ferias={}, novata=None):
+    n1 = (n + 1) // 2
+    emps = [{"id": f"v{i}", "name": f"V{i+1}", "store": "Local", "role": "Vendedor", "hours": 42, "days": 5, "in": "08:00", "out": "18:00", "break": 96,
+             "team": "1" if i < n1 else "2", "admission": "2020-01-01", "vacations": []} for i in range(n)]
+    for i, (a, b) in ferias.items(): emps[i]["vacations"] = [{"start": a, "end": b, "type": "ferias"}]
+    if novata is not None: emps[novata]["admission"] = "2027-07-01"
+    for r, i in (("Gerente", "g"), ("Sub Gerente", "s")):
+        emps.append({"id": i, "name": r, "store": "Local", "role": r, "hours": 42, "days": 5, "in": "08:00", "out": "18:00", "break": 96, "team": "", "admission": "2020-01-01", "vacations": []})
+    cfg = {"open": [True] * 6 + [False], "minimum": {"Vendedor": 0, "Gerente": 0, "Sub Gerente": 0}, "maxOff": 0, "legalLimit": "auto",
+           "teams": {"enabled": True, "roles": ["Vendedor"], "noviceMonths": 6}}
+    return {"employees": emps, "roles": [{"name": x, "group": "individual"} for x in ("Vendedor", "Gerente", "Sub Gerente")], "configs": {"Local": cfg}, "weeks": {},
+            "noOffWeekdays": [False] * 5 + [True, False], "noOffDates": {}, "_savedAt": "2026-12-15T12:00:00Z"}
+
+def gerar(b, st, ini="09/08/2027", fim="17/10/2027"):   # 10 semanas, com 07/09 e 12/10 (terças)
+    pg = b.new_page(viewport={"width": 1366, "height": 900}); pg.on("dialog", lambda d: d.accept()); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
+    pg.goto(URL)
+    pg.evaluate("async st=>{localStorage.clear();localStorage.setItem('mundial_escalas_v2',JSON.stringify(st));await new Promise(r=>{const q=indexedDB.deleteDatabase('escala_rotativa_dados_local_2_8');q.onsuccess=q.onerror=q.onblocked=()=>r()})}", st)
+    pg.reload(); pg.wait_for_timeout(400)
+    pg.click('[data-tab="scale"]'); pg.fill('#periodStart', ini); pg.fill('#rangeEnd', fim); pg.click('#generatePeriod')
+    pg.wait_for_selector('#legalDisclaimer[open]'); pg.click('#legalConfirm'); pg.wait_for_timeout(4000)
+    return pg, errs, pg.evaluate("Object.keys(state.weeks).sort().map(k=>state.weeks[k].rows)")
+
+def analisa(wk, ids):
+    base, fora, sab, dupla, h_rot = {}, [], 0, {}, 0
+    for w, rows in enumerate(wk):
+        for i in ids:
+            r = rows[i]
+            if any(c in "VLA" for c in r[:6]): continue
+            if r[5] == "F": sab += 1
+            f = [d for d in range(5) if r[d] == "F"]
+            if i not in base and f: base[i] = (f[0] - w) % 5
+            if i in base:
+                e = (base[i] + w) % 5
+                if f != [e]: fora.append((w, i, "".join(r)))
+                if f == [0]: dupla[i] = dupla.get(i, 0) + 1
+    return fora, sab, dupla
+
+servidor()
+with sync_playwright() as p:
+    b = abrir_navegador(p)
+    for n, desc, fer in ((8, "sem férias", {}), (10, "2 de férias na mesma equipe", {0: ("2027-08-23", "2027-09-05"), 1: ("2027-08-23", "2027-09-05")}),
+                         (9, "férias em equipes diferentes", {0: ("2027-08-23", "2027-09-05"), 8: ("2027-08-30", "2027-09-12")})):
+        st = estado(n, fer); pg, errs, wk = gerar(b, st)
+        ids = [e["id"] for e in st["employees"]]
+        fora, sab, dupla = analisa(wk, ids)
+        check(f"R1 {n} vendedores, {desc}: 10 semanas salvas (inclusive as de feriado)", len(wk) == 10, str(len(wk)))
+        check(f"R2 {n} vendedores, {desc}: ninguém sai da ordem do rodízio", not fora, str(fora[:3]))
+        check(f"R3 {n} vendedores, {desc}: ninguém folga no sábado", sab == 0)
+        semf = [i for i in ids if not any(any(c in "VLA" for c in rows[i]) for rows in wk)]
+        check(f"R4 {n} vendedores, {desc}: folgas duplas iguais para quem não tirou férias (2 em 10 semanas)", {dupla.get(i, 0) for i in semf} == {2}, str(dupla))
+        check(f"R5 {n} vendedores, {desc}: sem erros de JS", not errs, "; ".join(errs[:2]))
+        if not fer:
+            w4 = wk[4]  # semana de 06/09/2027, feriado na terça 07/09
+            fer_rot = [i for i in ids if w4[i][1] == "F"]
+            check("R6 feriado no dia do rodízio vale como a folga (sem outro dia na semana)", fer_rot and all(w4[i].count("F") == 2 and w4[i][6] == "F" for i in fer_rot), str({i: "".join(w4[i]) for i in fer_rot}))
+            check("R7 os demais têm o feriado (H) e mantêm a própria folga", all(w4[i][1] == "H" and w4[i][:6].count("F") == 1 for i in ids if i not in fer_rot))
+            pg.click('[data-tab="scale"]'); pg.fill('#periodStart', '09/08/2027'); pg.dispatch_event('#periodStart', 'change'); pg.wait_for_timeout(400)
+        pg.close()
+    # Novata: marca só na tela, nunca na impressão
+    st = estado(8, novata=2); pg, errs, wk = gerar(b, st)
+    pg.click('[data-tab="scale"]'); pg.fill('#periodStart', '09/08/2027'); pg.dispatch_event('#periodStart', 'change'); pg.wait_for_timeout(500)
+    tela = pg.locator('.nov-mark').count() > 0 and pg.locator('.nov-mark').first.is_visible()
+    pg.emulate_media(media="print"); pg.wait_for_timeout(200)
+    imp = all(not el.is_visible() for el in pg.locator('.nov-mark, .badge.novice').all())
+    check("N1 marca de novata aparece na tela", tela)
+    check("N2 marca de novata não sai na impressão", imp)
+    b.close()
+
+ok = sum(1 for _, r in results if r)
+print(f"\n{ok}/{len(results)} verificações v2.44 aprovadas")
+sys.exit(0 if ok == len(results) else 1)

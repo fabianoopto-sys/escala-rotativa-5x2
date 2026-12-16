@@ -87,6 +87,8 @@ with sync_playwright() as p:
     weeks = {"Local|2026-12-14": wk("2026-12-14", "TTTTFTF", "TTTTFTF"),     # 4×10h + sábado 7h = 47h
              "Local|2026-12-21": wk("2026-12-21", "TTTTHFF", "TTTTHFF")}     # 23/12 sai 22h, 24/12 entra 08h
     load(pg, state(schedule=sched, weeks=weeks))
+    # semana inválida de propósito (interjornada): ao abrir, a aplicação a refaz; aqui auditamos exatamente a escala injetada
+    pg.evaluate("ws=>{for(const [k,w] of Object.entries(ws))state.weeks[k].rows=w.rows}", weeks)
     a = pg.evaluate("""()=>{const e=state.employees[0],r=auditEmp(e,'2026-12-14','2026-12-27',schedCfg());
         return {total:formatMinutes(r.total),w:r.weeks.map(x=>formatMinutes(x.sum)+'/'+x.lim/60),level:r.level,al:r.alerts.map(x=>x.c+':'+x.date+':'+x.msg),excess:formatMinutes(r.excess),h:r.hDays}}""")
     check("J1 semana de 14/12: 4×10h + sábado 7h = 47h00 sob limite de 42 h", a["w"][0] == "47h00/42", str(a["w"]))

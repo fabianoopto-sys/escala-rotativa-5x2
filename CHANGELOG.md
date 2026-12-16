@@ -1,5 +1,16 @@
 # Changelog — Escala Rotativa 5×2
 
+## 2.44 — 15/12/2026 — Rodízio fixo do segundo dia de folga
+
+Decisões do Fabiano: a escala é avisada com antecedência, então ninguém pode sair da ordem do rodízio. O segundo dia de folga de cada pessoa anda um dia por semana de segunda a sexta; no sábado todos trabalham (marcar o sábado como dia sem folga em Regras); o domingo é fechado. Com o rodízio, todos têm a mesma oportunidade de folga dupla (domingo + segunda). Férias de um colega não mexem na ordem dos demais. Feriado que cai no dia do rodízio da pessoa vale como a folga dela (não gera outro dia); os demais ganham o feriado e mantêm a própria folga.
+
+- **Gerador:** quando a loja fecha um dia por semana e não há rodízio de domingo, o segundo dia de folga segue a ordem fixa (Equipe 1, Equipe 2 e os demais, na ordem do cadastro), andando um dia por semana nos dias permitidos. Se a semana não fechar assim (cobertura mínima, novatas), volta ao modo anterior e avisa "Rodízio fixo não coube nesta semana — confira antes de divulgar".
+- **Feriado no dia do rodízio:** fica como F (folga) da pessoa; nos demais, H.
+- **Novata:** a marca "novata" aparece só na tela, nunca na impressão.
+- **Semanas já salvas e válidas não mudam.**
+- **Simulação:** de 7 a 12 vendedores, com e sem férias e com 2 feriados no meio da semana, nenhuma pessoa saiu da ordem. Com 6 ou mais numa equipe, duas da mesma equipe folgam no mesmo dia (inevitável); o aviso aparece em "Ajustes automáticos". A autorização por botão fica para a próxima versão.
+- **Testes:** `testes/v244_testes.py` (19 verificações). `e2e_testes.py` F2–F4 e `v237_testes.py` J/W atualizados para a nova regra.
+
 ## 2.43 — 15/12/2026 — Natal e datas comemorativas: fechamento para compensar horas e saldo do período
 
 Pedido do Fabiano: no fim de ano a loja trabalha em horário estendido (ex.: 9h às 22h com 2 h de almoço e 2 h de jantar; sábados das 9h às 17h com 2 h de almoço, até 23/12) e fecha em dias que não são feriado para compensar as horas a mais (ex.: 26/12). Padrões adotados, ajustáveis com o uso: o fechamento vale a jornada normal do dia de cada pessoa (limite semanal ÷ 5; 42 h → 8h24); domingos, 24/12 e 31/12 são preenchidos pelo próprio administrador no período especial.
