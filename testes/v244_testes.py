@@ -122,8 +122,28 @@ with sync_playwright() as p:
     check("P4 tabela da semana marca os 6 dias antes do início como 'fora do período'", pg.locator('#scheduleHead >> text=fora do período').count() == 6)
     check("P5 sem erros de JS", not errs, "; ".join(errs[:2]))
     pg.close()
+    # v2.47 — total da semana por equipe na aba Horários (sábados longos e curtos)
+    def dia(i="", o="", l1="", l2=""):
+        a1, b1 = (l1.split("-") if l1 else ["", ""]); a2, b2 = (l2.split("-") if l2 else ["", ""])
+        return {"in": i, "out": o, "l1a": a1, "l1b": b1, "l2a": a2, "l2b": b2, "d1a": "", "d1b": "", "d2a": "", "d2b": ""}
+    st = estado(8)
+    st["configs"]["Local"]["schedule"] = {"base": [dia("08:00", "18:00", "11:30-13:00", "13:00-14:30")] * 5 + [dia("08:00", "17:00", "11:00-12:00", "12:00-13:00"), dia()],
+                                          "periods": [], "rot": {"on": True, "start": "", "alt": [dia("08:00", "18:00", "12:00-13:00", "13:00-14:00")] * 5 + [dia("09:00", "14:00"), dia()]}}
+    pg = b.new_page(viewport={"width": 1366, "height": 900}); pg.on("dialog", lambda d: d.accept()); errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
+    pg.goto(URL)
+    pg.evaluate("async st=>{localStorage.clear();localStorage.setItem('mundial_escalas_v2',JSON.stringify(st));await new Promise(r=>{const q=indexedDB.deleteDatabase('escala_rotativa_dados_local_2_8');q.onsuccess=q.onerror=q.onblocked=()=>r()})}", st)
+    pg.reload(); pg.wait_for_timeout(400); pg.click('[data-tab="hours"]'); pg.wait_for_timeout(300)
+    sb, sa = pg.inner_text('#ss-base'), pg.inner_text('#ss-alt')
+    check("H1 semana de sábado longo: 4×8h30 + sábado 8h00 = 42h00 ✓ (por equipe)", sb.count("42h00") >= 2 and "fecha 42 h" in sb, sb[:200])
+    check("H2 semana de sábado curto: 4×9h00 + 5h00 = 41h00, 1h00 abaixo, com 💡 de quanto aumentar", "41h00" in sa and "1h00 abaixo de 42 h" in sa and "💡 aumentar cerca de 0h12" in sa, sa[:250])
+    pg.fill('[data-blk="alt"][data-d="5"][data-f="out"]', '15:00'); pg.wait_for_timeout(200)
+    check("H3 total recalcula na hora ao mudar um horário (sábado curto até 15h → 42h00)", "fecha 42 h" in pg.inner_text('#ss-alt'))
+    pg.fill('[data-blk="base"][data-d="0"][data-f="in"]', ''); pg.wait_for_timeout(200)
+    check("H4 dia aberto sem horário: pede para preencher antes de somar", "preencha entrada e saída" in pg.inner_text('#ss-base'))
+    check("H5 sem erros de JS", not errs, "; ".join(errs[:2]))
+    pg.close()
     b.close()
 
 ok = sum(1 for _, r in results if r)
-print(f"\n{ok}/{len(results)} verificações v2.44–2.46 aprovadas")
+print(f"\n{ok}/{len(results)} verificações v2.44–2.47 aprovadas")
 sys.exit(0 if ok == len(results) else 1)

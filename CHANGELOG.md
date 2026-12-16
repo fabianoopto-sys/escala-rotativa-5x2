@@ -1,5 +1,12 @@
 # Changelog — Escala Rotativa 5×2
 
+## 2.47 — 16/12/2026 — Total da semana na aba Horários (sábados longos e curtos)
+
+Pedido do Fabiano: ao preencher as semanas de sábado longo e curto, ver a soma das horas da semana para saber se precisa aumentar ou diminuir intervalo ou jornada.
+
+- **Aba 🕘 Horários:** embaixo de cada tabela (horário normal / semana de sábado longo, semana de sábado curto e cada período especial) aparece **📊 Total da semana por pessoa**, para a Equipe 1 e a Equipe 2: os dias abertos menos o segundo dia de folga (seg–sex; o sábado sem folga não entra), comparado ao limite semanal (42 h). Mostra a faixa quando o total depende do dia da folga, e a 💡 sugestão de quanto aumentar ou diminuir por dia. Recalcula na hora.
+- **Testes:** 5 verificações novas em `testes/v244_testes.py` (39/39).
+
 ## 2.46 — 16/12/2026 — Escala a partir da data escolhida (início no domingo)
 
 Problema relatado pelo Fabiano: ao gerar a escala a partir de 13/12/2026 (domingo), o calendário mostrava desde 07/12. A escala é montada por semanas de segunda a domingo; para a loja fechada no domingo, contar a semana de domingo a sábado dá o mesmo resultado (o domingo é o descanso semanal e a pessoa trabalha 5 dias de segunda a sábado). Agora o 1º descanso semanal é o próprio domingo 13/12.
