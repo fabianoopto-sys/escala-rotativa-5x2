@@ -1,5 +1,14 @@
 # Changelog — Escala Rotativa 5×2
 
+## 2.48 — 16/12/2026 — Nível (Sênior/Júnior/Treinamento) e grupos de folga
+
+Pedido do Fabiano: marcar cada pessoa como Sênior, Júnior ou Treinamento (só na tela) e separar as folgas — evitar sênior com sênior, júnior com júnior, treinamento com treinamento, e Gerente com Sub —, podendo ajustar antes de divulgar (ex.: dois bons vendedores que caíram no mesmo dia de folga).
+
+- **Cadastro:** campo **Nível** (Sênior, Júnior, Treinamento; em branco = Treinamento até 6 meses de casa). Selo na lista da equipe e nos grupos; **nunca sai na impressão**.
+- **Aba Equipe → 👥 Grupos de folga:** no rodízio fixo, quem está no mesmo grupo folga sempre junto (só o dia muda a cada semana). O quadro mostra cada grupo, o dia de folga nesta semana e avisos (Gerente e Sub juntos, nível repetido, mesma equipe, cargo inteiro de folga). **✨ Organizar automaticamente** separa gerência, níveis, equipes e cargos; cada pessoa pode ser **movida de grupo** à mão. **💾 Salvar grupos** e gerar o período de novo (semanas já salvas só mudam se você confirmar a substituição).
+- **Gerador:** o segundo dia de folga segue o grupo da pessoa. Sem grupos salvos, os grupos padrão são os mesmos da 2.44 (nada muda para quem não mexer).
+- **Testes:** 9 verificações novas em `testes/v244_testes.py` (48/48).
+
 ## 2.47 — 16/12/2026 — Total da semana na aba Horários (sábados longos e curtos)
 
 Pedido do Fabiano: ao preencher as semanas de sábado longo e curto, ver a soma das horas da semana para saber se precisa aumentar ou diminuir intervalo ou jornada.
