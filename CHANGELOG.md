@@ -1,5 +1,11 @@
 # Changelog — Escala Rotativa 5×2
 
+## 2.49 — 16/12/2026 — Correção: gerar de novo respeita a data inicial
+
+Problema relatado pelo Fabiano: mesmo indicando 13/12 a 31/12/2026, o calendário continuava a partir de 07/12. Causa: a semana de 07/12 já estava salva (gerada antes da 2.46) e, ao gerar de novo por cima, o intervalo antigo (semana inteira) era somado ao novo. Agora a geração nova define o intervalo da semana.
+
+- **Testes:** 3 verificações novas em `testes/v244_testes.py` (51/51), reproduzindo o caso (escala antiga desde 07/12 e nova geração a partir de 13/12).
+
 ## 2.48 — 16/12/2026 — Nível (Sênior/Júnior/Treinamento) e grupos de folga
 
 Pedido do Fabiano: marcar cada pessoa como Sênior, Júnior ou Treinamento (só na tela) e separar as folgas — evitar sênior com sênior, júnior com júnior, treinamento com treinamento, e Gerente com Sub —, podendo ajustar antes de divulgar (ex.: dois bons vendedores que caíram no mesmo dia de folga).
