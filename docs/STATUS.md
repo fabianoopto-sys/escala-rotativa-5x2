@@ -2,7 +2,9 @@
 
 Atualizado em **12/12/2026**. Branches locais: **`v2.36-plataforma`** (RC1 congelada), **`academia-1.3-fundamentos`** (Academia 1.3, Fases 0–2 e preparação da Fase 3, a partir de `cd062fa`) e **`academia-2.1-homologacao-integrada`** (Academia 2.1, a partir de `37c747a`) e **`academia-2.2-excelencia-pedagogica`** (Academia 2.2, a partir de `faf2881`) e **`academia-2.3-pronta-para-implantacao`** (Academia 2.3, a partir de `f381629`) e **`academia-2.4-acompanhamento-individual`** (Academia 2.4, a partir de `ed3682c`). **Publicado em 12/12/2026, com autorização do Fabiano:** a Academia 2.4 foi juntada na `main` (avanço direto) e enviada ao GitHub. O site da Escala passou para a **2.36**. A plataforma ainda não está instalada nas lojas: siga `IMPLANTACAO_ACADEMIA.md`.
 
-> **16/12/2026 — Escala 2.50 (aguardando aprovação para publicar):** período selecionado respeitado em calendário, calculadora, ajustes, impressão e CSV; histórico preservado e consultável; dias sem folga espalham quem sai do rodízio.
+> **16/12/2026 — Escala 2.51:** fila do rodízio (dia sem folga empurra o grupo e os seguintes para frente; com feriado, ele vira o descanso; sem feriado, aperta na semana).
+>
+> **16/12/2026 — Escala 2.50 (publicada):** período selecionado respeitado em calendário, calculadora, ajustes, impressão e CSV; histórico preservado e consultável; dias sem folga espalham quem sai do rodízio.
 > **16/12/2026 — Escala 2.49:** correção — gerar de novo por cima de semana antiga respeita a data inicial (13/12 não volta a mostrar 07/12).
 > **16/12/2026 — Escala 2.48:** nível Sênior/Júnior/Treinamento (só na tela) e 👥 Grupos de folga (organizar automaticamente ou mover à mão). Bateria completa: Escala toda verde; Plataforma com as 2 falhas antigas de datas vencidas (corrigidas no produtividade-dev).
 > **16/12/2026 — Escala 2.47:** total da semana por equipe na aba Horários (sábado longo/curto), com 💡 de quanto ajustar.

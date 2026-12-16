@@ -1,5 +1,15 @@
 # Changelog — Escala Rotativa 5×2
 
+## 2.51 — 16/12/2026 — Fila do rodízio: dia sem folga empurra a escala para frente, na ordem
+
+Regra do Fabiano: quando um dia não pode ter folga (ex.: 23 e 24/12), o grupo daquele dia vai para o próximo dia regular, e todos os seguintes andam junto, sem pular ninguém, para não favorecer nem prejudicar ninguém.
+
+- **Semana com feriado:** quem passa para a semana seguinte tem o feriado como segundo dia de folga, e a fila continua deslocada (ex.: 21/12, quem cairia em 23 ou 24 descansa no feriado de 25/12 e, na semana de 28/12, abre a segunda e a terça).
+- **Semana sem feriado:** a escala aperta, e o grupo fica no último dia regular da mesma semana. Ninguém trabalha 6 dias, e a fila não se desloca.
+- **CCT:** a opção "o segundo dia de folga pode ser dado até o fim do mês" fica para quando a CCT for homologada.
+- **Escalas já salvas** não mudam sozinhas: para aplicar a fila, gere de novo o período.
+- **Testes:** 7 verificações novas (F1–F7) em `testes/v250_testes.py` (21/21).
+
 ## 2.50 — 16/12/2026 — O período selecionado vale para todas as telas, cálculos e relatórios
 
 Kaizen pedido pelo Fabiano após homologação com dados reais (13/12 a 31/12/2026): dias 01–05/12 com escalas antigas, ajustes automáticos de 30/11 e 07/12, calendário misturando gerações. Regra: o período selecionado é respeitado em todas as visualizações, cálculos e relatórios; as escalas anteriores continuam guardadas e disponíveis quando solicitado, sem interferir.

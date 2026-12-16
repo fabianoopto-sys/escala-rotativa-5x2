@@ -73,9 +73,32 @@ with sync_playwright() as p:
     w21 = pg.evaluate("Object.values(state.weeks['Local|2026-12-21'].rows)")
     fol = [sum(1 for r in w21 if r[d] == "F") for d in range(7)]
     check("C13 semana de 21/12: ninguém de folga em 23 e 24/12 e folgas espalhadas entre seg e ter", fol[2] == 0 and fol[3] == 0 and abs(fol[0] - fol[1]) <= 2, str(fol))
+    # v2.51 — fila do rodízio: dia bloqueado empurra para frente, na ordem
+    pg2 = b.new_page(viewport={"width": 1366, "height": 900}); pg2.on("dialog", lambda d: d.accept()); pg2.on("pageerror", lambda e: errs.append(str(e)))
+    pg2.goto(URL)
+    pg2.evaluate("async st=>{localStorage.clear();localStorage.setItem('mundial_escalas_v2',JSON.stringify(st));await new Promise(r=>{const q=indexedDB.deleteDatabase('escala_rotativa_dados_local_2_8');q.onsuccess=q.onerror=q.onblocked=()=>r()})}", estado())
+    pg2.reload(); pg2.wait_for_timeout(500)
+    gerar(pg2, "13/12/2026", "10/01/2027")
+    q = pg2.evaluate("""()=>{const G=rotGroups(),dayOf=(w,g)=>{const r=state.weeks['Local|'+w].rows[G[g][0]];return r.slice(0,5).findIndex(x=>x==='F')};
+      const W=['2026-12-14','2026-12-21','2026-12-28','2027-01-04'];return W.map(w=>G.map((_,g)=>dayOf(w,g)))}""")
+    s14, s21, s28, s04 = q
+    blocked = [g for g in range(5) if s14[g] in (1, 2)]          # grupos que, avançando 1 dia, cairiam em 23 e 24/12 (qua/qui)
+    check("F1 semana de 21/12: ninguém de folga em 23 e 24/12", all(d not in (2, 3) for d in s21), str(s21))
+    check("F2 grupos do dia 23/24 são empurrados e o feriado 25/12 é o descanso deles", all(s21[g] == 4 for g in blocked), f"bloqueados={blocked} 21/12={s21}")
+    check("F3 semana de 28/12: a fila continua na ordem (todos andam 2 posições: os empurrados abrem a semana)", sorted(s28[g] for g in blocked) == [0, 1], f"28/12={s28}")
+    check("F4 semana de 04/01: cada grupo avança 1 dia em relação a 28/12", all((s28[g] + 1) % 5 == s04[g] for g in range(5)), f"28/12={s28} 04/01={s04}")
+    seis = pg2.evaluate("Object.values(state.weeks).flatMap(w=>Object.entries(w.rows).filter(([id,r])=>r.filter(x=>x==='T').length>5).map(([id])=>w.week))")
+    check("F5 ninguém trabalha 6 dias em nenhuma semana", not seis, str(seis[:3]))
+    # semana sem feriado com 1 dia bloqueado: aperta na própria semana e não desloca a fila
+    pg2.evaluate("state.noOffDates['2027-08-11']=true")
+    gerar(pg2, "02/08/2027", "22/08/2027")
+    a = pg2.evaluate("""()=>{const G=rotGroups(),dayOf=(w,g)=>state.weeks['Local|'+w].rows[G[g][0]].slice(0,5).findIndex(x=>x==='F');return ['2027-08-02','2027-08-09','2027-08-16'].map(w=>G.map((_,g)=>dayOf(w,g)))}""")
+    check("F6 semana sem feriado: ninguém de folga no dia bloqueado e ninguém trabalha 6 dias", all(d != 2 for d in a[1]) and all(d >= 0 for d in a[1]), str(a[1]))
+    check("F7 semana seguinte volta ao rodízio normal (+1 dia por grupo em relação à semana anterior ao bloqueio, +2 semanas)", all((a[0][g] + 2) % 5 == a[2][g] for g in range(5)), str(a))
+    pg2.close()
     check("C14 sem erros de JS", not errs, "; ".join(errs[:2]))
     b.close()
 
 ok = sum(1 for _, r in results if r)
-print(f"\n{ok}/{len(results)} verificações v2.50 aprovadas")
+print(f"\n{ok}/{len(results)} verificações v2.50–2.51 aprovadas")
 sys.exit(0 if ok == len(results) else 1)
