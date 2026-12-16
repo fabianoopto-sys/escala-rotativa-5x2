@@ -1,5 +1,14 @@
 # Changelog — Escala Rotativa 5×2
 
+## 2.45 — 16/12/2026 — 💡 Sugestões, folgas duplas e autorização de folga junta
+
+Decisões do Fabiano: as sugestões são só texto, baseadas na lei (a CCT entra quando homologada), para conferir antes de decidir; a escala nunca muda sozinha. O único botão autoriza duas pessoas da mesma equipe a folgarem juntas quando o rodízio cai assim, sem mexer na ordem divulgada.
+
+- **💡 Sugestões na calculadora (aba Horários):** cada alerta traz a conta pronta — dia acima de 10 h ("saída até 19:00 para ficar em 10h00"), dia acima da jornada normal (saída para ficar na jornada, ou hora extra/compensação), intervalo abaixo de 1 h, menos de 11 h entre jornadas ("entrada a partir de …"), semana acima de 42 h (quanto reduzir por dia trabalhado). No período especial, lembra que as horas entram no saldo. Contador "💡 Sugestões" no topo.
+- **Folgas duplas:** cada pessoa mostra quantas folgas duplas (ex.: domingo + segunda) teve no mês.
+- **Folga junta na mesma equipe (tela da escala):** quando o rodízio coloca duas pessoas da mesma equipe de folga no mesmo dia (equipe com mais de 5), aparece o quadro 💡 com o dia, os nomes e quantos vendedores ficam na loja, e o botão **Autorizar** (com confirmação). A escala não muda; fica registrado que foi autorizado e quando. Sem botão quando envolve novata ou fica abaixo do mínimo (ajuste manual). Férias não pedem autorização (o dia só fica vago). O quadro não sai na impressão.
+- **Testes:** `testes/v244_testes.py` agora com 29 verificações (2.44–2.45).
+
 ## 2.44 — 15/12/2026 — Rodízio fixo do segundo dia de folga
 
 Decisões do Fabiano: a escala é avisada com antecedência, então ninguém pode sair da ordem do rodízio. O segundo dia de folga de cada pessoa anda um dia por semana de segunda a sexta; no sábado todos trabalham (marcar o sábado como dia sem folga em Regras); o domingo é fechado. Com o rodízio, todos têm a mesma oportunidade de folga dupla (domingo + segunda). Férias de um colega não mexem na ordem dos demais. Feriado que cai no dia do rodízio da pessoa vale como a folga dela (não gera outro dia); os demais ganham o feriado e mantêm a própria folga.
