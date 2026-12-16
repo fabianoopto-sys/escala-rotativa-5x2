@@ -71,6 +71,11 @@ Nada aqui foi inventado no sistema: cada item aparece como campo vazio, alerta o
 66. **Usuários gerente/avaliador sem loja** (cadastros anteriores à RC1): ficam sem acesso aos dados até a administração vincular a loja em Usuários e sistema. Conferir na implantação.
 67. **Importação de período com deslocamento acima de meio ano** (revisão independente, N8): o período calculado substituído é o do ano com mais dias em comum, e os anos aquisitivos podem ficar trocados (o total de dias continua correto). Isso só acontece quando a admissão cadastrada está errada em cerca de 6 meses, e a prévia avisa. Conferir com o escritório contábil.
 
+## Escala: hospedagem própria (decidido por Fabiano em 15/12/2026: fazer depois da 2.44)
+
+1. Publicar a Escala também em subdomínio interno da VPS (como a Academia), fora dos buscadores, mantendo o GitHub Pages em paralelo. Cada aparelho migra com Backup → Importar (o armazenamento do navegador é por endereço; sem isso os dados "somem").
+2. Mais adiante: dados da escala no servidor (todos veem a mesma escala, com login e backup), integrada à Plataforma. Exige LGPD e autenticação.
+
 ## Integrações
 
 9. **Easydots**: documentação oficial da API e credenciais (hoje: importação por arquivo Excel/CSV com modelo próprio).
