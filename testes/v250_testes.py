@@ -73,6 +73,37 @@ with sync_playwright() as p:
     w21 = pg.evaluate("Object.values(state.weeks['Local|2026-12-21'].rows)")
     fol = [sum(1 for r in w21 if r[d] == "F") for d in range(7)]
     check("C13 semana de 21/12: ninguém de folga em 23 e 24/12 e folgas espalhadas entre seg e ter", fol[2] == 0 and fol[3] == 0 and abs(fol[0] - fol[1]) <= 2, str(fol))
+    # v2.52 — nada marcado antes/depois das datas selecionadas, em todas as telas
+    def sel(a, z):
+        pg.click('[data-tab="scale"]'); pg.fill('#periodStart', a); pg.press('#periodStart', 'Tab'); pg.fill('#rangeEnd', z); pg.press('#rangeEnd', 'Tab'); pg.wait_for_timeout(500)
+    def cal(d): return pg.evaluate(f"dayState('{d}',getDaySchedule('{d}')).label||'escala'")
+    sel('01/12/2026', '31/12/2026')
+    check("V1 selecionar 01–31/12 (sem gerar) mostra o início do mês guardado", cal('2026-12-02') != 'Fora do período', cal('2026-12-02'))
+    sel('13/12/2026', '31/12/2026')
+    check("V2 selecionar 13–31/12: 01 a 12/12 sem marcação no calendário", all(cal(f'2026-12-{d:02d}') == 'Fora do período' for d in range(1, 13)), str([cal(f'2026-12-{d:02d}') for d in (1, 5, 12)]))
+    wk = pg.evaluate("""()=>{selectedWeekDate='2026-12-08';loadWeek();const tr=document.querySelector('#scheduleBody tr');
+      return {sel:tr.querySelectorAll('select').length,out:[...tr.querySelectorAll('td.out-period')].map(x=>x.innerText.trim()),cov:[...document.querySelectorAll('#coverage .daycard')].slice(0,6).map(x=>x.textContent.includes('Fora do período')),hrs:tr.lastElementChild.innerText}}""")
+    check("V3 tabela da semana 07/12: dias 07–12 sem T/F (só '—'), só o 13/12 marcado", wk['sel'] == 1 and wk['out'] == ['—'] * 6, str(wk))
+    check("V4 cobertura dos dias fora do período sem contagem", all(wk['cov']), str(wk['cov']))
+    pg.evaluate("selectedWeekDate=null")
+    pc = pg.evaluate("(()=>{monthShown='2026-12';drawMonth();return [...document.querySelectorAll('#monthPeopleCards .month-person')].map(p=>[...p.querySelectorAll('.person-row')].slice(1,3).map(r=>[...r.querySelectorAll('.person-day')].map(x=>x.innerText.trim()).join('')))})()")
+    check("V5 quadro por pessoa: semanas de 29/11 e 06/12 sem marcação", all(set(''.join(x)) <= {'—'} for x in pc), str(pc[:2]))
+    pg.reload(); pg.wait_for_timeout(800)
+    check("V6 após fechar e abrir, o período selecionado continua valendo (01–12/12 sem marcação)", cal('2026-12-03') == 'Fora do período' and cal('2026-12-15') != 'Fora do período', cal('2026-12-03') + ' / ' + cal('2026-12-15'))
+    csvp = pg.evaluate("JSON.stringify(state.lastPeriod)")
+    check("V7 período gravado = 13–31/12", '2026-12-13' in csvp and '2026-12-31' in csvp, csvp)
+    # v2.52 — jantar do sábado em branco ou depois da saída não impede salvar os horários
+    j = pg.evaluate("""()=>{const c=(d)=>{const r=calcDay(d,'1');return {e:r.errs.join(';'),w:r.work,din:r.dinner}};
+      return {sab:c({in:'09:00',out:'17:00',l1a:'12:00',l1b:'13:00',d1a:'18:00',d1b:'19:00'}),meio:c({in:'09:00',out:'17:00',l1a:'12:00',l1b:'13:00',d1a:'18:00'}),
+       semana:c({in:'09:00',out:'22:00',l1a:'12:00',l1b:'14:00',d1a:'18:00',d1b:'20:00'}),almoco:c({in:'09:00',out:'17:00',l1a:'12:00'})}}""")
+    check("J1 sábado 9–17 com jantar 18–19 (depois da saída): sem erro, jantar ignorado, 7h", j['sab']['e'] == '' and j['sab']['w'] == 420 and j['sab']['din'] == 0, str(j['sab']))
+    check("J2 jantar só com início ou em branco = não há jantar", j['meio']['e'] == '' and j['meio']['w'] == 420, str(j['meio']))
+    check("J3 dia de semana 9–22 com almoço e jantar de 2h: 9h, jantar contado", j['semana']['e'] == '' and j['semana']['w'] == 540 and j['semana']['din'] == 120, str(j['semana']))
+    check("J4 almoço incompleto continua sendo erro", 'almoço' in j['almoco']['e'], str(j['almoco']))
+    pg.click('[data-tab="hours"]'); pg.wait_for_timeout(300)
+    msg = pg.evaluate("""async()=>{const D=(i,o,x)=>({in:i,out:o,...x});const days=Array.from({length:7},(_,i)=>i<5?D('09:00','22:00',{l1a:'12:00',l1b:'14:00',l2a:'14:00',l2b:'16:00',d1a:'18:00',d1b:'20:00',d2a:'20:00'}):i===5?D('09:00','17:00',{l1a:'12:00',l1b:'13:00',l2a:'13:00',l2b:'14:00',d1a:'18:00',d1b:'19:00'}):{});
+      renderSched();schedDraft.periods=[{id:'natal',name:'Natal',start:'2026-12-14',end:'2026-12-23',days}];$('saveSched').click();await new Promise(r=>setTimeout(r,600));return $('schedNotice').innerText}""")
+    check("J5 salvar o período de Natal com jantar do sábado em branco/depois da saída", 'Corrija' not in msg, msg[:160])
     # v2.51 — fila do rodízio: dia bloqueado empurra para frente, na ordem
     pg2 = b.new_page(viewport={"width": 1366, "height": 900}); pg2.on("dialog", lambda d: d.accept()); pg2.on("pageerror", lambda e: errs.append(str(e)))
     pg2.goto(URL)
@@ -100,5 +131,5 @@ with sync_playwright() as p:
     b.close()
 
 ok = sum(1 for _, r in results if r)
-print(f"\n{ok}/{len(results)} verificações v2.50–2.51 aprovadas")
+print(f"\n{ok}/{len(results)} verificações v2.50–2.52 aprovadas")
 sys.exit(0 if ok == len(results) else 1)

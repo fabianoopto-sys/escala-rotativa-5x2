@@ -1,5 +1,14 @@
 # Changelog — Escala Rotativa 5×2
 
+## 2.52 — 16/12/2026 — Datas selecionadas valem em todas as telas; jantar do sábado opcional
+
+- **Período selecionado:** ao informar a data inicial e a final, essa passa a ser a escala exibida em todas as telas, mesmo sem gerar de novo. Os dias antes e depois ficam sem nenhuma marcação, e a escolha continua valendo depois de fechar e abrir.
+- **Tabela da semana (aba Escala):** dias fora do período aparecem com "—", sem T/F, sem horas e sem contagem de cobertura. Antes eles mostravam a marcação antiga com o aviso "fora do período".
+- **Quadro por pessoa:** passa a ler a escala do dia pela mesma regra do calendário.
+- **Histórico:** nada é apagado. As escalas anteriores continuam disponíveis em "Mostrar escalas fora do período (histórico)" ou ao selecionar o intervalo desejado.
+- **Jantar:** em branco (ou com só um horário) significa que não há jantar. Jantar marcado para o horário da saída ou depois é ignorado, porque o expediente termina antes (ex.: sábado de Natal das 9h às 17h). O horário de Natal volta a salvar. O almoço continua obrigatório quando preenchido.
+- **Testes:** 12 verificações novas (V1–V7 e J1–J5) em `testes/v250_testes.py` (33/33) e reprodução com o backup real (01 a 12/12 sem marcação).
+
 ## 2.51 — 16/12/2026 — Fila do rodízio: dia sem folga empurra a escala para frente, na ordem
 
 Regra do Fabiano: quando um dia não pode ter folga (ex.: 23 e 24/12), o grupo daquele dia vai para o próximo dia regular, e todos os seguintes andam junto, sem pular ninguém, para não favorecer nem prejudicar ninguém.
