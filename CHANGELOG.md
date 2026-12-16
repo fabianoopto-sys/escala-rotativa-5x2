@@ -1,5 +1,13 @@
 # Changelog — Escala Rotativa 5×2
 
+## 2.46 — 16/12/2026 — Escala a partir da data escolhida (início no domingo)
+
+Problema relatado pelo Fabiano: ao gerar a escala a partir de 13/12/2026 (domingo), o calendário mostrava desde 07/12. A escala é montada por semanas de segunda a domingo; para a loja fechada no domingo, contar a semana de domingo a sábado dá o mesmo resultado (o domingo é o descanso semanal e a pessoa trabalha 5 dias de segunda a sábado). Agora o 1º descanso semanal é o próprio domingo 13/12.
+
+- **Semana salva guarda o intervalo escolhido** (`from`/`to`): dias antes do início ou depois do fim aparecem como **"Fora do período"** no calendário, ficam apagados na tabela da semana e na impressão, e não entram na calculadora.
+- **Semana parcial** (início ou fim no meio da semana) não recebe cobrança semanal na calculadora.
+- **Testes:** 5 verificações novas em `testes/v244_testes.py` (34/34).
+
 ## 2.45 — 16/12/2026 — 💡 Sugestões, folgas duplas e autorização de folga junta
 
 Decisões do Fabiano: as sugestões são só texto, baseadas na lei (a CCT entra quando homologada), para conferir antes de decidir; a escala nunca muda sozinha. O único botão autoriza duas pessoas da mesma equipe a folgarem juntas quando o rodízio cai assim, sem mexer na ordem divulgada.
