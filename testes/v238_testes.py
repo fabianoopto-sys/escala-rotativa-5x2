@@ -26,19 +26,20 @@ with sync_playwright() as p:
     check("S2 equipe ✓ e horários pendentes destacados", pg.locator('[data-step="team"].st-ok').count() == 1 and pg.locator('[data-step="hours"].st-todo.st-next').count() == 1)
     pg.click('[data-step="hours"]'); pg.wait_for_timeout(200)
     check("S3 clicar na etapa abre a aba", not pg.locator('#hours').get_attribute('class').count('hidden'))
-    with pg.expect_download() as dl: pg.click('#stepBackup')
-    check("S4 botão Backup baixa a cópia dos dados", dl.value.suggested_filename.endswith('.json'))
+    pg.click('#stepBackup'); pg.wait_for_timeout(200)  # v2.56: Backup num lugar só
+    check("S4 botão Backup abre a área de backup (guardar e restaurar)", pg.is_visible('#exportBackup') and pg.is_visible('#importBackupBtn') and pg.locator('#stepBackup.st-cur').count() == 1)
     W.load(pg, W.state(schedule={"base": W.BASE, "periods": []}, weeks={"Local|2026-12-14": W.wk("2026-12-14", "TTTTFTF", "TTTTFTF"), "Local|2099-01-05": W.wk("2099-01-05", "TTTTTFF", "TTTTTFF")}))
     check("S5 com horários e escala futura, etapas ✓", pg.locator('[data-step="hours"].st-ok').count() == 1 and pg.locator('[data-step="scale"].st-ok').count() == 1)
 
     # H — horário da equipe no cadastro (um lugar só)
     pg.click('[data-tab="team"]'); pg.click('[data-edit="e1"]'); pg.wait_for_timeout(200)
-    check("H1 pessoa da Equipe 1: horário vem da aba Horários e fica travado", pg.is_disabled('#empIn') and pg.input_value('#empIn') == "08:00" and pg.input_value('#empLunchB') == "12:36" and "Horário da Equipe 1" in pg.inner_text('#empLunchHint'))
-    check("H2 conta da equipe no cadastro (8h24/dia, 42h00)", "42h00" in pg.inner_text('#empHoursPreview'))
+    # v2.56: o cadastro só informa a origem do horário; os horários ficam na aba Horários
+    check("H1 pessoa da Equipe 1: cadastro sem campos de horário, informa 'Horários gerais • Equipe 1'", pg.locator('#employeeForm #empIn').count() == 0 and "Horários gerais • Equipe 1" in pg.inner_text('#empSchedInfo'))
+    check("H2 conta da equipe na lista (8h24/dia, 42h00)", "42h00" in pg.inner_text('#rosterBody'))
     pg.select_option('#empTeam', ''); pg.wait_for_timeout(100)
-    check("H3 sem equipe: campos liberados para o horário individual", not pg.is_disabled('#empIn'))
+    check("H3 sem equipe: passa a jornada diferenciada (aba Horários)", "Jornada diferenciada" in pg.inner_text('#empSchedInfo'))
     pg.click('[data-edit="e2"]'); pg.wait_for_timeout(100)
-    check("H4 cargo fora das equipes (Caixa) usa o próprio cadastro", not pg.is_disabled('#empIn') and pg.input_value('#empIn') == "08:00")
+    check("H4 cargo fora das equipes (Caixa) usa a própria jornada, listada em Exceções individuais", "Jornada diferenciada: 08:00" in pg.inner_text('#empSchedInfo') and 'data-exc-edit="e2"' in pg.evaluate("(renderExc(),$('excList').innerHTML)"))
 
 
     # R — 2.39: horários na impressão e no CSV (inclusive período especial)
@@ -49,6 +50,7 @@ with sync_playwright() as p:
     for w in st["weeks"].values(): w["openSnapshot"] = st["configs"]["Local"]["open"]; w["rosterSnapshot"] = st["employees"]  # como o app grava
     W.load(pg, st)
     pg.click('[data-tab="scale"]'); pg.fill('#periodStart', '14/12/2026'); pg.fill('#rangeEnd', '20/12/2026')
+    pg.click('[data-tab="month"]'); pg.wait_for_timeout(200)  # v2.56: CSV em Conferir e imprimir
     with pg.expect_download() as dl: pg.click('#csvBtn')
     csv = open(dl.value.path(), encoding="utf-8-sig").read().splitlines()
     check("R1 CSV com colunas Equipe, Entrada, Saída, Almoço, Jantar e Horas", csv[0].replace('"', '') == "Data;Dia;Funcionário;Cargo;Situação;Equipe;Entrada;Saída;Almoço;Jantar;Horas no dia", csv[0])
@@ -59,26 +61,27 @@ with sync_playwright() as p:
     sab = [l for l in csv if '"19/12/2026"' in l and '"Ana"' in l]
     check("R4 sábado fora do período usa o horário normal (7h00)", sab and '"08:00"' in sab[0] and '"7h00"' in sab[0], sab[:1])
     html = pg.evaluate("reportData('2026-12-01','2026-12-31')")
-    check("R5 impressão mostra o horário do dia no calendário (Natal com jantar)", "🕘 09:00–22:00 • E1: 11:00–13:00 / jantar 18:00–19:00" in html)
-    check("R6 relação individual com horas no período (47h00, +5h00 sobre a normal)", "Horas no período" in html and "47h00" in html and "+5h00" in html)
+    check("R5 impressão coletiva sem horários nem quantidade de presentes (v2.56: só folgas)", "09:00–22:00" not in html and "jantar" not in html and "presentes" not in html and "report-names" in html)
+    check("R6 relação individual compacta, sem horas, cargo ou integridade (v2.56)", "Folgas por funcionário" in html and "report-item" in html and "Horas no período" not in html and "47h00" not in html and "Integridade" not in html)
 
     # T — 2.40: sábado diferente para quem está fora das equipes (ex.: CCT 9h–14h sem intervalo)
     pg = b.new_page(viewport={"width": 1366, "height": 900}, accept_downloads=True); pg.on("dialog", lambda d: d.accept()); pg.on("pageerror", lambda e: errs.append(str(e)))
     st = W.state(schedule={"base": W.BASE, "periods": []}, weeks={"Local|2026-12-14": W.wk("2026-12-14", "TTTTFTF", "TTTTFTF")})
     for w in st["weeks"].values(): w["openSnapshot"] = st["configs"]["Local"]["open"]; w["rosterSnapshot"] = st["employees"]
-    W.load(pg, st); pg.click('[data-tab="team"]'); pg.click('[data-edit="e1"]'); pg.wait_for_timeout(150)
-    check("T1 pessoa de equipe não vê 'Sábado diferente' (segue a aba Horários)", not pg.is_visible('#empSatBox'))
-    pg.click('[data-edit="e2"]'); pg.wait_for_timeout(150)
+    W.load(pg, st); pg.click('[data-tab="hours"]'); pg.wait_for_timeout(200)
+    check("T1 pessoa de equipe não aparece nas exceções (segue os horários gerais)", pg.locator('[data-exc-edit="e1"]').count() == 0 and pg.locator('[data-exc-edit="e2"]').count() == 1)
+    pg.click('[data-exc-edit="e2"]'); pg.wait_for_timeout(150)
     check("T2 quem está fora das equipes vê 'Sábado diferente'", pg.is_visible('#empSatBox'))
     pg.fill('#empSatIn', '09:00'); pg.fill('#empSatOut', '14:00')
     h = pg.inner_text('#empSatHint')
     check("T3 9h–14h sem intervalo = 5h00, com aviso dos 15 min (CLT/CCT)", "5h00" in h and "sem intervalo" in h and "15 min" in h, h)
-    pg.click('#saveEmployeeBtn'); pg.wait_for_timeout(500)
+    pg.click('#excSave'); pg.wait_for_timeout(500)
     bia = [e for e in json.loads(pg.evaluate("localStorage.getItem('mundial_escalas_v2')"))["employees"] if e["id"] == "e2"][0]
     check("T4 sábado gravado no cadastro (campo novo, aditivo)", bia.get("sat") == {"in": "09:00", "out": "14:00", "la": "", "lb": ""} and bia["in"] == "08:00", json.dumps(bia.get("sat")))
     wsum = pg.evaluate("auditEmp(state.employees.find(e=>e.id==='e2'),'2026-12-14','2026-12-20',schedCfg()).weeks[0].sum")
     check("T5 semana com sábado curto fica abaixo de 42 h, sem bloquear (4×8h24 + 5h = 38h36)", wsum == 38 * 60 + 36, str(wsum))
     pg.click('[data-tab="scale"]'); pg.fill('#periodStart', '14/12/2026'); pg.fill('#rangeEnd', '20/12/2026')
+    pg.click('[data-tab="month"]'); pg.wait_for_timeout(200)  # v2.56: CSV em Conferir e imprimir
     with pg.expect_download() as dl: pg.click('#csvBtn')
     csv = open(dl.value.path(), encoding="utf-8-sig").read().splitlines()
     sab = [l for l in csv if '"19/12/2026"' in l and '"Bia"' in l]; seg = [l for l in csv if '"14/12/2026"' in l and '"Bia"' in l]
@@ -108,12 +111,13 @@ with sync_playwright() as p:
     check("U6 44 h vira amarelo de excedente (2h00), não bloqueio", any(x.startswith("yel") and "2h00 acima" in x for x in a["al"]), str(a["al"])[:200])
     check("U7 fora das equipes: sábado longo 8h00 e sábado curto 5h00 pelo cadastro", a["b"][0] == "38h36" and a["b"][2] == "41h36", str(a["b"]))
     pg.click('[data-tab="scale"]'); pg.fill('#periodStart', '14/12/2026'); pg.fill('#rangeEnd', '20/12/2026')
+    pg.click('[data-tab="month"]'); pg.wait_for_timeout(200)  # v2.56: CSV em Conferir e imprimir
     with pg.expect_download() as dl: pg.click('#csvBtn')
     csv = open(dl.value.path(), encoding="utf-8-sig").read().splitlines()
     ana = [l for l in csv if '"19/12/2026"' in l and '"Ana"' in l]; seg = [l for l in csv if '"14/12/2026"' in l and '"Ana"' in l]
     check("U8 CSV no sábado curto 09:00–14:00 (5h00) e segunda com almoço de 1h30 (8h30)", ana and '"09:00";"14:00"' in ana[0] and '"sem intervalo"' in ana[0] and '"5h00"' in ana[0] and seg and '"11:00–12:30"' in seg[0] and '"8h30"' in seg[0], (ana + seg)[:2])
-    pg.click('[data-tab="team"]'); pg.click('[data-edit="e2"]'); pg.wait_for_timeout(150)
-    check("U9 cadastro mostra Sábado longo e Sábado curto com os valores", pg.is_visible('#empSat2Row') and pg.input_value('#empSat2In') == "09:00" and "Sábado longo" in pg.inner_text('#empSatBox'))
+    pg.click('[data-tab="hours"]'); pg.wait_for_timeout(200); pg.click('[data-exc-edit="e2"]'); pg.wait_for_timeout(150)
+    check("U9 exceção individual mostra Sábado longo e Sábado curto com os valores", pg.is_visible('#empSat2Row') and pg.input_value('#empSat2In') == "09:00" and "Sábado longo" in pg.inner_text('#empSatBox'))
 
     # V — 2.42: cadastro novo salva mesmo quando os horários não fecham a jornada escolhida (só avisa)
     pg = b.new_page(viewport={"width": 1366, "height": 900}); pg.on("dialog", lambda d: d.accept()); pg.on("pageerror", lambda e: errs.append(str(e)))
@@ -121,10 +125,13 @@ with sync_playwright() as p:
     W.load(pg, W.state(schedule={"base": base, "periods": []})); pg.click('[data-tab="team"]')
     def novo(nome, role, team, i="", o="", la="", lb=""):
         pg.fill('#empName', nome); pg.select_option('#empRole', role); pg.select_option('#empTeam', team); pg.select_option('#empHours', '42')
-        for k, v in (('#empIn', i), ('#empOut', o), ('#empLunchA', la), ('#empLunchB', lb)):
-            if v and not pg.is_disabled(k): pg.fill(k, v)
-        pg.click('#saveEmployeeBtn'); pg.wait_for_timeout(600)
-        return pg.inner_text('#empNotice'), [e["name"] for e in json.loads(pg.evaluate("localStorage.getItem('mundial_escalas_v2')"))["employees"]]
+        pg.click('#saveEmployeeBtn'); pg.wait_for_timeout(600); msg = pg.inner_text('#empNotice')
+        if i:  # v2.56: jornada diferenciada em Horários → Exceções individuais
+            eid = pg.evaluate(f"state.employees.find(e=>e.name==='{nome}').id")
+            pg.click('[data-tab="hours"]'); pg.wait_for_timeout(200); pg.click(f'[data-exc-edit="{eid}"]'); pg.wait_for_timeout(150)
+            for k, v in (('#empIn', i), ('#empOut', o), ('#empLunchA', la), ('#empLunchB', lb)): pg.fill(k, v)
+            pg.click('#excSave'); pg.wait_for_timeout(600); msg = pg.inner_text('#excNotice'); pg.click('[data-tab="team"]'); pg.wait_for_timeout(150)
+        return msg, [e["name"] for e in json.loads(pg.evaluate("localStorage.getItem('mundial_escalas_v2')"))["employees"]]
     msg, nomes = novo("Nova Equipe", "Vendedor", "1")
     check("V1 pessoa nova da Equipe 1 salva com horário da equipe que não fecha 42 h (42h30)", "Nova Equipe" in nomes and "42h30" in msg and "Atenção" in msg, msg[:160])
     msg, nomes = novo("Nova Caixa", "Caixa", "", "08:00", "17:00", "12:00", "13:00")
@@ -159,7 +166,7 @@ with sync_playwright() as p:
     check("N6 alerta amarelo próprio do período especial (flexibilização, entra no saldo)", "flexibilização do período especial “Natal”" in jt)
     check("N7 9h00 no dia e 11 h entre jornadas (22h→9h) não ficam em vermelho", "acima de 10 h" not in jt and "mínimo de 11 h" not in jt)
     # A — avançado recolhido, abas curtas
-    check("A1 backup, detalhes da escala e simulação começam recolhidos", pg.evaluate("['advStorage','advScale','advSim'].every(i=>!document.getElementById(i).open)"))
+    check("A1 backup, detalhes da escala e simulação começam recolhidos", pg.evaluate("['advScale','advSim'].every(i=>!document.getElementById(i).open)"))
     tabs = pg.eval_on_selector_all('.tabs button', 'b=>b.map(x=>x.innerText.trim())')
     check("A2 abas com nomes curtos", tabs == ["👥 Equipe", "📅 Gerar escala", "🗓 Calendário", "🕘 Horários", "⚖ Lei"], str(tabs))
     pg.set_viewport_size({"width": 390, "height": 844}); pg.wait_for_timeout(200)

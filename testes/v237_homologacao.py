@@ -50,6 +50,7 @@ with sync_playwright() as p:
 
     # X — exportação e impressão (regressão; formato da 2.36)
     pg.click('[data-tab="scale"]'); pg.fill('#periodStart', '01/12/2026'); pg.fill('#rangeEnd', '31/12/2026')
+    pg.click('[data-tab="month"]'); pg.wait_for_timeout(200)  # v2.56: CSV em Conferir e imprimir
     with pg.expect_download() as dl: pg.click('#csvBtn')
     csv = open(dl.value.path(), encoding="utf-8-sig").read()
     check("X1 CSV exportado com equipe e dias", csv.count("\n") > 300 and "Trabalha" in csv, f"{csv.count(chr(10))} linhas")
@@ -61,10 +62,10 @@ with sync_playwright() as p:
     check("X4 impressão sem rolagem lateral", pg.evaluate("document.documentElement.scrollWidth<=window.innerWidth+1"))
     pg.emulate_media(media="screen"); pg.evaluate("document.body.classList.remove('report-mode')")
     pg.click('[data-tab="team"]'); pg.wait_for_timeout(200)
-    check("M1 cadastro novo sem horário pré-preenchido", [pg.input_value(x) for x in ('#empIn','#empOut','#empBreak','#empHours')] == ['','','',''])
+    check("M1 cadastro novo sem campos de horário (aba Horários) e sem jornada pré-escolhida", pg.locator('#employeeForm #empIn, #employeeForm #empOut').count() == 0 and pg.input_value('#empHours') == '')
     n0 = len(json.loads(pg.evaluate("localStorage.getItem('mundial_escalas_v2')"))["employees"])
     pg.fill('#empName', 'Teste'); pg.click('#saveEmployeeBtn'); pg.wait_for_timeout(400)
-    check("M2 cadastro sem horários é recusado", len(json.loads(pg.evaluate("localStorage.getItem('mundial_escalas_v2')"))["employees"]) == n0)
+    check("M2 cadastro incompleto (sem cargo e jornada) é recusado", len(json.loads(pg.evaluate("localStorage.getItem('mundial_escalas_v2')"))["employees"]) == n0)
     check("M3 simulador livre em branco pede preenchimento", "Preencha entrada" in pg.evaluate("(showTab('hours'),$('calcResult').textContent)"))
     check("X5 sem erros de JS", not errs, str(errs[:2]))
     b.close()

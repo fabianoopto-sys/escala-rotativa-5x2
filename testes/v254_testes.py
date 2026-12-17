@@ -68,15 +68,16 @@ with sync_playwright() as p:
     pg.evaluate("state.configs.Local.schedule.base[0]={...state.configs.Local.schedule.base[0],out:'18:00'}")
     # formulário: novo funcionário sem preencher horários
     pg.click('[data-tab="team"]'); pg.wait_for_timeout(200)
-    padrao = pg.is_checked('#empUseStore')
+    padrao = not pg.query_selector('#employeeForm #empIn')  # v2.56: o cadastro não tem mais campos de horário
     pg.fill('#empName', 'Nova Pessoa'); pg.select_option('#empRole', 'Caixa'); pg.select_option('#empHours', '42'); pg.select_option('#empTeam', '1'); pg.wait_for_timeout(200)
     pg.click('#saveEmployeeBtn'); pg.wait_for_timeout(800)
-    nova = pg.evaluate("state.employees.find(e=>e.name==='Nova Pessoa')")
-    check("A9 cadastro novo: 'Utilizar os horários gerais' vem marcado e salva sem digitar entrada/saída", padrao and nova and nova.get('sched') == 'store' and nova.get('in') == '08:00', str(nova and {k: nova.get(k) for k in ('sched', 'in', 'out', 'break')}))
+    nova = pg.evaluate("(()=>{const e=state.employees.find(e=>e.name==='Nova Pessoa');return e&&{...e,work:empDay(e,'2027-01-11').work}})()")
+    check("A9 cadastro novo com equipe: usa os horários gerais sem digitar horário (8h24)", padrao and nova and nova.get('sched') == 'store' and nova.get('work') == 504, str(nova and {k: nova.get(k) for k in ('sched', 'in', 'out', 'work')}))
     pg.fill('#empName', 'Sem Equipe'); pg.select_option('#empRole', 'Caixa'); pg.select_option('#empHours', '42'); pg.select_option('#empTeam', ''); pg.wait_for_timeout(200)
-    pg.click('#saveEmployeeBtn'); pg.wait_for_timeout(500)
+    pg.click('#saveEmployeeBtn'); pg.wait_for_timeout(800)
     msg = pg.inner_text('#empNotice')
-    check("A10 sem equipe de intervalo: pede a equipe (ou jornada individual) e não salva", 'equipe de intervalo' in msg and not pg.evaluate("state.employees.some(e=>e.name==='Sem Equipe')"), msg[:120])
+    check("A10 sem equipe de intervalo: salva e orienta a definir a jornada em Horários → Exceções individuais", 'Exceções individuais' in msg and pg.evaluate("state.employees.some(e=>e.name==='Sem Equipe'&&e.sched==='own')"), msg[:160])
+    pg.evaluate("state.employees=state.employees.filter(e=>e.name!=='Sem Equipe')")
     pg.evaluate("state.employees=state.employees.filter(e=>e.name!=='Nova Pessoa')")
     pg.evaluate("resetEmployeeEditor()")
 

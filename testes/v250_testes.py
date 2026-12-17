@@ -47,13 +47,14 @@ with sync_playwright() as p:
     au = pg.evaluate("(()=>{const r=auditEmp(state.employees[2],'2026-12-01','2026-12-31',schedCfg());return {min:r.days.map(d=>d.date).sort()[0],al:r.alerts.map(a=>a.date).sort()[0]||''}})()")
     check("C5 calculadora do mês só conta a partir de 13/12", au["min"] >= "2026-12-13" and (not au["al"] or au["al"] >= "2026-12-07"), str(au))
     pg.click('[data-tab="scale"]'); pg.fill('#periodStart', '13/12/2026'); pg.fill('#rangeEnd', '31/12/2026')
+    pg.click('[data-tab="month"]'); pg.wait_for_timeout(200)  # v2.56: CSV só em Conferir e imprimir
     with pg.expect_download() as dl: pg.click('#csvBtn')
     csv = open(dl.value.path(), encoding="utf-8-sig").read()
     check("C6 CSV de 13 a 31/12 sem datas anteriores", "/12/2026" in csv and not any(f'"{d:02d}/12/2026"' in csv for d in range(1, 13)))
     rep = pg.evaluate("reportData('2026-12-13','2026-12-31')")
     check("C7 impressão de 13 a 31/12: os 12 dias anteriores saem sem marcação", rep.count('report-cell out') == 12, str(rep.count('report-cell out')))
     rep2 = pg.evaluate("reportData('2026-12-01','2026-12-31')")
-    check("C8 impressão do mês inteiro (pedido): mostra também as escalas antigas de 01 a 12/12", rep2.count("Fora do período") == 0 and rep2.count("presentes") >= 31)
+    check("C8 impressão do mês inteiro (pedido): mostra também as escalas antigas de 01 a 12/12", rep2.count("Fora do período") == 0 and rep2.count("report-names") + rep2.count("report-closed") >= 31)
     # histórico sob demanda
     pg.click('[data-tab="month"]'); pg.check('#histToggle'); pg.wait_for_timeout(300)
     h = pg.evaluate("['2026-12-01','2026-12-08'].map(d=>getDaySchedule(d).saved)")

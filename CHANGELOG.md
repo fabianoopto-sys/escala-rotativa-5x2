@@ -1,5 +1,32 @@
 # Changelog — Escala Rotativa 5×2
 
+## 2.56 — 17/12/2026 — Simplificação: um lugar para cada função, horários só na aba Horários, impressão enxuta
+
+- **Botões e funções duplicados:**
+  - Imprimir e Exportar CSV saíram da aba Gerar escala; ficam só em Conferir e imprimir (o CSV usa o período selecionado).
+  - O limite semanal saiu da aba Gerar escala; fica só na aba Lei (Parâmetros legais).
+  - O backup fica num lugar só: o botão 💾 Backup da barra de etapas abre a área "Backup e dados deste aparelho" (vincular/abrir arquivo, exportar, importar e limpar). O botão "Baixar cópia de segurança", que repetia o "Exportar backup JSON", foi retirado.
+  - Mantidos, por serem funções diferentes: imprimir o mês × imprimir o período; calculadora mensal × simulação livre; tabela da semana × ajuste manual do calendário.
+- **Horários só na aba Horários**, em três seções: 1. Horários gerais do estabelecimento (com sábados longos e curtos), 2. Horários especiais por data ou período e 3. Exceções individuais (nova).
+  - O cadastro do funcionário não tem mais os campos de entrada, saída, almoço e sábado; mostra só de onde vem o horário.
+  - As jornadas diferenciadas já gravadas continuam valendo e aparecem em Exceções individuais. É possível criar uma exceção a partir dos horários gerais da equipe ou voltar aos horários gerais, e o horário individual antigo fica guardado.
+  - Quem segue os horários gerais e não tem horário individual guardado usa os horários gerais da equipe em todos os cálculos (geração, alertas, calculadora, conferência, impressão e CSV). Nada é apagado.
+- **Sábados longos e curtos:** a regra pela posição no mês ficou explícita na tela (1º e 2º longos; 3º, 4º e 5º curtos). O feriado não muda a posição, e na virada do mês a semana segue o seu sábado.
+- **Experiência:** os níveis existentes passaram a se chamar Experiente, Intermediário e Em desenvolvimento (facultativos e só na tela).
+  - Na divisão padrão dos grupos de folga, os experientes (e os em desenvolvimento) são espalhados, sem mexer em Gerente/Sub nem nas equipes.
+  - Sem classificação, nada muda.
+  - O quadro de equipes sugere equilibrar as Equipes 1 e 2, sem trocar ninguém automaticamente.
+- **Impressão:**
+  - O calendário traz só as datas, os nomes de folga, os feriados (discretos) e os fechamentos. Saíram os horários, os presentes e as informações técnicas.
+  - A lista individual ficou compacta, em duas colunas: nome, folgas atribuídas e folgas consecutivas. Os dias de loja fechada não entram como folga. Nenhum funcionário é dividido entre páginas.
+  - Nome do estabelecimento opcional no cabeçalho.
+  - Sem fundo escuro ao imprimir com fundos.
+  - O CSV administrativo continua completo.
+- **Testes:**
+  - Novo `testes/v256_testes.py`, com 53 verificações e dados fictícios.
+  - Os testes antigos foram atualizados para os novos lugares dos botões e dos horários.
+  - Comparação com o backup real: grupos, escalas, presentes e jornadas idênticos aos da 2.55.
+
 ## 2.55 — 16/12/2026 — Destaque da aba acompanha a tela; almoço e jantar com a mesma regra
 
 - **Abas:**

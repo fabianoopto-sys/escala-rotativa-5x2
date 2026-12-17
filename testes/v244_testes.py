@@ -151,8 +151,10 @@ with sync_playwright() as p:
     pg.evaluate("async st=>{localStorage.clear();localStorage.setItem('mundial_escalas_v2',JSON.stringify(st));await new Promise(r=>{const q=indexedDB.deleteDatabase('escala_rotativa_dados_local_2_8');q.onsuccess=q.onerror=q.onblocked=()=>r()})}", st)
     pg.reload(); pg.wait_for_timeout(400); pg.click('[data-tab="team"]'); pg.wait_for_timeout(300)
     g0 = pg.evaluate("rotGroups()")
-    check("G1 grupos padrão = rodízio da 2.44 (ordem do cadastro, 5 grupos)", len(g0) == 5 and g0[0] == ["v0", "v5"] and g0[3] == ["v3", "g"], str(g0))
-    check("G2 quadro mostra os grupos e avisa conflitos (ex.: 2 Sênior juntos)", pg.locator('.grp-card').count() == 5 and "Sênior juntos" in pg.inner_text('#groupsBoard'))
+    lvl = dict(zip([x["id"] for x in st["employees"] if x["role"] == "Vendedor"], lv))
+    # v2.56: a divisão padrão espalha os experientes (v5 troca com v7, da mesma equipe); o resto segue a ordem do cadastro
+    check("G1 grupos padrão: 5 grupos, no máximo 1 experiente por grupo, demais na ordem do cadastro", len(g0) == 5 and all(sum(1 for i in g if lvl.get(i) == "S") <= 1 for g in g0) and g0[0][0] == "v0" and g0[3] == ["v3", "g"], str(g0))
+    check("G2 quadro mostra os grupos e avisa conflitos (ex.: 2 experientes na mesma folga)", pg.locator('.grp-card').count() == 5 and "experientes na mesma folga" in pg.evaluate("groupWarns(['v0','v1']).map(w=>w[1]).join(';')") and "Experiente" in pg.inner_text('#groupsBoard'))
     pg.click('#grpAuto'); pg.wait_for_timeout(200)
     ga = pg.evaluate("groupsDraft.map(g=>groupWarns(g).filter(w=>w[1].includes('Sênior')||w[1].includes('Júnior')||w[1].includes('Gerente')).length)")
     gs = pg.evaluate("groupsDraft.map(g=>g.length)")

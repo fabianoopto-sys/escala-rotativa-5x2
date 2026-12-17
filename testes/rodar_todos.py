@@ -7,7 +7,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from comum import servidor
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
-BATERIA = [["e2e_testes.py", "http://localhost:8765/index.html"], ["v236_testes.py"], ["v237_testes.py"], ["v238_testes.py"], ["v244_testes.py"], ["v250_testes.py"], ["v254_testes.py"], ["v255_testes.py"],
+BATERIA = [["e2e_testes.py", "http://localhost:8765/index.html"], ["v236_testes.py"], ["v237_testes.py"], ["v238_testes.py"], ["v244_testes.py"], ["v250_testes.py"], ["v254_testes.py"], ["v255_testes.py"], ["v256_testes.py"],
            ["check_auto.py"], ["check_teams.py"], ["check_teams.py", "ferias"], ["repro_dez.py"], ["sizes.py"], ["beta_check.py"], ["plataforma_e2e.py"], ["plataforma_ux.py"]]
 
 # Opcional (RC1 §2): --navegadores repete os fluxos da plataforma em Chrome, Edge e Safari/WebKit (decisão de 12/12/2026; ~20 min).
