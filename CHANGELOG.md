@@ -1,5 +1,26 @@
 # Changelog — Escala Rotativa 5×2
 
+## 2.54 — 16/12/2026 — Horários num lugar só, jantar facultativo, folgas equilibradas e ajuste manual no calendário
+
+Kaizen de simplificação operacional (homologação com dados reais).
+
+- **Horários centralizados:** no cadastro, a nova opção **"Utilizar os horários gerais do estabelecimento"** vem marcada por padrão. Com ela, entrada, saída, almoço e jantar vêm da aba **Horários e jornada**, pela equipe de intervalo (1 ou 2), para qualquer cargo (inclusive Caixa, sem entrar nas regras de equipe do rodízio). Desmarcada, ou se o usuário digitar entrada e saída, vale a jornada individual diferenciada.
+  - Prioridade única para escala, calculadora, alertas, impressão e CSV: jornada individual → horário especial do estabelecimento → horário geral.
+  - A origem do horário aparece na lista da equipe e na calculadora.
+  - **Migração:** cadastros antigos não mudam (quem já usava o horário da equipe continua; os demais seguem com o horário individual até o administrador marcar a opção).
+- **Jantar facultativo:** em branco ou zerado (início = fim, ex.: 00:00–00:00) significa que não há jantar (sem alerta, sem desconto e sem aparecer nas escalas e relatórios). Só um dos campos preenchido gera aviso de informação incompleta, sem bloquear o salvamento. Jantar informado continua validado (sequência, dentro do expediente, sem sobrepor o almoço). O almoço continua obrigatório quando preenchido.
+- **Folgas equilibradas (causa da concentração na segunda):**
+  - Na divisão padrão dos grupos de folga, com 5 pessoas por equipe, Gerente e Sub caíam no mesmo grupo. O rodízio fixo falhava e o gerador caía no modo livre, que favorecia a folga dupla domingo+segunda e amontoava folgas na segunda.
+  - Agora a divisão padrão nunca junta Gerente e Sub. Só troca quando há colisão: grupos já separados, como os da loja real, não mudam.
+  - No rodízio fixo, o modo livre de reserva não favorece mais a segunda, porque a dupla domingo+segunda já vem pela ordem do rodízio.
+- **Ajuste manual no calendário:** ao clicar no dia, use **"✏️ Ajustar folgas desta semana"** para transferir a segunda folga de um funcionário para outro dia ou trocar as folgas entre dois funcionários.
+  - A prévia mostra os presentes por dia e as horas na semana (antes → depois). Um ajuste que viola uma regra (cobertura mínima, gerência, folgas, jornada, interjornada) aparece em vermelho e não pode ser salvo.
+  - Salvar recalcula tudo, sem gerar o mês de novo e sem mexer em outros funcionários.
+  - **"↩ Desfazer última alteração"** está disponível, e os ajustes persistem depois de fechar e abrir.
+  - Gerar de novo por cima de uma semana com ajuste manual pede confirmação explícita.
+- **Nomes na tela:** com primeiro nome repetido, o calendário mostra nome + sobrenome (antes, "Ana P." para as duas).
+- **Testes:** `testes/v254_testes.py` (34 verificações: horários A1–A10, jantar B1–B7, cálculos C1–C3, folgas e ajuste manual D1–D11, integridade E1–E3). Também a comparação 2.53 × 2.54 com o backup real (grupos, escalas e jornadas idênticos; nada versionado).
+
 ## 2.53 — 16/12/2026 — Impressão do calendário: nome e sobrenome, domingo sem lista de nomes
 
 - **Loja fechada:** no domingo (e em outro dia com a loja fechada e ninguém trabalhando) a impressão mostra só "Loja fechada — descanso semanal de todos" (no feriado, "Loja fechada — feriado"; no fechamento para compensar horas, "Loja fechada — compensação de horas"). A lista com o nome de todos foi retirada. Não se usa "DSR coletivo", porque o descanso semanal remunerado (Lei 605/1949) é um direito individual e "coletivas" lembra férias coletivas (CLT, art. 139), que é outro instituto.
