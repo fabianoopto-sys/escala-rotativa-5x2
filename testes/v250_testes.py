@@ -54,7 +54,7 @@ with sync_playwright() as p:
     rep = pg.evaluate("reportData('2026-12-13','2026-12-31')")
     check("C7 impressão de 13 a 31/12: os 12 dias anteriores saem sem marcação", rep.count('report-cell out') == 12, str(rep.count('report-cell out')))
     rep2 = pg.evaluate("reportData('2026-12-01','2026-12-31')")
-    check("C8 impressão do mês inteiro (pedido): mostra também as escalas antigas de 01 a 12/12", rep2.count("Fora do período") == 0 and rep2.count("report-names") + rep2.count("report-closed") >= 31)
+    check("C8 impressão do mês inteiro (pedido): mostra também as escalas antigas de 01 a 12/12", rep2.count("Fora do período") == 0 and rep2.count("report-names") + rep2.count("report-closed") + rep2.count("report-none") >= 31)
     # histórico sob demanda
     pg.click('[data-tab="month"]'); pg.check('#histToggle'); pg.wait_for_timeout(300)
     h = pg.evaluate("['2026-12-01','2026-12-08'].map(d=>getDaySchedule(d).saved)")

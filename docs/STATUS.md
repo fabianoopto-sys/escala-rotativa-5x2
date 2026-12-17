@@ -2,6 +2,8 @@
 
 Atualizado em **12/12/2026**. Branches locais: **`v2.36-plataforma`** (RC1 congelada), **`academia-1.3-fundamentos`** (Academia 1.3, Fases 0–2 e preparação da Fase 3, a partir de `cd062fa`) e **`academia-2.1-homologacao-integrada`** (Academia 2.1, a partir de `37c747a`) e **`academia-2.2-excelencia-pedagogica`** (Academia 2.2, a partir de `faf2881`) e **`academia-2.3-pronta-para-implantacao`** (Academia 2.3, a partir de `f381629`) e **`academia-2.4-acompanhamento-individual`** (Academia 2.4, a partir de `ed3682c`). **Publicado em 12/12/2026, com autorização do Fabiano:** a Academia 2.4 foi juntada na `main` (avanço direto) e enviada ao GitHub. O site da Escala passou para a **2.36**. A plataforma ainda não está instalada nas lojas: siga `IMPLANTACAO_ACADEMIA.md`.
 
+> **17/12/2026 — Escala 2.57:** correção da impressão — dias sem escala dentro do período (ex.: 07 a 12/12) com célula padrão e "Sem escala"; "Sem folguistas" e "Loja fechada" padronizados.
+>
 > **17/12/2026 — Escala 2.56:** simplificação — imprimir/CSV só em Conferir e imprimir, backup num lugar só, horários só na aba Horários (gerais, especiais e exceções individuais), experiência como critério flexível, impressão enxuta (calendário só com folgas; lista individual compacta). Pendentes: alteração individual por data, CCT, marcar 26/12 como compensação, sobrenomes no cadastro.
 >
 > **16/12/2026 — Escala 2.55:** destaque da aba/etapa acompanha a tela aberta; almoço e jantar com a mesma regra (vazio/zerado = sem intervalo; um campo = incompleto; falta de intervalo só como alerta da lei).

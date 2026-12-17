@@ -1,5 +1,18 @@
 # Changelog — Escala Rotativa 5×2
 
+## 2.57 — 17/12/2026 — Correção da impressão: dias sem escala dentro do período
+
+- **Problema:** no relatório de dezembro, os dias 07 a 12/12 saíam em branco e sem contorno, enquanto 01 a 06/12 saíam como "Sem escala".
+- **Causa:** a semana de 07/12 foi salva com início em 13/12. Os dias 07 a 12 estavam marcados como "fora do período da semana salva", e o relatório confundia essa marca com "fora do período pedido na impressão".
+- **Agora:** todas as datas do período pedido aparecem com célula e contorno padronizados:
+  - "Sem escala" (discreto) quando não há escala salva.
+  - "Loja fechada" quando o estabelecimento está fechado.
+  - "Sem folguistas" quando há escala salva e ninguém de folga.
+  - Os nomes, quando há folguistas.
+  - Datas fora do período pedido continuam discretas.
+- Vale para o relatório do mês e para o do período. As escalas salvas não são alteradas nem geradas de novo, e o layout da 2.56 foi mantido.
+- **Testes:** novo `testes/v257_testes.py`, com 9 verificações; v256, v250 e e2e passaram.
+
 ## 2.56 — 17/12/2026 — Simplificação: um lugar para cada função, horários só na aba Horários, impressão enxuta
 
 - **Botões e funções duplicados:**
