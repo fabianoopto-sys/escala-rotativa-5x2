@@ -85,14 +85,14 @@ with sync_playwright() as p:
       return {zero:c(D({d1a:'00:00',d1b:'00:00'})),vazio:c(D({})),um:c(D({d1a:'18:00'})),ok:c(D({d1a:'18:00',d1b:'19:00'})),inv:c(D({d1a:'19:00',d1b:'18:00'})),sob:c(D({d1a:'12:00',d1b:'14:00'}))}}""")
     check("B1 jantar zerado (00:00–00:00) = sem jantar, sem alerta, sem desconto (13h − 2h = 11h)", j['zero']['e'] == '' and j['zero']['warn'] == '' and j['zero']['din'] == 0 and j['zero']['w'] == 660, str(j['zero']))
     check("B2 jantar não preenchido = sem jantar, sem alerta", j['vazio']['e'] == '' and j['vazio']['warn'] == '' and j['vazio']['w'] == 660, str(j['vazio']))
-    check("B3 só um campo do jantar = alerta de informação incompleta (sem bloquear, sem desconto)", j['um']['e'] == '' and 'incompleto' in j['um']['warn'] and j['um']['w'] == 660, str(j['um']))
+    check("B3 só um campo do jantar = alerta de informação incompleta (sem bloquear, sem desconto)", j['um']['e'] == '' and 'incomplet' in j['um']['warn'] and j['um']['w'] == 660, str(j['um']))
     check("B4 jantar correto (18–19) desconta 1h → 10h", j['ok']['e'] == '' and j['ok']['w'] == 600 and j['ok']['din'] == 60, str(j['ok']))
     check("B5 jantar invertido e jantar sobreposto ao almoço = erro", j['inv']['e'] != '' and 'sobrepõem' in j['sob']['e'], str([j['inv']['e'], j['sob']['e']]))
     bt = pg.evaluate(f"[dayTimes({E('2')},'2026-12-11').dinner,dayTimes({E('2')},'2026-12-15').dinner,dayTimes({E('2')},'2026-12-28').dinner,empDay({E('2')},'2026-12-11').dinner,empDay({E('2')},'2026-12-28').dinner]")
     check("B6 normal sem jantar → Natal com jantar → volta ao normal sem jantar (sem exibir nem descontar)", bt == ['', '18:00–19:00', '', 0, 0], str(bt))
     pg.click('[data-tab="hours"]'); pg.wait_for_timeout(300)
     sv = pg.evaluate("""async()=>{renderSched();schedDraft.periods[0].days[5]={...schedDraft.periods[0].days[5],d1a:'17:30',d1b:''};$('saveSched').click();await new Promise(r=>setTimeout(r,700));return $('schedNotice').innerText}""")
-    check("B7 salvar horários com jantar incompleto: salva e mostra o aviso", 'Horários salvos' in sv and 'incompleto' in sv, sv[:160])
+    check("B7 salvar horários com jantar incompleto: salva e mostra o aviso", 'Horários salvos' in sv and 'incomplet' in sv, sv[:160])
 
     # ---------- C. Cálculos ----------
     cc = pg.evaluate("""()=>{const w=(i,o,l)=>{const [a,b]=(l||'-').split('-');return calcDay({in:i,out:o,l1a:a||'',l1b:b||''},'1').work};

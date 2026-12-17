@@ -1,5 +1,19 @@
 # Changelog — Escala Rotativa 5×2
 
+## 2.55 — 16/12/2026 — Destaque da aba acompanha a tela; almoço e jantar com a mesma regra
+
+- **Abas:**
+  - **Problema:** o contorno azul da barra de etapas (1. Equipe → 4. Conferir) marcava a "próxima etapa pendente", e não a tela aberta, por isso ficava parado na Equipe.
+  - **Agora:** o contorno acompanha a tela aberta, tanto no menu quanto na barra de etapas, e só a aba ativa fica destacada.
+  - Passar o mouse mostra um contorno discreto, e a transição é suave (desligada para quem prefere menos movimento).
+  - O foco por teclado continua visível, e a aba aberta recebe `aria-current`. A etapa pendente aparece com borda tracejada.
+- **Intervalos (almoço e jantar):** uma só função interpreta qualquer intervalo, no cadastro individual, no sábado do cadastro, nos horários gerais, nos especiais, na calculadora, na geração, nos relatórios e na impressão.
+  - Vazio ou zerado (00:00–00:00) significa que não há intervalo: nada é descontado e não aparece erro de horário.
+  - Um campo só é tratado como informação incompleta (aviso nos horários gerais e especiais; no cadastro individual, pede para completar antes de salvar).
+  - Os dois campos preenchidos são calculados e validados (dentro do expediente e sem sobreposição).
+  - **Validação de horário separada da conformidade trabalhista:** a falta de intervalo gera só o alerta da lei (CLT, art. 71: 15 min entre 4 h e 6 h; 1 h acima de 6 h), nunca "horário inválido".
+- **Testes:** `testes/v255_testes.py` (24 verificações). Abas no PC e no celular (destaque, hover, transição, teclado). Intervalos: 09–14 zerado = 5h com alerta legal; 09–13 = 4h; 15 min = 4h45; 08–18h03 com 1h30 = 8h33; 09–22 com 2h + 1h = 10h; campo único; fora do expediente; sobreposição; Equipes 1 e 2 diferentes; dados antigos preservados. Comparação 2.54 × 2.55 com o backup real: escalas e jornadas idênticas.
+
 ## 2.54 — 16/12/2026 — Horários num lugar só, jantar facultativo, folgas equilibradas e ajuste manual no calendário
 
 Kaizen de simplificação operacional (homologação com dados reais).

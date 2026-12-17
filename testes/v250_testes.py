@@ -99,7 +99,7 @@ with sync_playwright() as p:
     check("J1 sábado 9–17 com jantar 18–19 (depois da saída): sem erro, jantar ignorado, 7h", j['sab']['e'] == '' and j['sab']['w'] == 420 and j['sab']['din'] == 0, str(j['sab']))
     check("J2 jantar só com início ou em branco = não há jantar", j['meio']['e'] == '' and j['meio']['w'] == 420, str(j['meio']))
     check("J3 dia de semana 9–22 com almoço e jantar de 2h: 9h, jantar contado", j['semana']['e'] == '' and j['semana']['w'] == 540 and j['semana']['din'] == 120, str(j['semana']))
-    check("J4 almoço incompleto continua sendo erro", 'almoço' in j['almoco']['e'], str(j['almoco']))
+    check("J4 almoço incompleto: informação incompleta (aviso, sem desconto) — regra da 2.55", j['almoco']['e'] == '' and j['almoco']['w'] == 480, str(j['almoco']))
     pg.click('[data-tab="hours"]'); pg.wait_for_timeout(300)
     msg = pg.evaluate("""async()=>{const D=(i,o,x)=>({in:i,out:o,...x});const days=Array.from({length:7},(_,i)=>i<5?D('09:00','22:00',{l1a:'12:00',l1b:'14:00',l2a:'14:00',l2b:'16:00',d1a:'18:00',d1b:'20:00',d2a:'20:00'}):i===5?D('09:00','17:00',{l1a:'12:00',l1b:'13:00',l2a:'13:00',l2b:'14:00',d1a:'18:00',d1b:'19:00'}):{});
       renderSched();schedDraft.periods=[{id:'natal',name:'Natal',start:'2026-12-14',end:'2026-12-23',days}];$('saveSched').click();await new Promise(r=>setTimeout(r,600));return $('schedNotice').innerText}""")
