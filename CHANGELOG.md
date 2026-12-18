@@ -1,5 +1,47 @@
 # Changelog — Escala Rotativa 5×2
 
+## 2.58 — 18/12/2026 — Adequação à CCT 2026/2027 do comércio (Cornélio Procópio)
+
+Regras decididas pelo Fabiano em 18/12/2026, a partir do quadro CCT × aplicação. O PDF da CCT fica fora do repositório.
+
+- **Jornada:**
+  - 42 h por semana de referência a partir de 16/12/2026, sem aplicação retroativa: 14 e 15/12 seguem a regra anterior. A transição legal para 40 h, em 16/12/2027, foi mantida.
+  - Até 9h15 por dia é jornada normal; o que passar disso é hora extra (cl. 28ª §3º-A e 22ª).
+  - Semana abaixo de 42 h é mostrada sem débito (cl. 28ª §3º-B e §4º).
+- **Lanche de 15 min (cl. 23ª):** conta como trabalho. Exemplo: sábado de 09:00 às 14:00 com lanche = 5h00.
+- **Intervalos:** campo zerado ou vazio significa que não há intervalo (nada é presumido). Os alertas seguem a CCT:
+  - 🔴 sem intervalo acima de 6 h;
+  - 🔴 intervalos acima de 2 h;
+  - 🟡 intervalo abaixo de 1 h (só com acordo escrito);
+  - 🟡 almoço + jantar (jornada contínua, cl. 28.1 §8º);
+  - 🟡 trabalho após 19h30 (cl. 24ª).
+- **Janela da CCT (cl. 28ª §3º):**
+  - Segunda a sexta, das 8h às 18h15; 1º e 2º sábados, das 8h às 17h; demais sábados, das 8h às 13h, pela posição no mês (feriado não transfere o sábado longo).
+  - Nas datas da cl. 28-A vale também o horário especial; em 24 e 31/12, só das 9h às 16h.
+  - Fora da janela: 🔴 "exige acordo coletivo prévio" (o cadastro do horário não presume a autorização).
+- **Sugestões para fechar 42 h** (aba Horários, só texto, nada muda sozinho): saída mais cedo, almoço maior (até 2 h, sem deixar a loja sem equipe), sábado menor ou hora extra.
+- **Calendário da cl. 28-A** (aba Horários, já configurado):
+  - Horários especiais de dezembro e de 2027 (facultativos, limite máximo).
+  - Domingo 20/12 (abertura facultativa).
+  - Compensações em 26/12/2026 e 08/02/2027 (só para quem usou horário especial em dezembro).
+  - Feriados municipais: 02/01, 09/02, 15/02 e 27/05/2027.
+  - "Aplicar" grava o feriado ou a compensação **sem refazer escalas já salvas**: a semana fica com alerta 🔴 até ser gerada de novo ou ajustada.
+- **Alertas sem bloqueio:**
+  - Acima de 10 h, interjornada abaixo de 11 h, domingos seguidos e horas semanais passaram a ser alertas 🔴/🟡 e não bloqueiam a aprovação. A aprovação não regulariza a irregularidade.
+  - Continuam bloqueando: integridade (dias, folgas, cobertura, equipes) e a regra Gerente × Sub.
+- **Calculadora:**
+  - Acima de 42 h (+) e abaixo (− sem débito) por semana e no mês.
+  - Folga dupla mensal (🟡 só alerta; o rodízio não muda).
+  - Feriado na folga (🟡 conferir com os sindicatos; nenhum 3º descanso é criado).
+  - Início de férias (🔴 cl. 9ª).
+  - Prazo de divulgação (cl. 28.1 e 28-A §6º) e vigência da CCT (até 31/10/2027).
+  - Certidão de Adesão para horários especiais e banco de horas (cl. 36ª §5º).
+- Relatório, impressão, CSV, cadastros, rodízio e escalas salvas preservados.
+- **Testes:**
+  - Novo `testes/v258_testes.py`, com 45 verificações.
+  - Ajustados v237, v244, v254, v255 e homologação para as regras novas (lanche pago, alertas sem bloqueio, intervalos da CCT).
+  - Comparação 2.57 × 2.58 com os dados reais: escalas salvas, cadastros e geração idênticos.
+
 ## 2.57 — 17/12/2026 — Correção da impressão: dias sem escala dentro do período
 
 - **Problema:** no relatório de dezembro, os dias 07 a 12/12 saíam em branco e sem contorno, enquanto 01 a 06/12 saíam como "Sem escala".

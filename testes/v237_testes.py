@@ -53,7 +53,7 @@ with sync_playwright() as p:
     check("C3 Natal 09–22 menos 2h almoço e 1h jantar = 10h00", f(NATAL[0], "1")[0] == "10h00")
     check("C4 09–17 menos 1h = 7h00", f(day("09:00", "17:00", "12:00-13:00"), "1")[0] == "7h00")
     check("C5 09–13 sem intervalo = 4h00", f(day("09:00", "13:00"), "1")[0] == "4h00")
-    check("C6 08–13 menos 15 min = 4h45", f(day("08:00", "13:00", "10:00-10:15"), "1")[0] == "4h45")
+    check("C6 08–13 com lanche de 15 min pago = 5h00 (CCT cl. 23ª — v2.58)", f(day("08:00", "13:00", "10:00-10:15"), "1")[0] == "5h00")
     check("C7 almoço e jantar sobrepostos acusam erro", "sobrepõem" in f(day("09:00", "22:00", "11:00-13:00", "", "12:00-14:00"), "1")[1])
     check("C8 intervalo fora do expediente acusa erro", "fora do expediente" in f(day("08:00", "18:00", "19:00-20:00"), "1")[1])
     check("C9 virada de dia: 22:00–06:00 menos 1h = 7h00", f(day("22:00", "06:00", "02:00-03:00"), "1")[0] == "7h00")
@@ -103,13 +103,13 @@ with sync_playwright() as p:
     check("J8 quem não tem equipe segue o horário do cadastro (5×8h24 = 42h)", c == 42 * 60, str(c))
     pg.click('[data-tab="hours"]'); pg.fill('#jMonth', '2026-12'); pg.dispatch_event('#jMonth', 'change'); pg.wait_for_timeout(300)
     t = pg.inner_text('#jornadaResult')
-    check("J9 calculadora mostra cores, pendência jurídica e detalhamento", "Violação" in t and "Pendência jurídica" in t and "Ana" in t, t[:200])
+    check("J9 calculadora mostra cores, referência da CCT e detalhamento (v2.58)", "Irregularidade" in t and "CCT" in t and "Ana" in t, t[:200])
     pg.fill('[data-blk="0"][data-d="0"][data-f="out"]', '23:00'); pg.wait_for_timeout(200)
     check("J10 alteração não salva recalcula na hora (prévia)", "Prévia com horários ainda não salvos" in pg.inner_text('#jornadaResult'))
 
     # W — escala semanal e validação
     r = pg.evaluate("""()=>{const v=evaluate(state.weeks['Local|2026-12-21'].rows,'Local','2026-12-21');return [v.issues.join('|'),v.alerts.join('|')]}""")
-    check("W1 validação da semana bloqueia interjornada < 11 h", "descanso entre jornadas" in r[0], r[0][:200])
+    check("W1 interjornada < 11 h vira alerta 🔴 sem bloquear (v2.58)", "descanso entre jornadas" not in r[0] and "🔴" in r[1] and "descanso entre jornadas" in r[1], r[1][:200])
     r = pg.evaluate("""()=>{const v=evaluate(state.weeks['Local|2026-12-14'].rows,'Local','2026-12-14');return [v.issues.join('|'),v.alerts.join('|')]}""")
     check("W2 47 h programadas viram alerta, não bloqueio por horário", "acima de 42 h" in r[1] and "ultrapassam 10 h" not in r[0], r[1][:200])
 

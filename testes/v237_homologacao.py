@@ -46,7 +46,7 @@ with sync_playwright() as p:
     check("G4 escala semanal mostra o horário do dia (Natal 09:00–22:00)", "09:00–22:00" in head, head[:120])
     pg.click('[data-tab="hours"]'); pg.fill('#jMonth', '2026-12'); pg.dispatch_event('#jMonth', 'change'); pg.wait_for_timeout(300)
     t = pg.inner_text('#jornadaResult')
-    check("G5 calculadora do mês com a escala gerada (sem vermelho com horários válidos)", "Pessoas em vermelho\n0" in t, t[:160])
+    check("G5 calculadora do mês aponta 🔴 o Natal com 3 h de intervalos (CCT cl. 28.1 §8º — v2.58)", "Pessoas em vermelho" in t and "Pessoas em vermelho\n0" not in t, t[:160])
 
     # X — exportação e impressão (regressão; formato da 2.36)
     pg.click('[data-tab="scale"]'); pg.fill('#periodStart', '01/12/2026'); pg.fill('#rangeEnd', '31/12/2026')

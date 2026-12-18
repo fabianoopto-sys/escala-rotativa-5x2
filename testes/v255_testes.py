@@ -68,7 +68,7 @@ with sync_playwright() as p:
            ind:[lunchSpan('00:00','00:00','09:00','14:00'),lunchSpan('','','09:00','13:00'),lunchSpan('12:00','','09:00','18:00')]}}""")
         check("I1 09h–14h com almoço e jantar zerados = 5h, sem erro de horário, com alerta legal de intervalo (CLT, art. 71)", I['zero']['w'] == 300 and I['zero']['e'] == '' and I['zero']['warn'] == '' and '15 min' in I['zero']['law'], str(I['zero']))
         check("I2 09h–13h sem almoço e jantar = 4h, sem alertas", I['sem']['w'] == 240 and I['sem']['e'] == '' and I['sem']['law'] == '', str(I['sem']))
-        check("I3 09h–14h com 15 min = 4h45", I['q15']['w'] == 285 and I['q15']['law'] == '', str(I['q15']))
+        check("I3 09h–14h com 15 min = 5h (lanche pago, CCT cl. 23ª — v2.58)", I['q15']['w'] == 300 and I['q15']['law'] == '', str(I['q15']))
         check("I4 08h–18h03 com 1h30 de almoço, sem jantar = 8h33", I['a833']['w'] == 513 and I['a833']['d'] == 0, str(I['a833']))
         check("I5 09h–22h com 2h de almoço e 1h de jantar = 10h", I['n10']['w'] == 600, str(I['n10']))
         check("I6 almoço ou jantar com um campo só = informação incompleta (aviso, sem desconto, sem erro)", I['pl']['e'] == '' and 'incompleta' in I['pl']['warn'] and I['pl']['w'] == 540 and I['pd']['e'] == '' and 'incompleta' in I['pd']['warn'] and I['pd']['w'] == 480, str([I['pl'], I['pd']]))

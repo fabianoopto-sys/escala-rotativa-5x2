@@ -98,10 +98,10 @@ with sync_playwright() as p:
     # ---------- C. Cálculos ----------
     cc = pg.evaluate("""()=>{const w=(i,o,l)=>{const [a,b]=(l||'-').split('-');return calcDay({in:i,out:o,l1a:a||'',l1b:b||''},'1').work};
       return [w('08:00','18:00','11:00-12:36'),5*w('08:00','18:00','11:00-12:36'),calcDay({in:'09:00',out:'22:00',l1a:'11:00',l1b:'13:00',d1a:'18:00',d1b:'19:00'},'1').work,w('09:00','17:00','12:00-13:00'),w('09:00','13:00'),w('08:00','13:00','10:00-10:15')]}""")
-    check("C1 8h24 • 42h • 10h • 7h • 4h • 4h45", cc == [504, 2520, 600, 420, 240, 285], str(cc))
+    check("C1 8h24 • 42h • 10h • 7h • 4h • 5h (lanche de 15 min pago, CCT cl. 23ª — v2.58)", cc == [504, 2520, 600, 420, 240, 300], str(cc))
     gerar(pg, "14/12/2026", "10/01/2027")
     ij = pg.evaluate("""()=>{const W='2027-01-04',w=state.weeks['Local|'+W],sv=JSON.parse(JSON.stringify(config().schedule));const mk=(ent)=>{config().schedule.periods=[{id:'t',name:'Teste',start:'2027-01-04',end:'2027-01-10',days:[{in:'09:00',out:'22:00',l1a:'11:00',l1b:'13:00'},{in:ent,out:'17:00',l1a:'12:00',l1b:'13:00'},{},{},{},{},{}]}]};
-      mk('08:00');const r1=evaluate(w.rows,'Local',W).issues.filter(x=>x.includes('entre jornadas'));mk('09:00');const r2=evaluate(w.rows,'Local',W).issues.filter(x=>x.includes('entre jornadas'));config().schedule=sv;return [r1.length,r2.length,r1[0]||'']}""")
+      mk('08:00');const r1=evaluate(w.rows,'Local',W).alerts.filter(x=>x.includes('entre jornadas'));mk('09:00');const r2=evaluate(w.rows,'Local',W).alerts.filter(x=>x.includes('entre jornadas'));config().schedule=sv;return [r1.length,r2.length,r1[0]||'']}""")
     check("C2 saída 22h e entrada 08h = alerta de interjornada; entrada 09h = 11h, sem alerta", ij[0] > 0 and ij[1] == 0, str(ij))
     tot = pg.evaluate(f"""()=>{{const e={E('2')},a=auditEmp(e,'2026-12-14','2026-12-31',schedCfg());let s=0;for(let d='2026-12-14';d<='2026-12-31';d=move(d,1))if(codeOn(e,d)==='T')s+=empDay(e,d).work;return [a.total,s,a.weeks.length]}}""")
     check("C3 total mensal = soma dos dias (inclui semana parcial de 28 a 31/12)", tot[0] == tot[1] and tot[0] > 0, str(tot))

@@ -135,7 +135,7 @@ with sync_playwright() as p:
     pg.reload(); pg.wait_for_timeout(400); pg.click('[data-tab="hours"]'); pg.wait_for_timeout(300)
     sb, sa = pg.inner_text('#ss-base'), pg.inner_text('#ss-alt')
     check("H1 semana de sábado longo: 4×8h30 + sábado 8h00 = 42h00 ✓ (por equipe)", sb.count("42h00") >= 2 and "fecha 42 h" in sb, sb[:200])
-    check("H2 semana de sábado curto: 4×9h00 + 5h00 = 41h00, 1h00 abaixo, com 💡 de quanto aumentar", "41h00" in sa and "1h00 abaixo de 42 h" in sa and "💡 aumentar cerca de 0h12" in sa, sa[:250])
+    check("H2 semana de sábado curto: 4×9h00 + 5h00 = 41h00, 1h00 abaixo, sem débito (CCT cl. 28ª §3º-B — v2.58)", "41h00" in sa and "1h00 abaixo de 42 h" in sa and "não gera débito" in sa, sa[:250])
     pg.fill('[data-blk="alt"][data-d="5"][data-f="out"]', '15:00'); pg.wait_for_timeout(200)
     check("H3 total recalcula na hora ao mudar um horário (sábado curto até 15h → 42h00)", "fecha 42 h" in pg.inner_text('#ss-alt'))
     pg.fill('[data-blk="base"][data-d="0"][data-f="in"]', ''); pg.wait_for_timeout(200)
