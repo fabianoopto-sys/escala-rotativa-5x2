@@ -1,5 +1,29 @@
 # Changelog — Escala Rotativa 5×2
 
+## 2.59 — 19/12/2026 — Datas da CCT corrigidas e dias diferenciados (pedido do financeiro)
+
+Datas conferidas diretamente no PDF da CCT 2026/2027 (cl. 28-A, itens 1 a 3). O PDF fica fora do repositório.
+
+- **Natal (25/12/2026) como feriado nacional:**
+  - Aparece como feriado na grade, no calendário, no quadro individual, na impressão, no CSV e no relatório de horas.
+  - Quem tinha a folga rotativa nesse dia aparece como "Feriado — coincidiu com a folga rotativa (não gera 3º DSR)".
+  - Antes, essas pessoas apareciam só como "Folga", e no CSV quem estava dispensado pelo feriado não aparecia.
+- **26/12/2026 como compensação de horas (sem expediente):** a Mundial usou horário especial em dezembro/2026, então valem as compensações da CCT para Cornélio Procópio: 26/12/2026 e 08/02/2027.
+- **Feriados e fechamentos da CCT integrados:**
+  - Os feriados municipais de Cornélio Procópio (02/01, 09/02, 15/02 e 27/05/2027) e as compensações entram na escala sem precisar clicar em "Aplicar".
+  - Os feriados nacionais da vigência aparecem no calendário da CCT para conferência.
+  - Se o gestor desfizer ou mudar a regra de uma data, ela não volta sozinha.
+- **Escalas aprovadas preservadas:**
+  - Numa escala já salva, só muda quem estava "Trabalha" na própria data, que passa a "sem expediente".
+  - O rodízio, as folgas e os outros dias não mudam.
+  - A semana não é gerada de novo; uma cópia de segurança é guardada e a mudança fica registrada.
+  - Datas já passadas não são reescritas.
+- **Feriado × DSR × folga rotativa × compensação:**
+  - Cada dia tem um nome próprio: H = feriado, D = DSR (domingo), F = folga rotativa (segundo dia de folga) e C = compensação.
+  - No CSV, a coluna "Situação" usa esses nomes, e há uma coluna nova, "Data especial".
+  - O relatório de horas conta à parte os feriados na folga rotativa e as compensações.
+- **Regra mantida:** feriado que coincide com a folga não gera um terceiro DSR. A divergência na redação da CCT continua sinalizada para confirmar com os sindicatos.
+
 ## 2.58 — 18/12/2026 — Adequação à CCT 2026/2027 do comércio (Cornélio Procópio)
 
 Regras decididas pelo Fabiano em 18/12/2026, a partir do quadro CCT × aplicação. O PDF da CCT fica fora do repositório.

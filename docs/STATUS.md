@@ -2,6 +2,13 @@
 
 Atualizado em **12/12/2026**. Branches locais: **`v2.36-plataforma`** (RC1 congelada), **`academia-1.3-fundamentos`** (Academia 1.3, Fases 0–2 e preparação da Fase 3, a partir de `cd062fa`) e **`academia-2.1-homologacao-integrada`** (Academia 2.1, a partir de `37c747a`) e **`academia-2.2-excelencia-pedagogica`** (Academia 2.2, a partir de `faf2881`) e **`academia-2.3-pronta-para-implantacao`** (Academia 2.3, a partir de `f381629`) e **`academia-2.4-acompanhamento-individual`** (Academia 2.4, a partir de `ed3682c`). **Publicado em 12/12/2026, com autorização do Fabiano:** a Academia 2.4 foi juntada na `main` (avanço direto) e enviada ao GitHub. O site da Escala passou para a **2.36**. A plataforma ainda não está instalada nas lojas: siga `IMPLANTACAO_ACADEMIA.md`.
 
+> **19/12/2026 — Escala 2.59:** datas da CCT (pedido do financeiro):
+> - Natal identificado como feriado nacional em todas as telas e relatórios.
+> - 26/12/2026 e 08/02/2027 como compensação de horas (sem expediente).
+> - Feriados municipais (02/01, 09/02, 15/02 e 27/05/2027) aplicados automaticamente.
+> - Feriado, DSR, folga rotativa e compensação diferenciados em telas, impressão, CSV e relatório de horas.
+> - Escalas salvas preservadas: só a célula da própria data muda, com cópia de segurança.
+>
 > **18/12/2026 — Escala 2.58:** adequação à CCT 2026/2027 (Cornélio Procópio):
 > - 42 h e 9h15 diárias, lanche de 15 min pago, janela de horários e intervalos da CCT.
 > - Calendário da cl. 28-A aplicado sem refazer escalas salvas.

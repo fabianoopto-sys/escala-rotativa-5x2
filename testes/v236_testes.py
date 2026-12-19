@@ -43,7 +43,7 @@ def ids(st):
 def week(data, mon):
     return data["weeks"].get("Local|" + mon)
 
-HOL = {"2026-12-25", "2027-01-01"}
+HOL = {"2026-12-25", "2026-12-26", "2027-01-01", "2027-01-02"}  # v2.59: 26/12 compensação e 02/01 feriado municipal (CCT)
 
 def team_audit(data, st):
     """Para cada dia com 2+ ausentes no mesmo time, o aviso da semana precisa citar esse dia."""

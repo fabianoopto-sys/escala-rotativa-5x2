@@ -54,7 +54,7 @@ with sync_playwright() as p:
 
     # ---------- V. Versão ----------
     v = pg.evaluate("[document.querySelector('meta[name=version]').content,document.title,document.querySelector('h1 .pill').textContent]")
-    check("V1 versão 2.58 em meta, título e selo", v[0] == "2.58" and "2.58" in v[1] and "2.58" in v[2], str(v))
+    check("V1 versão (2.58 ou posterior) em meta, título e selo", v[0] >= "2.58" and v[0] in v[1] and v[0] in v[2], str(v))
 
     # ---------- H. Horas: 42 h exatas, acima e abaixo, com sugestões ----------
     pg.click('[data-tab="hours"]'); pg.wait_for_timeout(300)
@@ -118,8 +118,11 @@ with sync_playwright() as p:
     cal = pg.inner_text('#cctBox')
     check("C1 calendário pré-configurado: 26/12 compensação, 02/01 e 09/02 feriados municipais, 24/12 especial facultativo",
           all(x in cal for x in ["26/12/2026", "02/01/2027", "09/02/2027", "15/02/2027", "27/05/2027", "08/02/2027", "24/12/2026"]) and "Compensação" in cal and "Feriado municipal" in cal and "facultativo" in cal, cal[:200])
-    check("C2 compensação de 26/12 condicionada ao uso de horário especial em dezembro", "vale só para quem usou horário especial em dezembro" in cal)
+    check("C2 (2.59) compensação de 26/12 aplicada automaticamente: a Mundial usou horário especial em dezembro", "Aplicado automaticamente" in cal and "horário especial em dezembro" in cal)
     check("C3 horário especial não adotado = jornada normal (abertura permitida não é obrigatória)", "Não adotado" in cal)
+    # 2.59: as datas vêm aplicadas. O caminho do botão "Aplicar" vale quando o gestor desfaz uma data: simula isso em 02/01.
+    pg.evaluate("async()=>{state.specialModes['2027-01-02']='info';delete state.localHolidays['2027-01-02'];await savePersistent({offerPicker:false})}")
+    gerar(pg, "28/12/2026", "03/01/2027"); pg.click('[data-tab="hours"]'); pg.wait_for_timeout(300); pg.evaluate("$('cctBox').open=true;renderCct()")
     before = pg.evaluate("JSON.stringify(state.weeks['Local|2026-12-28'].rows)")
     pg.click('[data-cct="2027-01-02"]'); pg.wait_for_timeout(600)
     C = pg.evaluate("""()=>{const w=state.weeks['Local|2026-12-28'],r=evaluate(w.rows,'Local','2026-12-28');return {rows:JSON.stringify(w.rows),mode:specialMode('2027-01-02'),i:r.issues.length,a:r.alerts.filter(x=>x.includes('aplicado depois')).length,txt:$('cctBox').innerText}}""")

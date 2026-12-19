@@ -137,7 +137,7 @@ with sync_playwright() as p:
     rep = pg2.evaluate("""()=>{const h=reportData('2026-12-13','2026-12-31'),d=document.createElement('div');d.innerHTML=h;
       const cell=n=>[...d.querySelectorAll('.report-cell')].find(c=>c.querySelector('.report-day')?.textContent.trim().split(' ')[0]===String(n));
       return {dom:cell(20).innerText,util:cell(15).innerText,fora:cell(5).innerText.trim()}}""")
-    check("P4 domingo impresso: 'Loja fechada / descanso semanal de todos', sem lista de nomes", 'descanso semanal de todos' in rep['dom'] and 'Folgas' not in rep['dom'], rep['dom'][:120])
+    check("P4 domingo impresso: 'Loja fechada / DSR (domingo) de todos' (v2.59), sem lista de nomes", 'DSR (domingo) de todos' in rep['dom'] and 'Folgas' not in rep['dom'], rep['dom'][:120])
     check("P6 dia fora do período impresso só com o número (sem horários nem folgas)", rep['fora'] == '5', rep['fora'])
     check("P5 dia útil impresso continua com os nomes em folga", 'Folgas:' in rep['util'], rep['util'][:120])
     pg2.close()

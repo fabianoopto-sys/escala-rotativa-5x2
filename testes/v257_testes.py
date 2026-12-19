@@ -63,7 +63,7 @@ with sync_playwright() as p:
     sem = [d for d in range(1, 13) if 'Sem escala' in dia[d]]
     check("R2 sem escala salva (01 a 12/12, dias abertos) = 'Sem escala'; nada inventado", sem == [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12] and not any('Folgas' in dia[d] for d in range(1, 13)), str({d: dia[d] for d in range(1, 13)}))
     check("R3 loja fechada (domingos 06 e 13, Natal 25) = 'Loja fechada'", all('Loja fechada' in dia[d] for d in (6, 13, 20, 25, 27)) and 'Dispensados' not in dia[25], str([dia[d] for d in (6, 13, 25)]))
-    check("R4 escala salva sem ninguém de folga (sábado 19) = 'Sem folguistas'", 'Sem folguistas' in dia[19] and 'Sem folguistas' in dia[26], dia[19])
+    check("R4 escala salva sem ninguém de folga (sábado 19) = 'Sem folguistas'; 26/12 = compensação (v2.59)", 'Sem folguistas' in dia[19] and 'compensação de horas' in dia[26], dia[19] + ' | ' + dia[26])
     check("R5 dias com folguistas mostram os nomes", all('Folgas:' in dia[d] for d in (14, 15, 16, 17, 18, 21)), dia[14])
     pr = celulas(['2026-12-10', '2026-12-20'])
     o2 = [int(re.match(r'\d+', c['t']).group()) for c in pr if 'out' in c['cls'].split()]

@@ -211,8 +211,8 @@ with sync_playwright() as p:
     # v2.44 (decisão do Fabiano): rodízio fixo; feriado no dia do rodízio vale como o segundo dia de folga (não gera outro dia).
     w21 = sf["weeks"].get("Local|2026-12-21", {}).get("rows", {})
     fer = [k for k,r in w21.items() if r[4]=="F"]; outros = [k for k,r in w21.items() if r[4]=="H"]
-    check("F3 semana de Natal: quem tem o rodízio em 25/12 folga no feriado e trabalha os outros dias; os demais têm H + a própria folga",
-          fer and all(w21[k][:4].count("F")==0 and w21[k][5]=="T" for k in fer) and outros and all(w21[k][:6].count("F")==1 for k in outros), str({k:"".join(v) for k,v in list(w21.items())[:6]}))
+    check("F3 semana de Natal: quem tem o rodízio em 25/12 folga no feriado e trabalha os outros dias (26/12 = compensação, v2.59); os demais têm H + a própria folga",
+          fer and all(w21[k][:4].count("F")==0 and w21[k][5]=="H" for k in fer) and outros and all(w21[k][:6].count("F")==1 for k in outros), str({k:"".join(v) for k,v in list(w21.items())[:6]}))
     page.click('[data-tab="month"]'); page.evaluate("monthShown='2026-12';drawMonth()")
     check("F4 calendário sem semanas bloqueadas", page.locator('.k-stale').count()==0)
     load_state(page, base_state(empsF, minimum=dict(minsF, **{"Escritório":0,"Vendedor":4}), extra={"legalLimit":"42","coverBy":{"Gerente":"Sub Gerente"},"autoAdjust":False}))

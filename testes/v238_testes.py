@@ -53,7 +53,7 @@ with sync_playwright() as p:
     pg.click('[data-tab="month"]'); pg.wait_for_timeout(200)  # v2.56: CSV em Conferir e imprimir
     with pg.expect_download() as dl: pg.click('#csvBtn')
     csv = open(dl.value.path(), encoding="utf-8-sig").read().splitlines()
-    check("R1 CSV com colunas Equipe, Entrada, Saída, Almoço, Jantar e Horas", csv[0].replace('"', '') == "Data;Dia;Funcionário;Cargo;Situação;Equipe;Entrada;Saída;Almoço;Jantar;Horas no dia", csv[0])
+    check("R1 CSV com colunas Equipe, Entrada, Saída, Almoço, Jantar e Horas", csv[0].replace('"', '') == "Data;Dia;Funcionário;Cargo;Situação;Equipe;Entrada;Saída;Almoço;Jantar;Horas no dia;Data especial", csv[0])  # v2.59: + Data especial
     ana = [l for l in csv if '"14/12/2026"' in l and '"Ana"' in l]
     check("R2 CSV no Natal: Equipe 1, 09:00–22:00, almoço e jantar, 10h00", ana and all(x in ana[0] for x in ('"Equipe 1"', '"09:00"', '"22:00"', '"11:00–13:00"', '"18:00–19:00"', '"10h00"')), ana[:1])
     bia = [l for l in csv if '"14/12/2026"' in l and '"Bia"' in l]
@@ -100,6 +100,7 @@ with sync_playwright() as p:
     st = W.state(schedule={"base": L, "periods": [], "rot": {"on": True, "alt": C}},
                  weeks={"Local|2026-12-14": W.wk("2026-12-14", "TTTTFTF", "TTTTFTF"), "Local|2026-12-28": W.wk("2026-12-28", "TTTTFTF", "TTTTFTF")})
     for w in st["weeks"].values(): w["openSnapshot"] = st["configs"]["Local"]["open"]; w["rosterSnapshot"] = st["employees"]
+    st["cctAuto"] = {"2027-01-02": "teste"}  # v2.59: 02/01 é feriado municipal; aqui o teste mede o sábado longo, então a data fica aberta
     st["employees"][1]["sat"] = {"in": "08:00", "out": "17:00", "la": "12:00", "lb": "13:00"}; st["employees"][1]["satShort"] = {"in": "09:00", "out": "14:00", "la": "", "lb": ""}
     pg = b.new_page(viewport={"width": 1366, "height": 900}, accept_downloads=True); pg.on("dialog", lambda d: d.accept()); pg.on("pageerror", lambda e: errs.append(str(e)))
     W.load(pg, st)
@@ -160,7 +161,7 @@ with sync_playwright() as p:
     rows = pg.evaluate("state.weeks['Local|2026-12-21'].rows.e1.join('')")
     check("N4 fechamento refaz a semana: 25 e 26/12 fechados, 2 folgas, 3 dias de trabalho", rows[4:6] == "HH" and rows.count("T") == 3 and rows.count("F") == 2, rows)
     dias = int(ana[0].split("\t")[1]) if ana else 0; mais = dias * 36
-    check("N5 Ana: +36 min por dia de 9h00 no período, −8h24 compensado, saldo = diferença", ana and f"+{mais//60}h{mais%60:02d}" in ana[0] and "−8h24" in ana[0] and f"{(504-mais)//60}h{(504-mais)%60:02d} devendo" in ana[0], ana[:1])
+    check("N5 Ana: +36 min por dia de 9h00 no período, −16h48 compensado (26/12 e 08/02/2027, CCT — v2.59), saldo = diferença", ana and f"+{mais//60}h{mais%60:02d}" in ana[0] and "−16h48 (2 dias)" in ana[0] and f"{(1008-mais)//60}h{(1008-mais)%60:02d} devendo" in ana[0], ana[:1])
     pg.fill('#jMonth', '2026-12'); pg.dispatch_event('#jMonth', 'change'); pg.wait_for_timeout(300)
     jt = pg.text_content('#jornadaResult')
     check("N6 alerta amarelo próprio do período especial (flexibilização, entra no saldo)", "flexibilização do período especial “Natal”" in jt)
