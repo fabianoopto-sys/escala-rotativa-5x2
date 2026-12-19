@@ -67,7 +67,8 @@ with sync_playwright() as p:
     check("H6 sábado curto 09:00–14:00 fora da janela 08:00–13:00 (cl. 28ª §3º), com sugestão da mesma duração", "fora da janela" in ct and "08:00–13:00" in ct, ct)
     below = pg.evaluate("""()=>{schedDraft.rot.alt[5]={...schedDraft.rot.alt[5],in:'08:00',out:'12:45',l1a:'',l1b:'',l2a:'',l2b:''};const t=document.createElement('div');t.innerHTML=weekSumHtml('alt');schedDraft=null;renderSched();return t.innerText}""")
     check("H7 abaixo de 42 h: diferença mostrada e sem débito (cl. 28ª §3º-B)", "0h15 abaixo de 42 h" in below and "não gera débito" in below, below[:300])
-    nochange = pg.evaluate("JSON.stringify(config().schedule)") == json.dumps(original["configs"]["Local"]["schedule"], separators=(",", ":"))
+    # v2.60: os períodos especiais da CCT são pré-configurados numa loja sem escala salva; as sugestões não mudam o horário geral
+    nochange = pg.evaluate("JSON.stringify([config().schedule.base,config().schedule.rot])") == json.dumps([original["configs"]["Local"]["schedule"]["base"], original["configs"]["Local"]["schedule"]["rot"]], separators=(",", ":"))
     check("H8 nenhuma sugestão altera horário sozinha", nochange)
 
     # ---------- I. Intervalos ----------
@@ -101,7 +102,8 @@ with sync_playwright() as p:
     A = pg.evaluate("""()=>{const a=evaluate(state.weeks['Local|2026-12-21'].rows,'Local','2026-12-21').alerts,t=evaluate(state.weeks['Local|2026-12-14'].rows,'Local','2026-12-14').alerts,
       dec=state.employees.map(e=>auditEmp(e,'2026-12-01','2026-12-31',schedCfg()).alerts.map(x=>x.msg).join(' | ')).join(' || ');
       return {a:a.join(' || '),t14:t.filter(x=>/14\\/12|15\\/12/.test(x)&&/janela|CCT/.test(x)),t19:t.filter(x=>x.includes('19/12/2026')).join(' || '),dec}}""")
-    check("G8 24/12 em horário normal: 🔴 fora da janela 09:00–16:00 (cl. 28-A), sem bloquear", "🔴 Quinta 24/12/2026: horário 08:00–18:15 fora da janela" in A["a"] and "09:00–16:00" in A["a"], A["a"][:300])
+    sp24 = pg.evaluate("(x=>x?x.in+'–'+x.out+' '+x.src:'')(schedFor('2026-12-24'))")
+    check("G8 (2.60) 24/12 em escala nova: horário especial pré-configurado 09:00–16:00, sem alerta de janela", sp24.startswith("09:00–16:00") and "24/12/2026: horário" not in A["a"], sp24)
     check("G9 transição: 14 e 15/12 sem regra da CCT (sem aplicação retroativa)", A["t14"] == [], str(A["t14"]))
     check("G10 feriado coincidente com a folga: 🟡 conferir com os sindicatos, sem criar outro descanso", "coincidiu com o segundo dia de folga" in A["dec"] and "28.1 §5º × 28-A §5º" in A["dec"], A["dec"][:200])
 
@@ -119,7 +121,7 @@ with sync_playwright() as p:
     check("C1 calendário pré-configurado: 26/12 compensação, 02/01 e 09/02 feriados municipais, 24/12 especial facultativo",
           all(x in cal for x in ["26/12/2026", "02/01/2027", "09/02/2027", "15/02/2027", "27/05/2027", "08/02/2027", "24/12/2026"]) and "Compensação" in cal and "Feriado municipal" in cal and "facultativo" in cal, cal[:200])
     check("C2 (2.59) compensação de 26/12 aplicada automaticamente: a Mundial usou horário especial em dezembro", "Aplicado automaticamente" in cal and "horário especial em dezembro" in cal)
-    check("C3 horário especial não adotado = jornada normal (abertura permitida não é obrigatória)", "Não adotado" in cal)
+    check("C3 (2.60) horário especial adotado pela Mundial; domingo facultativo fechado por padrão", "adotado pela Mundial" in cal and "fechado por padrão" in cal)
     # 2.59: as datas vêm aplicadas. O caminho do botão "Aplicar" vale quando o gestor desfaz uma data: simula isso em 02/01.
     pg.evaluate("async()=>{state.specialModes['2027-01-02']='info';delete state.localHolidays['2027-01-02'];await savePersistent({offerPicker:false})}")
     gerar(pg, "28/12/2026", "03/01/2027"); pg.click('[data-tab="hours"]'); pg.wait_for_timeout(300); pg.evaluate("$('cctBox').open=true;renderCct()")

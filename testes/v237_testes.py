@@ -78,7 +78,8 @@ with sync_playwright() as p:
     check("E3 período especial adicionado", "Natal" in pg.inner_text('#schedPeriods'))
     pg.click('#saveSched'); pg.wait_for_timeout(600)
     saved = json.loads(pg.evaluate("localStorage.getItem('mundial_escalas_v2')"))["configs"]["Local"].get("schedule") or {}
-    check("E4 horários gravados por dia da semana", saved.get("base", [{}])[4].get("l2b") == "14:12" and len(saved.get("periods", [])) == 1, json.dumps(saved)[:150])
+    check("E4 horários gravados por dia da semana", saved.get("base", [{}])[4].get("l2b") == "14:12" and len([x for x in saved.get("periods", []) if not str(x.get("id", "")).startswith("cct-")]) == 1,  # v2.60: sem os pré-configurados da CCT
+ json.dumps(saved)[:150])
     check("E5 equipes ainda gravadas sem almoço inventado", "lunch" not in json.loads(pg.evaluate("localStorage.getItem('mundial_escalas_v2')"))["configs"]["Local"]["teams"])
 
     # J — calculadora do mês e alertas (escala injetada)

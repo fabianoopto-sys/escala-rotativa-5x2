@@ -2,6 +2,11 @@
 
 Atualizado em **12/12/2026**. Branches locais: **`v2.36-plataforma`** (RC1 congelada), **`academia-1.3-fundamentos`** (Academia 1.3, Fases 0–2 e preparação da Fase 3, a partir de `cd062fa`) e **`academia-2.1-homologacao-integrada`** (Academia 2.1, a partir de `37c747a`) e **`academia-2.2-excelencia-pedagogica`** (Academia 2.2, a partir de `faf2881`) e **`academia-2.3-pronta-para-implantacao`** (Academia 2.3, a partir de `f381629`) e **`academia-2.4-acompanhamento-individual`** (Academia 2.4, a partir de `ed3682c`). **Publicado em 12/12/2026, com autorização do Fabiano:** a Academia 2.4 foi juntada na `main` (avanço direto) e enviada ao GitHub. O site da Escala passou para a **2.36**. A plataforma ainda não está instalada nas lojas: siga `IMPLANTACAO_ACADEMIA.md`.
 
+> **19/12/2026 — Escala 2.60:** calendário oficial da CCT (nov/2026–out/2027) e horário especial adotado pela Mundial:
+> - Período especial pré-configurado só onde não há escala salva.
+> - Feriado + DSR; compensação na folga com alerta ao financeiro.
+> - Pontos facultativos separados dos feriados.
+>
 > **19/12/2026 — Escala 2.59:** datas da CCT (pedido do financeiro):
 > - Natal identificado como feriado nacional em todas as telas e relatórios.
 > - 26/12/2026 e 08/02/2027 como compensação de horas (sem expediente).

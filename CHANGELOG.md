@@ -1,5 +1,30 @@
 # Changelog — Escala Rotativa 5×2
 
+## 2.60 — 19/12/2026 — Calendário oficial da CCT e horário especial adotado pela Mundial
+
+Regras revisadas pelo Fabiano em 19/12/2026. Datas conferidas no PDF da CCT (cl. 28-A, pág. 8 e 9).
+
+- **Calendário de nov/2026 a out/2027:**
+  - Entram os sábados de novembro (07 e 14/11/2026, das 9h às 17h) e os feriados nacionais desde 02/11/2026.
+  - O calendário da CCT lista todas as datas, inclusive as que já passaram (em cinza).
+- **Feriados × pontos facultativos:**
+  - Segunda de Carnaval e Corpus Christi (fora de Cornélio Procópio) aparecem como "ponto facultativo", e a Páscoa como "data comemorativa".
+  - O Paraná não tem feriado estadual civil: 19/12 não é feriado (Lei estadual 18.384/2014).
+  - Os feriados municipais seguem a lista da CCT para Cornélio Procópio.
+- **Horário especial adotado pela Mundial:**
+  - Nas datas especiais vale a janela da CCT (limite máximo).
+  - Para as escalas novas, o período especial já vem configurado: é o horário normal levado para dentro da janela, com a mesma duração e os intervalos deslocados. Em 24 e 31/12, das 9h às 16h.
+  - Escala já salva não muda sozinha: o calendário oferece "Usar horário especial", com confirmação.
+  - Quem tem horário individual no cadastro é ajustado manualmente.
+  - O domingo de abertura facultativa (20/12) fica fechado por padrão.
+- **Feriado + DSR:**
+  - A folga rotativa que cai no feriado aparece como "Feriado + DSR" (sem 3º DSR). Feriado fora da folga = três dias sem trabalho.
+  - O rodízio não é transferido.
+- **Fechamento para compensação na folga rotativa:** a compensação não é presumida. Aparece 🟡 para o financeiro conferir.
+- **Classificação única em toda a aplicação:**
+  - DSR, folga rotativa, feriado, Feriado + DSR, fechamento para compensação, horário especial ("Trabalha — horário especial (CCT)"), férias e afastamentos.
+  - Vale para a grade, o calendário, o quadro individual, a impressão, o CSV e o relatório de horas.
+
 ## 2.59 — 19/12/2026 — Datas da CCT corrigidas e dias diferenciados (pedido do financeiro)
 
 Datas conferidas diretamente no PDF da CCT 2026/2027 (cl. 28-A, itens 1 a 3). O PDF fica fora do repositório.
