@@ -1110,7 +1110,7 @@ function weekIsValidNow(week){
  let valid;
  if(!week||!weekMatchesCurrentTeam(week)||!Array.isArray(week.openSnapshot)||
     week.openSnapshot.some((open,i)=>open!==config().open[i]))valid=false;
- else{try{valid=evaluate(week.rows,STORE,week.week).issues.length===0}catch{valid=false}}
+ else{try{valid=evaluate(week.rows,STORE,week.week).issues.filter(i=>!week.acceptSoft||meHard(i)).length===0}catch{valid=false}}
  if(renderCache&&week&&typeof week==='object')renderCache.set(week,valid);
  return valid;
 }
@@ -1869,18 +1869,24 @@ function peopleInMonth(month){const people=new Map(state.employees.filter(e=>e.s
  for(const emp of (w.rosterSnapshot||[]))if(!people.has(String(emp.id)))people.set(String(emp.id),emp)}return [...people.values()]}
 function renderMonthDetails(){const date=selectedMonthDay, info=getDaySchedule(date), holiday=getHolidayLabel(date), manualSpecial=state.specialDays?.[date]||'';$('monthSpecialDate').value=brDate(date);$('monthSpecialName').value=manualSpecial;$('monthSpecialMode').value=specialMode(date);$('specialSelectedDate').textContent='Data de destino: '+brDate(date)+' — confirme antes de salvar.';const title=new Intl.DateTimeFormat('pt-BR',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(dateAt(date));
  const dvw=closedWorkers(date),closingDay=holidayClosed(date);
- const infoBlock=!info.saved?'<p>Esta semana ainda não tem escala salva. Abra a escala inteligente para gerar e salvar.</p>':closingDay?`<div class="detail-columns"><div><div class="detail-label">Sem expediente para toda a equipe</div><p>${esc(dayTypeLabel(date)||'Loja fechada')}. Não há folguistas nem expediente normal neste dia.</p></div></div>${dvw.length?`<div class="error" style="margin-top:8px"><b>⚠ Divergência:</b> ${dvw.length} pessoa(s) com jornada programada neste dia sem expediente: ${dvw.map(e=>esc(e.name)).join(', ')}.<div class="actions no-print"><button type="button" class="primary" id="fixClosedDay">Corrigir: sem expediente</button></div><small>Só este dia muda (Trabalha → sem expediente). Folgas e demais dias ficam iguais; a semana anterior fica guardada na cópia de segurança e pode ser desfeita.</small></div>`:''}`:`<div class="detail-columns"><div><div class="detail-label">${info.working.length} trabalhando</div><p>${info.working.length?info.working.map(e=>esc(e.name)+' ('+esc(e.role)+')').join(', '):'Ninguém escalado'}</p></div><div><div class="detail-label">${info.off.length} ${(k=>k==='dsr'?'em DSR (domingo)':k==='ferF'?'em Feriado + DSR — folga rotativa no feriado (não gera 3º DSR)':k==='compF'?'de folga rotativa no fechamento para compensação (compensação não presumida — conferir)':'de folga rotativa')(restKind('F',date).k)}</div><p>${info.off.length?info.off.map(e=>esc(e.name)+' ('+esc(e.role)+')').join(', '):'Ninguém de folga'}</p></div><div><div class="detail-label">${(info.vacation||[]).length} de férias</div><p>${(info.vacation||[]).length?info.vacation.map(e=>esc(e.name)+' ('+esc(e.role)+')').join(', '):'Ninguém'}</p></div>${(info.absent||[]).length?`<div><div class="detail-label">${info.absent.length} com ausência registrada</div><p>${info.absent.map(e=>esc(e.name)+' ('+esc(ABS_TYPES[absenceOn(e,date)]?.label||'ausência')+')').join(', ')}</p></div>`:''}<div><div class="detail-label">${(info.holidayRest||[]).length} ${(k=>k==='comp'?'no fechamento para compensação de horas':k==='fech'?'sem expediente (loja fechada)':'dispensado(s) pelo feriado')(restKind('H',date).k)}</div><p>${(info.holidayRest||[]).length?info.holidayRest.map(e=>esc(e.name)+' ('+esc(e.role)+')').join(', '):'Nenhum'}</p></div></div>`;
+ const infoBlock=!info.saved?(outOfView(date)&&state.weeks[weekKey(STORE,mon(date))]?'<p class="warn">Esta data tem escala salva, mas está fora do período selecionado. Marque <b>“Mostrar escalas fora do período (histórico)”</b> acima do calendário para ver e ajustar as folgas.</p>':'<p>Esta semana ainda não tem escala salva. Abra a escala inteligente para gerar e salvar.</p>'):closingDay?`<div class="detail-columns"><div><div class="detail-label">Sem expediente para toda a equipe</div><p>${esc(dayTypeLabel(date)||'Loja fechada')}. Não há folguistas nem expediente normal neste dia.</p></div></div>${dvw.length?`<div class="error" style="margin-top:8px"><b>⚠ Divergência:</b> ${dvw.length} pessoa(s) com jornada programada neste dia sem expediente: ${dvw.map(e=>esc(e.name)).join(', ')}.<div class="actions no-print"><button type="button" class="primary" id="fixClosedDay">Corrigir: sem expediente</button></div><small>Só este dia muda (Trabalha → sem expediente). Folgas e demais dias ficam iguais; a semana anterior fica guardada na cópia de segurança e pode ser desfeita.</small></div>`:''}`:`<div class="detail-columns"><div><div class="detail-label">${info.working.length} trabalhando</div><p>${info.working.length?info.working.map(e=>esc(e.name)+' ('+esc(e.role)+')').join(', '):'Ninguém escalado'}</p></div><div><div class="detail-label">${info.off.length} ${(k=>k==='dsr'?'em DSR (domingo)':k==='ferF'?'em Feriado + DSR — folga rotativa no feriado (não gera 3º DSR)':k==='compF'?'de folga rotativa no fechamento para compensação (compensação não presumida — conferir)':'de folga rotativa')(restKind('F',date).k)}</div><p>${info.off.length?info.off.map(e=>esc(e.name)+' ('+esc(e.role)+')').join(', '):'Ninguém de folga'}</p></div><div><div class="detail-label">${(info.vacation||[]).length} de férias</div><p>${(info.vacation||[]).length?info.vacation.map(e=>esc(e.name)+' ('+esc(e.role)+')').join(', '):'Ninguém'}</p></div>${(info.absent||[]).length?`<div><div class="detail-label">${info.absent.length} com ausência registrada</div><p>${info.absent.map(e=>esc(e.name)+' ('+esc(ABS_TYPES[absenceOn(e,date)]?.label||'ausência')+')').join(', ')}</p></div>`:''}<div><div class="detail-label">${(info.holidayRest||[]).length} ${(k=>k==='comp'?'no fechamento para compensação de horas':k==='fech'?'sem expediente (loja fechada)':'dispensado(s) pelo feriado')(restKind('H',date).k)}</div><p>${(info.holidayRest||[]).length?info.holidayRest.map(e=>esc(e.name)+' ('+esc(e.role)+')').join(', '):'Nenhum'}</p></div></div>`;
  $('monthDayDetails').innerHTML=`<h3>${esc(title)}${holiday?' · ⚑ '+esc(holiday):''}</h3>${dayTypeLabel(date)?'<p class="detail-alert"><strong>'+esc(dayTypeLabel(date))+'</strong></p>':holiday?'<p class="detail-alert"><strong>Feriado / data comemorativa:</strong> '+esc(holiday)+'</p>':''}${!info.opened&&!closingDay?'<p class="detail-alert"><strong>Estabelecimento fechado neste dia.</strong></p>':''}${infoBlock}${manualHtml(date)}<div class="actions no-print"><button type="button" id="editMonthWeek">Abrir esta semana em “Gerar escala”</button></div>`;
  $('editMonthWeek').onclick=()=>{setSelectedDate(date);showTab('scale')};bindManual(date);if($('fixClosedDay'))$('fixClosedDay').onclick=()=>fixClosedDay(date);
 }
 
 // ===== v2.54 — Ajuste manual no calendário: transferir a folga ou trocar entre dois funcionários, ver o impacto, salvar e desfazer =====
 // Nada muda sem o administrador ver e salvar. Só a semana do dia; outras pessoas não são alteradas. Regras da semana conferidas por evaluate().
-function meEditable(week,d){const dt=move(week,d);return inScale(dt)&&!!effectiveOpen(week)[d]&&!holidayClosed(dt)&&!isNoOffDay(dt)}
-function meCtx(date){const dr=dayRows(date);if(!dr||dr.hist)return null;const w=dr.w;if(!w||w.needsRegeneration)return null;
- const emps=state.employees.filter(e=>e.store===STORE&&Array.isArray(w.rows[e.id]));return {w,week:w.week,emps}}
-function meApply(c,act,id,from,to){const rows=JSON.parse(JSON.stringify(c.w.rows)),a=rows[id],E=x=>state.employees.find(e=>String(e.id)===String(x))?.name||'?';if(!a)return null;
- if(act==='move'){if(a[from]!=='F'||a[to]!=='T'||!meEditable(c.week,to))return null;a[from]='T';a[to]='F';return {rows,desc:`${E(id)}: folga de ${DAYS[from]} ${brDate(move(c.week,from)).slice(0,5)} passou para ${DAYS[to]} ${brDate(move(c.week,to)).slice(0,5)}`}}
+// v2.61.1: ajuste também nas semanas passadas e nas datas guardadas da geração anterior (hist). Em data passada (registro do que
+// aconteceu) vale qualquer dia aberto que não seja feriado; em data futura, dias sem folga (ex.: sábado, 23 e 24/12) continuam fechados.
+function meEditable(week,d,hist=false){const dt=move(week,d),dr=dayRows(dt);if(!dr||!!dr.hist!==!!hist)return false;
+ return !!config().open[d]&&!holidayClosed(dt)&&(dt<iso(new Date())||!isNoOffDay(dt))}
+// Só Gerente + Sub juntos (gerência sem ninguém) e a integridade da semana bloqueiam o ajuste manual. Cobertura mínima por cargo,
+// equipes de intervalo e dias sem folga viram aviso 🟡 — o gestor decide (nenhuma restrição fixa nova).
+const meHard=i=>/Gerência:|dias de expediente previsto|folga\(s\) próprias|deve folgar em dia de fechamento|dispensa por feriado indevida|sem programação válida|ausência não cadastrada|presença obrigatória|horários ou intervalo inválidos/.test(i);
+function meCtx(date){const dr=dayRows(date);if(!dr)return null;const w=dr.w;if(!w||(!dr.hist&&w.needsRegeneration))return null;
+ const rows=dr.rows||{},emps=state.employees.filter(e=>e.store===STORE&&Array.isArray(rows[e.id]));return {w,week:w.week,emps,rows,hist:!!dr.hist}}
+function meApply(c,act,id,from,to){const rows=JSON.parse(JSON.stringify(c.rows)),a=rows[id],E=x=>state.employees.find(e=>String(e.id)===String(x))?.name||'?';if(!a)return null;
+ if(act==='move'){if(a[from]!=='F'||a[to]!=='T'||!meEditable(c.week,to,c.hist))return null;a[from]='T';a[to]='F';return {rows,desc:`${E(id)}: folga de ${DAYS[from]} ${brDate(move(c.week,from)).slice(0,5)} passou para ${DAYS[to]} ${brDate(move(c.week,to)).slice(0,5)}`}}
  const [oid,d2s]=String(to).split('|'),d2=Number(d2s),b=rows[oid];if(!b||a[from]!=='F'||a[d2]!=='T'||b[d2]!=='F'||b[from]!=='T')return null;
  a[from]='T';a[d2]='F';b[d2]='T';b[from]='F';return {rows,desc:`Troca de folgas: ${E(id)} (${DAYS[from]} → ${DAYS[d2]}) ⇄ ${E(oid)} (${DAYS[d2]} → ${DAYS[from]})`}}
 // v2.61: ajuste permanente — a pessoa passa para o grupo que folga no novo dia nesta semana (ou troca de grupo com o colega).
@@ -1894,7 +1900,7 @@ function permPlan(c,act,id,f,to){const q=rotQueue(c.week);if(!q)return {err:'Rod
  else{const oid=String(to).split('|')[0],gy=gi(oid);if(gy<0||gy===gx)return {err:'Os dois estão no mesmo grupo (ou fora dos grupos): a troca vale só nesta semana.'};
   G[gx]=G[gx].map(x=>x===String(id)?oid:x);G[gy]=G[gy].map(x=>x===oid?String(id):x);txt=`${N(id)} e ${N(oid)} trocam de grupo de folga`}
  const red=G.flatMap(g=>groupWarns(g)).filter(w=>w[0]==='red');if(red.length)return {err:'Não permitido: '+[...new Set(red.map(w=>w[1]))].join('; ')+'.'};
- const keys=Object.keys(state.weeks||{}).filter(k=>state.weeks[k]?.store===STORE&&state.weeks[k].week>c.week).sort((a,b)=>state.weeks[a].week.localeCompare(state.weeks[b].week));
+ const today0=iso(new Date()),keys=Object.keys(state.weeks||{}).filter(k=>state.weeks[k]?.store===STORE&&state.weeks[k].week>c.week&&move(state.weeks[k].week,6)>=today0).sort((a,b)=>state.weeks[a].week.localeCompare(state.weeks[b].week));
  const c0=config(),old=c0.rotGroups,next=[];c0.rotGroups=G;rotQCache=null;
  try{const drafts={};for(const k of keys){const made=makeWeek(state.weeks[k].week,drafts);if(made&&!(made.issues||[]).length){drafts[k]=made;next.push({key:k,made})}else next.push({key:k,fail:(made?.issues||['semana não montada'])[0]})}}
  finally{c0.rotGroups=old;rotQCache=null}
@@ -1902,20 +1908,20 @@ function permPlan(c,act,id,f,to){const q=rotQueue(c.week);if(!q)return {err:'Rod
  const days=next.filter(x=>x.made).slice(0,6).map(x=>{const a=x.made.rows[id]||[];return brDate(x.made.week).slice(0,5)+': '+(a.map((v,d)=>v==='F'&&d<6?DAYS[d].slice(0,3):'').filter(Boolean).join('/')||'—')});
  return {G,next,txt,pub,man,days}}
 function meWeekMin(e,week,rows){let m=0;for(let d=0;d<7;d++)if(rows[e.id]?.[d]==='T'&&inScale(move(week,d))){const w=empDay(e,move(week,d)).work;if(Number.isFinite(w))m+=w}return m}
-function manualHtml(date){const c=meCtx(date);if(!c)return '';const off=c.emps.filter(e=>c.w.rows[e.id].some((x,d)=>x==='F'&&meEditable(c.week,d)));if(!off.length)return '';
+function manualHtml(date){const c=meCtx(date);if(!c)return '';const off=c.emps.filter(e=>c.rows[e.id].some((x,d)=>x==='F'&&meEditable(c.week,d,c.hist)));if(!off.length)return '';
  const hasUndo=(state.manualLog||[]).some(x=>x.store===STORE);
  return `<details class="manual-edit no-print" id="meBox"><summary><b>✏️ Ajustar folgas</b> <span class="muted">(${brDate(c.week)} a ${brDate(move(c.week,6))}) — transferir ou trocar, sem gerar o mês de novo</span></summary>
- <div class="grid period-fields" style="margin-top:8px"><div class="field"><label for="meEmp">Funcionário</label><select id="meEmp">${off.map(e=>`<option value="${esc(e.id)}">${esc(e.name)} — folga: ${c.w.rows[e.id].map((x,d)=>x==='F'?DAYS[d]:'').filter(Boolean).join(', ')}</option>`).join('')}</select></div>
+ <div class="grid period-fields" style="margin-top:8px"><div class="field"><label for="meEmp">Funcionário</label><select id="meEmp">${off.map(e=>`<option value="${esc(e.id)}">${esc(e.name)} — folga: ${c.rows[e.id].map((x,d)=>x==='F'?DAYS[d]:'').filter(Boolean).join(', ')}</option>`).join('')}</select></div>
  <div class="field"><label for="meAct">O que fazer</label><select id="meAct"><option value="move">Transferir a folga para outro dia</option><option value="swap">Trocar a folga com outro funcionário</option></select></div>
  <div class="field"><label for="meFrom">Folga atual</label><select id="meFrom"></select></div><div class="field"><label for="meTo" id="meToLabel">Novo dia</label><select id="meTo"></select></div></div>
  <div class="field" style="margin-top:6px"><label>Aplicar</label><label class="check-line" style="margin:2px 0"><input type="radio" name="meScope" value="week" checked> <span>Somente nesta semana</span></label><label class="check-line" style="margin:2px 0"><input type="radio" name="meScope" value="perm"> <span>Nesta semana e nos próximos rodízios <small class="muted">(muda a composição dos grupos; a folga continua rodando pelos dias, não vira dia fixo)</small></span></label></div>
  <div id="mePreview" role="status" aria-live="polite"></div><div class="actions"><button type="button" id="meSave" class="primary" disabled>💾 Salvar ajuste</button>${hasUndo?'<button type="button" id="meUndo">↩ Desfazer última alteração</button>':''}</div></details>`}
-function bindManual(date){const c=meCtx(date);if(!c||!$('meEmp'))return;const R=c.w.rows;let cur=null;
+function bindManual(date){const c=meCtx(date);if(!c||!$('meEmp'))return;const R=c.rows;let cur=null;
  const fill=()=>{const id=$('meEmp').value,act=$('meAct').value,a=R[id]||[];
-  const from=a.map((x,d)=>x==='F'&&meEditable(c.week,d)?d:-1).filter(d=>d>=0),pf=Number($('meFrom').value);
+  const from=a.map((x,d)=>x==='F'&&meEditable(c.week,d,c.hist)?d:-1).filter(d=>d>=0),pf=Number($('meFrom').value);
   $('meFrom').innerHTML=from.map(d=>`<option value="${d}" ${d===pf?'selected':''}>${DAYS[d]} ${brDate(move(c.week,d)).slice(0,5)}</option>`).join('');const f=Number($('meFrom').value);
-  let opts=[];if(act==='move'){$('meToLabel').textContent='Novo dia da folga';opts=a.map((x,d)=>x==='T'&&meEditable(c.week,d)?[String(d),`${DAYS[d]} ${brDate(move(c.week,d)).slice(0,5)}`]:null).filter(Boolean)}
-  else{$('meToLabel').textContent='Trocar com';for(const o of c.emps){if(String(o.id)===String(id)||R[o.id][f]!=='T')continue;R[o.id].forEach((x,d)=>{if(x==='F'&&a[d]==='T'&&meEditable(c.week,d))opts.push([o.id+'|'+d,`${o.name} — folga ${DAYS[d]} ${brDate(move(c.week,d)).slice(0,5)}`])})}}
+  let opts=[];if(act==='move'){$('meToLabel').textContent='Novo dia da folga';opts=a.map((x,d)=>x==='T'&&meEditable(c.week,d,c.hist)?[String(d),`${DAYS[d]} ${brDate(move(c.week,d)).slice(0,5)}`]:null).filter(Boolean)}
+  else{$('meToLabel').textContent='Trocar com';for(const o of c.emps){if(String(o.id)===String(id)||R[o.id][f]!=='T')continue;R[o.id].forEach((x,d)=>{if(x==='F'&&a[d]==='T'&&meEditable(c.week,d,c.hist))opts.push([o.id+'|'+d,`${o.name} — folga ${DAYS[d]} ${brDate(move(c.week,d)).slice(0,5)}`])})}}
   $('meTo').innerHTML=opts.length?opts.map(([v,l])=>`<option value="${esc(v)}">${esc(l)}</option>`).join(''):'<option value="">— nenhuma opção nesta semana —</option>';preview()};
  const preview=()=>{const id=$('meEmp').value,act=$('meAct').value,f=Number($('meFrom').value),to=$('meTo').value;cur=null;$('meSave').disabled=true;
   if(to===''||!Number.isFinite(f)){$('mePreview').innerHTML='';return}
@@ -1923,23 +1929,24 @@ function bindManual(date){const c=meCtx(date);if(!c||!$('meEmp'))return;const R=
   const res=evaluate(r.rows,STORE,c.week),cnt=rows=>DAYS.map((_,d)=>c.emps.filter(e=>rows[e.id]?.[d]==='T').length);const b0=cnt(R),b1=cnt(r.rows);
   const who=c.emps.filter(e=>JSON.stringify(R[e.id])!==JSON.stringify(r.rows[e.id]));
   const c0=coincList(c.week,R).length,c1=coincList(c.week,r.rows).length;
+  const hard=res.issues.filter(meHard),soft=res.issues.filter(i=>!meHard(i));res.issues=hard;
   $('mePreview').innerHTML=`<div class="${res.issues.length?'error':'feedback'}" style="margin-top:8px"><b>${esc(r.desc)}</b><br>Presentes por dia (antes → depois): ${DAYS.map((d,i)=>effectiveOpen(c.week)[i]&&inScale(move(c.week,i))?`${d} ${b0[i]}${b0[i]!==b1[i]?' → <b>'+b1[i]+'</b>':''}`:'').filter(Boolean).join(' • ')}
    <br>Horas na semana: ${who.map(e=>`${esc(e.name)} ${formatMinutes(meWeekMin(e,c.week,R))} → <b>${formatMinutes(meWeekMin(e,c.week,r.rows))}</b>`).join(' • ')}
    ${res.issues.length?'<br><b>Não pode ser salvo — viola a regra:</b><br>'+res.issues.slice(0,6).map(esc).join('<br>'):'<br>✓ Cobertura mínima, gerência, folgas e jornada da semana conferidas.'}
-   ${!res.issues.length&&res.alerts.length?'<div class="warn" style="margin-top:6px">'+res.alerts.slice(0,4).map(esc).join('<br>')+'</div>':''}${!res.issues.length&&c1>c0?'<div class="warn" style="margin-top:6px">⚠ Cria folga junta na mesma equipe: depois de salvar, autorize em “Gerar escala”.</div>':''}</div>`;
-  if(!res.issues.length){cur=r;$('meSave').disabled=false}
+   ${!res.issues.length&&soft.length?'<div class="warn" style="margin-top:6px"><b>🟡 Atenção (não bloqueia — confira antes de salvar):</b><br>'+soft.slice(0,6).map(esc).join('<br>')+'</div>':''}${!res.issues.length&&res.alerts.length?'<div class="warn" style="margin-top:6px">'+res.alerts.slice(0,4).map(esc).join('<br>')+'</div>':''}${!res.issues.length&&c1>c0?'<div class="warn" style="margin-top:6px">⚠ Cria folga junta na mesma equipe: depois de salvar, autorize em “Gerar escala”.</div>':''}</div>`;
+  if(!res.issues.length){cur={...r,soft};$('meSave').disabled=false}
   if(cur&&document.querySelector('input[name=meScope]:checked')?.value==='perm'){const pl=permPlan(c,act,id,f,act==='move'?Number(to):to);
    if(pl.err){cur=null;$('meSave').disabled=true;$('mePreview').insertAdjacentHTML('beforeend',`<div class="error" style="margin-top:6px">${esc(pl.err)}</div>`)}
    else{cur={...cur,perm:pl};$('mePreview').insertAdjacentHTML('beforeend',`<div class="warn" style="margin-top:6px"><b>Permanente:</b> ${esc(pl.txt)}. ${pl.next.filter(x=>x.made).length} semana(s) seguinte(s) salvas serão recalculadas${pl.days.length?' — folga de '+esc(state.employees.find(e=>String(e.id)===String(id))?.name||'')+': '+esc(pl.days.join(' • ')):''}.${pl.man?` ${pl.man} delas têm ajuste manual, que será substituído.`:''}${pl.pub?` ⚠ ${pl.pub} já divulgada(s): comunique a alteração aos envolvidos.`:''}${pl.next.some(x=>x.fail)?` ${pl.next.filter(x=>x.fail).length} semana(s) não fecham com os novos grupos e ficam como estão.`:''} Semanas anteriores e o histórico não mudam.</div>`)}}};
  $('meEmp').onchange=()=>{$('meFrom').value='';fill()};$('meAct').onchange=fill;document.querySelectorAll('input[name=meScope]').forEach(x=>x.onchange=preview);$('meFrom').onchange=fill;$('meTo').onchange=preview;fill();
  $('meSave').onclick=async()=>{if(!cur)return;const key=weekKey(STORE,c.week),old=state.weeks[key],prevLog=state.manualLog,at=new Date().toISOString();
-  state.weeks[key]={...JSON.parse(JSON.stringify(old)),rows:cur.rows,issues:[],status:'planejada',needsRegeneration:false,savedAt:at,manual:[...(old.manual||[]),{at,desc:cur.desc}]};
+  state.weeks[key]=c.hist?{...JSON.parse(JSON.stringify(old)),hist:{...old.hist,rows:cur.rows},acceptSoft:old.acceptSoft||!!cur.soft?.length,savedAt:at,manual:[...(old.manual||[])]}:{...JSON.parse(JSON.stringify(old)),rows:cur.rows,acceptSoft:old.acceptSoft||!!cur.soft?.length,issues:[],status:'planejada',needsRegeneration:false,savedAt:at,manual:[...(old.manual||[]),{at,desc:cur.desc}]};
   const pl=cur.perm,cfg=config(),prevG=cfg.rotGroups,prevB=JSON.parse(JSON.stringify(state.weekRepairBackups||{})),wBefore={};
   if(pl){cfg.rotGroups=pl.G;rotQCache=null;groupsDraft=null;
    for(const x of pl.next){if(!x.made)continue;const o=state.weeks[x.key];wBefore[x.key]=o;backupWeekBeforeRepair(x.key,o);
     const nw={...x.made,savedAt:at,status:'planejada',needsRegeneration:false,manual:[...(o.manual||[]),{at,desc:'v2.61: recalculada pelo ajuste permanente — '+pl.txt}]};if(o.from)nw.from=o.from;if(o.to)nw.to=o.to;if(o.hist)nw.hist=o.hist;state.weeks[x.key]=nw}}
   const desc=cur.desc+(pl?' — permanente: '+pl.txt:' — somente nesta semana');state.weeks[key].manual=[...(old.manual||[]),{at,desc}];
-  state.manualLog=[...(prevLog||[]),{store:STORE,key,before:old.rows,after:cur.rows,desc,at,...(pl?{perm:true,groupsBefore:prevG===undefined?null:prevG,weeksBefore:wBefore}:{})}].slice(-30);
+  state.manualLog=[...(prevLog||[]),{store:STORE,key,before:c.rows,after:cur.rows,hist:c.hist,desc,at,...(pl?{perm:true,groupsBefore:prevG===undefined?null:prevG,weeksBefore:wBefore}:{})}].slice(-30);
   if(!await savePersistent({offerPicker:false})){state.weeks[key]=old;Object.assign(state.weeks,wBefore);cfg.rotGroups=prevG;rotQCache=null;state.manualLog=prevLog;state.weekRepairBackups=prevB;return alert('Ajuste NÃO salvo. Verifique o armazenamento local.')}
   manualDone('✓ Ajuste salvo: '+desc+'. Jornada, cobertura e alertas recalculados.')};
  if($('meUndo'))$('meUndo').onclick=undoManual}
@@ -1954,9 +1961,9 @@ async function fixClosedDay(date){const dr=dayRows(date),key=weekKey(STORE,mon(d
  if(!await savePersistent({offerPicker:false})){state.weeks[key]=prevW;state.manualLog=prevLog;state.weekRepairBackups=prevB;return alert('Correção NÃO salva. Verifique o armazenamento local.')}
  manualDone('✓ Corrigido: '+desc+'.')}
 async function undoManual(){const L=state.manualLog||[],i=L.map(x=>x.store).lastIndexOf(STORE);if(i<0)return;const last=L[i],w=state.weeks[last.key];
- if(!w||JSON.stringify(w.rows)!==JSON.stringify(last.after))return alert('Essa semana mudou depois do ajuste (nova geração ou outro ajuste). Não é possível desfazer automaticamente.');
+ if(!w||JSON.stringify(last.hist?w.hist?.rows:w.rows)!==JSON.stringify(last.after))return alert('Essa semana mudou depois do ajuste (nova geração ou outro ajuste). Não é possível desfazer automaticamente.');
  if(!confirm('Desfazer: '+last.desc+'?'))return;const prevW=w,prevLog=L;
- const prevWs={},cfg=config(),prevG=cfg.rotGroups;state.weeks[last.key]={...w,rows:last.before,manual:(w.manual||[]).slice(0,-1),savedAt:new Date().toISOString()};state.manualLog=L.filter((_,k)=>k!==i);
+ const prevWs={},cfg=config(),prevG=cfg.rotGroups;state.weeks[last.key]=last.hist?{...w,hist:{...w.hist,rows:last.before},manual:(w.manual||[]).slice(0,-1)}:{...w,rows:last.before,manual:(w.manual||[]).slice(0,-1),savedAt:new Date().toISOString()};state.manualLog=L.filter((_,k)=>k!==i);
  if(last.perm){if(last.groupsBefore)cfg.rotGroups=last.groupsBefore;else delete cfg.rotGroups;rotQCache=null;groupsDraft=null;for(const [k,v] of Object.entries(last.weeksBefore||{})){prevWs[k]=state.weeks[k];state.weeks[k]=v}}
  if(!await savePersistent({offerPicker:false})){state.weeks[last.key]=prevW;Object.assign(state.weeks,prevWs);cfg.rotGroups=prevG;rotQCache=null;state.manualLog=prevLog;return alert('Não foi possível desfazer (armazenamento).')}
  manualDone('↩ Desfeito: '+last.desc+'.')}
@@ -2075,7 +2082,7 @@ function renderMonthPeople(b){
  }).join('')
 }
 // v2.61: “Ajustar folgas” no calendário — abre o ajuste no dia selecionado (ou no próximo dia ajustável do mês) e, ao tocar na folga de alguém, já vem com a pessoa.
-function openAdjust(empId){let d=selectedMonthDay;const ok=x=>{const c=meCtx(x);return !!(c&&c.emps.some(e=>c.w.rows[e.id].some((v,i)=>v==='F'&&meEditable(c.week,i))))};
+function openAdjust(empId){let d=selectedMonthDay;const ok=x=>{const c=meCtx(x);return !!(c&&c.emps.some(e=>c.rows[e.id].some((v,i)=>v==='F'&&meEditable(c.week,i,c.hist))))};
  if(!d||!ok(d)){const b=monthBounds(monthShown),t=iso(new Date());let f=null;for(let n=1;n<=b.length&&!f;n++){const x=monthShown+'-'+String(n).padStart(2,'0');if(x>=t&&ok(x))f=x}
   if(!f)for(let n=1;n<=b.length&&!f;n++){const x=monthShown+'-'+String(n).padStart(2,'0');if(ok(x))f=x}
   if(!f){$('monthActionStatus').innerHTML='<div class="warn">Não há semana salva com folgas ajustáveis neste mês. Gere a escala em “Gerar e aprovar”.</div>';return}selectedMonthDay=f;drawMonth()}
