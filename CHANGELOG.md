@@ -24,6 +24,8 @@ Problemas reproduzidos numa cópia privada do backup real (fora do repositório)
   - O permanente muda a composição dos grupos, e a folga continua rodando pelos dias, sem virar dia fixo. As semanas seguintes salvas são recalculadas; as anteriores e o histórico não mudam.
   - Prévia com cobertura, jornada, semanas afetadas, ajustes manuais substituídos e semanas já divulgadas. Desfazer restaura grupos e semanas.
   - Gerente e Sub Gerente continuam sem folgar juntos; nenhuma nova restrição fixa.
+  - **Folgas passadas e semanas antigas (correção após o teste da loja):** o ajuste agora funciona também nas semanas passadas, nas datas guardadas de uma geração anterior e nos dias que já passaram (inclusive sábado). Cobertura mínima por cargo e equipes de intervalo viram aviso 🟡 e não bloqueiam; só Gerente + Sub juntos bloqueia. O ajuste aceito com aviso é mantido (a semana não é gerada de novo). O permanente nunca reescreve semanas passadas.
+  - Data salva fora do período selecionado: o detalhe do dia orienta a marcar "Mostrar escalas fora do período", em vez de dizer "sem escala".
 - **Conferência de jornadas:**
   - Falso positivo corrigido: a janela especial de dezembro **amplia** a normal. O horário normal (ex.: 08:00–18:15) num dia de horário especial não é mais 🔴. Só 24 e 31/12 têm a janela restrita (9h–16h).
   - 🔴 irregularidades e 🟡 pontos de atenção são contados separadamente.

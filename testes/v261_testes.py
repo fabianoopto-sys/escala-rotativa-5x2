@@ -183,6 +183,28 @@ with sync_playwright() as p:
       const f=R[sub.id].findIndex((v,d)=>v==='F'&&d<6),t=R[ger.id].findIndex((v,d)=>v==='F'&&d<6);return permPlan(c,'move',sub.id,f,t).err||''}""")
     check("A10 Gerente e Sub Gerente nunca juntos no ajuste permanente", "Gerente e Sub Gerente" in gs, gs)
 
+    # ---------- 3b. Folgas passadas (registro do que aconteceu) e datas guardadas da geração anterior ----------
+    gerar(pg, "16/12/2026", "28/02/2027")  # semana de 14/12: 14 e 15/12 ficam guardadas (hist) da geração anterior
+    pg.evaluate("showHistory=true;showTab('month');monthShown='2026-12';selectedMonthDay='2026-12-14';drawMonth()"); pg.wait_for_timeout(300)
+    check("A11 semana passada com datas guardadas (14/12) tem ajuste de folgas", pg.locator('#meBox').count() == 1)
+    pg.evaluate("$('meBox').open=true")
+    tudo = """()=>{const out={ok:0,soft:0};for(const act of ['move','swap'])for(const o of [...$('meEmp').options]){$('meAct').value=act;$('meEmp').value=o.value;$('meEmp').dispatchEvent(new Event('change'));
+      for(const t of [...$('meTo').options]){if(!t.value)continue;$('meTo').value=t.value;$('meTo').dispatchEvent(new Event('change'));if(!$('meSave').disabled){out.ok++;if(/Atenção \\(não bloqueia/.test($('mePreview').innerText)){out.soft++;out.pick=[act,o.value,t.value]}}}}return out}"""
+    T = pg.evaluate(tudo)
+    check("A12 cobertura/equipe viram aviso 🟡 e não bloqueiam o ajuste", T["ok"] > 0 and T["soft"] > 0, str({k: T[k] for k in ("ok", "soft")}))
+    pg.evaluate("p=>{$('meAct').value=p[0];$('meEmp').value=p[1];$('meEmp').dispatchEvent(new Event('change'));$('meTo').value=p[2];$('meTo').dispatchEvent(new Event('change'))}", T["pick"])
+    h0 = pg.evaluate("JSON.stringify(state.weeks['Local|2026-12-14'].hist.rows)"); r0 = pg.evaluate("JSON.stringify(state.weeks['Local|2026-12-14'].rows)")
+    pg.click('#meSave'); pg.wait_for_timeout(900)
+    h1 = pg.evaluate("JSON.stringify(state.weeks['Local|2026-12-14'].hist.rows)"); r1 = pg.evaluate("JSON.stringify(state.weeks['Local|2026-12-14'].rows)")
+    check("A13 ajuste salvo nas datas guardadas, sem mexer na geração atual", h1 != h0 and r1 == r0)
+    pg.reload(); pg.wait_for_timeout(1500)
+    check("A14 após recarregar: ajuste com aviso mantido (semana não é gerada de novo)", pg.evaluate("JSON.stringify(state.weeks['Local|2026-12-14'].hist.rows)") == h1 and pg.evaluate("JSON.stringify(state.weeks['Local|2026-12-14'].rows)") == r1)
+    pg.evaluate("showHistory=true;showTab('month');monthShown='2026-12';selectedMonthDay='2026-12-14';drawMonth();$('meBox').open=true"); pg.wait_for_timeout(200)
+    pg.click('#meUndo'); pg.wait_for_timeout(900)
+    check("A15 desfazer o ajuste da semana passada", pg.evaluate("JSON.stringify(state.weeks['Local|2026-12-14'].hist.rows)") == h0)
+    pg.evaluate("showHistory=false;selectedMonthDay='2026-12-14';drawMonth()"); pg.wait_for_timeout(200)
+    check("A16 data salva fora do período: orienta a mostrar o histórico (não diz 'sem escala')", "fora do período selecionado" in pg.inner_text('#monthDayDetails'))
+
     # ---------- Celular e capturas ----------
     pg.set_viewport_size({"width": 390, "height": 844})
     lat = []

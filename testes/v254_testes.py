@@ -128,7 +128,7 @@ with sync_playwright() as p:
     a0, a1 = json.loads(antes), depois['rows']
     mud = [k for k in a0 if a0[k] != a1[k]]
     check("D5 transferir a folga: só o funcionário escolhido muda, semana marcada como ajuste manual", mud == [ok['emp']] and len(depois.get('manual', [])) == 1, f"mudou={mud}")
-    check("D6 recalculado: semana continua válida e o dia novo aparece na calculadora", pg.evaluate("evaluate(state.weeks['Local|2027-01-04'].rows,'Local','2027-01-04').issues.length") == 0)
+    check("D6 recalculado: semana continua válida e o dia novo aparece na calculadora", pg.evaluate("weekIsValidNow(state.weeks['Local|2027-01-04'])") is True)
     pg.reload(); pg.wait_for_timeout(800)
     check("D7 ajuste persiste após fechar e abrir", pg.evaluate("JSON.stringify(state.weeks['Local|2027-01-04'].rows)") == json.dumps(a1, separators=(',', ':')) and pg.evaluate("(state.manualLog||[]).length") == 1)
     pg.evaluate("showTab('month')"); pg.wait_for_timeout(300); abrir('2027-01-05')
