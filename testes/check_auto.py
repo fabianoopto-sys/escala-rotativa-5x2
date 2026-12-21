@@ -13,7 +13,7 @@ with sync_playwright() as p:
     pg.goto(URL);pg.evaluate("async st=>{localStorage.clear();localStorage.setItem('mundial_escalas_v2',JSON.stringify(st));await new Promise(r=>{const q=indexedDB.deleteDatabase('escala_rotativa_dados_local_2_8');q.onsuccess=q.onerror=q.onblocked=()=>r()})}",st);pg.reload();pg.wait_for_timeout(400)
     print("Chave ajuste automático marcada:",pg.is_checked('#autoAdjust'))
     print("Regras detectadas:",pg.inner_text('#autoAdjustInfo').replace('\n',' | '))
-    pg.click('[data-tab="scale"]');pg.fill('#periodStart','01/12/2026');pg.fill('#rangeEnd','31/01/2027');pg.click('#generatePeriod');pg.wait_for_selector('#legalDisclaimer[open]');pg.click('#legalConfirm');pg.wait_for_timeout(1500)
+    pg.evaluate("showTab('scale')");pg.fill('#periodStart','01/12/2026');pg.fill('#rangeEnd','31/01/2027');pg.click('#generatePeriod');pg.wait_for_selector('#legalDisclaimer[open]');pg.click('#legalConfirm');pg.wait_for_timeout(1500)
     print("\nAVISO APÓS GERAR:\n"+pg.inner_text('#periodNotice'))
     data=json.loads(pg.evaluate("localStorage.getItem('mundial_escalas_v2')"))
     probs=[];minVend=99;minVendHol=99;escZero=0

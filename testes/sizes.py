@@ -10,10 +10,10 @@ servidor()
 with sync_playwright() as p:
     b=abrir_navegador(p);pg=b.new_page();pg.on("dialog",lambda d:d.accept())
     pg.goto(URL);pg.evaluate("async st=>{localStorage.clear();localStorage.setItem('mundial_escalas_v2',JSON.stringify(st));await new Promise(r=>{const q=indexedDB.deleteDatabase('escala_rotativa_dados_local_2_8');q.onsuccess=q.onerror=q.onblocked=()=>r()})}",st);pg.reload();pg.wait_for_timeout(300)
-    pg.click('[data-tab="scale"]');pg.fill('#periodStart','01/12/2026');pg.fill('#rangeEnd','31/12/2026');pg.click('#generatePeriod');pg.wait_for_selector('#legalDisclaimer[open]');pg.click('#legalConfirm');pg.wait_for_timeout(800)
+    pg.evaluate("showTab('scale')");pg.fill('#periodStart','01/12/2026');pg.fill('#rangeEnd','31/12/2026');pg.click('#generatePeriod');pg.wait_for_selector('#legalDisclaimer[open]');pg.click('#legalConfirm');pg.wait_for_timeout(800)
     for w,h,label in sizes:
         pg.set_viewport_size({"width":w,"height":h});worst=0
-        for t in ["team","scale","month","hours","rules"]:
-            pg.click(f'[data-tab="{t}"]');pg.wait_for_timeout(120);worst=max(worst,pg.evaluate("document.documentElement.scrollWidth-innerWidth"))
+        for t in ["team","scale","month","hours","rules","conf","print"]:
+            pg.evaluate(f"showTab('{t}')");pg.wait_for_timeout(120);worst=max(worst,pg.evaluate("document.documentElement.scrollWidth-innerWidth"))
         print(f"{label:32s} {w}x{h}: rolagem lateral {'nenhuma' if worst<=1 else str(worst)+'px'}")
     b.close()

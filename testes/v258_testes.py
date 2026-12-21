@@ -36,7 +36,7 @@ def estado():
             "weeks": {}, "noOffWeekdays": [False] * 5 + [True, True], "_savedAt": "2026-12-16T12:00:00Z"}
 
 def gerar(pg, ini, fim):
-    pg.click('[data-tab="scale"]'); pg.fill('#periodStart', ini); pg.fill('#rangeEnd', fim); pg.click('#generatePeriod')
+    pg.evaluate("showTab('scale')"); pg.fill('#periodStart', ini); pg.fill('#rangeEnd', fim); pg.click('#generatePeriod')
     pg.wait_for_selector('#legalDisclaimer[open]'); pg.click('#legalConfirm'); pg.wait_for_timeout(4500)
 
 def carregar(pg, st):
@@ -57,7 +57,7 @@ with sync_playwright() as p:
     check("V1 versão (2.58 ou posterior) em meta, título e selo", v[0] >= "2.58" and v[0] in v[1] and v[0] in v[2], str(v))
 
     # ---------- H. Horas: 42 h exatas, acima e abaixo, com sugestões ----------
-    pg.click('[data-tab="hours"]'); pg.wait_for_timeout(300)
+    pg.evaluate("showTab('hours')"); pg.wait_for_timeout(300)
     lg, ct = pg.inner_text('#ss-base'), pg.inner_text('#ss-alt')
     check("H1 sábado curto: 4 × 9h15 + 5h (lanche de 15 min pago) = 42h00 exatas", "42h00" in ct and "fecha 42 h" in ct, ct[:200])
     check("H2 sábado longo: 4 × 8h45 + 8h = 43h00, 1h00 acima de 42 h", "43h00" in lg and "1h00 acima de 42 h" in lg, lg[:200])
@@ -111,12 +111,12 @@ with sync_playwright() as p:
     B = pg.evaluate("""()=>{const sv=JSON.parse(JSON.stringify(config().schedule));config().schedule.periods=[{id:'x',name:'Teste',start:'2027-01-04',end:'2027-01-08',days:[{in:'08:00',out:'22:00',l1a:'12:00',l1b:'13:00'},{},{},{},{},{},{}]}];
       const r=evaluate(state.weeks['Local|2027-01-04'].rows,'Local','2027-01-04');config().schedule=sv;return {i:r.issues.length,a:r.alerts.filter(x=>x.startsWith('🔴')).join(' || ')}}""")
     check("B1 13 h no dia e fora da janela: 🔴 alertas, nenhum bloqueio", B["i"] == 0 and ("ultrapassam 10 h" in B["a"] or "acima de 10 h" in B["a"]) and "fora da janela" in B["a"], str(B)[:300])
-    pg.click('[data-tab="scale"]'); pg.wait_for_timeout(200)
+    pg.evaluate("showTab('scale')"); pg.wait_for_timeout(200)
     al = pg.inner_text('#alerts') if pg.locator('#alerts').count() else ''
     check("B2 aviso: alertas não impedem salvar e a aprovação não regulariza a irregularidade", ("não regulariza" in al) if "conferência legal" in al else ("a aprovação pelo gestor não regulariza" in pg.content()), al[:160])
 
     # ---------- C. Calendário da CCT ----------
-    pg.click('[data-tab="hours"]'); pg.wait_for_timeout(300); pg.evaluate("$('cctBox').open=true")
+    pg.evaluate("showTab('hours')"); pg.wait_for_timeout(300); pg.evaluate("$('cctBox').open=true")
     cal = pg.inner_text('#cctBox')
     check("C1 calendário pré-configurado: 26/12 compensação, 02/01 e 09/02 feriados municipais, 24/12 especial facultativo",
           all(x in cal for x in ["26/12/2026", "02/01/2027", "09/02/2027", "15/02/2027", "27/05/2027", "08/02/2027", "24/12/2026"]) and "Compensação" in cal and "Feriado municipal" in cal and "facultativo" in cal, cal[:200])
@@ -124,15 +124,16 @@ with sync_playwright() as p:
     check("C3 (2.60) horário especial adotado pela Mundial; domingo facultativo fechado por padrão", "adotado pela Mundial" in cal and "fechado por padrão" in cal)
     # 2.59: as datas vêm aplicadas. O caminho do botão "Aplicar" vale quando o gestor desfaz uma data: simula isso em 02/01.
     pg.evaluate("async()=>{state.specialModes['2027-01-02']='info';delete state.localHolidays['2027-01-02'];await savePersistent({offerPicker:false})}")
-    gerar(pg, "28/12/2026", "03/01/2027"); pg.click('[data-tab="hours"]'); pg.wait_for_timeout(300); pg.evaluate("$('cctBox').open=true;renderCct()")
+    gerar(pg, "28/12/2026", "03/01/2027"); pg.evaluate("showTab('rules')"); pg.wait_for_timeout(300); pg.evaluate("$('cctBox').open=true;renderCct()")
     before = pg.evaluate("JSON.stringify(state.weeks['Local|2026-12-28'].rows)")
     pg.click('[data-cct="2027-01-02"]'); pg.wait_for_timeout(600)
-    C = pg.evaluate("""()=>{const w=state.weeks['Local|2026-12-28'],r=evaluate(w.rows,'Local','2026-12-28');return {rows:JSON.stringify(w.rows),mode:specialMode('2027-01-02'),i:r.issues.length,a:r.alerts.filter(x=>x.includes('aplicado depois')).length,txt:$('cctBox').innerText}}""")
+    C = pg.evaluate("""()=>{const w=state.weeks['Local|2026-12-28'],r=evaluate(w.rows,'Local','2026-12-28');return {rows:JSON.stringify(w.rows),mode:specialMode('2027-01-02'),i:r.issues.length,a:r.alerts.filter(x=>x.includes('divergência')).length,txt:$('cctBox').innerText}}""")
     check("C4 aplicar 02/01: vira feriado e a escala salva NÃO é refeita", C["mode"] == "holiday" and C["rows"] == before, C["mode"])
-    check("C5 escala salva com trabalho no feriado aplicado: 🔴 alerta, sem bloqueio", C["i"] == 0 and C["a"] == 1 and "gere a semana de novo" in C["txt"], str({k: C[k] for k in ("i", "a")}))
+    check("C5 escala salva com trabalho no feriado aplicado: 🔴 divergência, sem bloqueio (v2.61)", C["i"] == 0 and C["a"] == 1, str({k: C[k] for k in ("i", "a")}))
     pg.reload(); pg.wait_for_timeout(900)
     after = pg.evaluate("JSON.stringify(state.weeks['Local|2026-12-28'].rows)")
-    check("C6 após recarregar (sincronização automática) a escala salva continua igual", after == before)
+    exp = json.loads(before); [r.__setitem__(5, "H") for r in exp.values() if r[5] == "T"]
+    check("C6 após recarregar: só a célula de 02/01 (data futura) passa a sem expediente; rodízio e demais dias iguais (v2.61)", json.loads(after) == exp)
     gerar(pg, "28/12/2026", "03/01/2027")
     sat = pg.evaluate("[...new Set(state.employees.map(e=>state.weeks['Local|2026-12-28'].rows[e.id][5]))]")
     check("C7 gerando a semana de novo, 02/01 vira feriado (H) para todos", sat == ["H"], str(sat))
@@ -148,17 +149,17 @@ with sync_playwright() as p:
       const dd=state.employees.map(x=>{const r=auditEmp(x,'2027-01-01','2027-01-31',schedCfg());return [r.doubles,r.alerts.some(y=>y.msg.startsWith('nenhuma folga dupla'))]});
       return {fer:a.alerts.filter(x=>x.msg.includes('cl. 9ª')).map(x=>x.c+':'+x.tip).join(),jan,dez,nov,dd}}""")
     check("D1 férias iniciando na sexta (08/01): 🔴 cl. 9ª com sugestão de início em 11/01", D["fer"].startswith("red:") and "11/01/2027" in D["fer"], D["fer"])
-    check("D2 divulgação: janeiro salvo até 20/12 = 🟢; dezembro salvo após 11/12 = 🟡 conferir", D["jan"].startswith("grn:") and "yel:" in D["dez"] and "11/12/2026" in D["dez"], D["jan"][:120] + " / " + D["dez"][:120])
+    check("D2 divulgação (v2.61): salvar não é divulgar — sem registro, 🟡 com o prazo (20/12 e 11/12)", "Divulgação do mês não registrada" in D["jan"] and "20/12/2026" in D["jan"] and "11/12/2026" in D["dez"], D["jan"][:120] + " / " + D["dez"][:120])
     check("D3 após 31/10/2027: alerta de vigência da CCT", "terminou em 31/10/2027" in D["nov"], D["nov"][:120])
     check("D4 folga dupla mensal: alerta 🟡 só para quem não teve nenhuma no mês (rodízio inalterado)", all((d == 0) == m for d, m in D["dd"]), str(D["dd"]))
-    pg.evaluate("$('jMonth').value='2027-01';renderJornada()")
+    pg.evaluate("showTab('conf');$('jMonth').value='2027-01';renderJornada()")
     jt = pg.inner_text('#jornadaResult')
     check("D5 calculadora: referência 42 h, diferença acima/abaixo e 'aprovação não regulariza'", "Acima de 42 h" in jt and "sem débito" in jt and "não regulariza" in jt, jt[:200])
     lei = pg.evaluate("document.getElementById('rules').textContent")
     check("D6 aba Lei resume a CCT 2026/2027 e os alertas sem bloqueio", "CCT 2026/2027" in lei and "não bloqueiam" in lei)
 
     # ---------- R. Relatório, CSV e preservação ----------
-    pg.click('[data-tab="month"]'); pg.wait_for_timeout(300)
+    pg.evaluate("showTab('print');document.querySelector('input[name=prMode][value=range]').checked=true;$('prStart').value=$('periodStart').value;$('prEnd').value=$('rangeEnd').value"); pg.wait_for_timeout(200)
     with pg.expect_download() as dl: pg.click('#csvBtn')
     csv = open(dl.value.path(), encoding="utf-8-sig").read()
     check("R1 CSV exportado normalmente", '"Entrada"' in csv.splitlines()[0] and csv.count("\n") > 100, csv.splitlines()[0][:80])
@@ -168,7 +169,7 @@ with sync_playwright() as p:
     pg.evaluate("document.body.classList.remove('report-mode')")
     keep = pg.evaluate("""o=>{const s=JSON.parse(localStorage.getItem('mundial_escalas_v2'));return [JSON.stringify(s.employees)===JSON.stringify(o.employees),JSON.stringify(s.configs.Local.schedule)===JSON.stringify(o.configs.Local.schedule),!!s.mundial_escalas_v2]}""", original)
     check("R3 cadastros e horários preservados (nada alterado sozinho)", keep[0] and keep[1], str(keep))
-    pg.set_viewport_size({"width": 390, "height": 844}); pg.click('[data-tab="hours"]'); pg.wait_for_timeout(300); pg.evaluate("$('cctBox').open=true")
+    pg.set_viewport_size({"width": 390, "height": 844}); pg.evaluate("showTab('hours')"); pg.wait_for_timeout(300); pg.evaluate("$('cctBox').open=true")
     sw = pg.evaluate("document.documentElement.scrollWidth<=window.innerWidth+1")
     check("R4 celular: aba Horários com o calendário da CCT sem rolagem lateral", sw)
     check("R5 sem erros de JS", not errs, "; ".join(errs)[:200])

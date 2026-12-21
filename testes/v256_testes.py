@@ -40,7 +40,7 @@ def estado():
             "weeks": {}, "noOffWeekdays": [False] * 5 + [True, True], "_savedAt": "2026-12-16T12:00:00Z"}
 
 def gerar(pg, ini, fim):
-    pg.click('[data-tab="scale"]'); pg.fill('#periodStart', ini); pg.fill('#rangeEnd', fim); pg.click('#generatePeriod')
+    pg.evaluate("showTab('scale')"); pg.fill('#periodStart', ini); pg.fill('#rangeEnd', fim); pg.click('#generatePeriod')
     pg.wait_for_selector('#legalDisclaimer[open]'); pg.click('#legalConfirm'); pg.wait_for_timeout(4500)
 
 def carregar(pg, st):
@@ -62,21 +62,21 @@ with sync_playwright() as p:
       return {print:where('#printMonthReport,#printRangeReport'),csv:where('#csvBtn'),exp:where('#exportBackup'),imp:where('#importBackupBtn'),file:where('#connectDataFile,#openDataFile'),
         gone:['printBtn','weekLimit','quickBackup','advStorage'].filter(i=>document.getElementById(i)),scaleTxt:document.getElementById('scale').innerText}}""")
     check("N1 imprimir e CSV só em Conferir e imprimir; backup só na área de Backup; duplicados removidos",
-          set(loc['print']) == {'month'} and loc['csv'] == ['month'] and loc['exp'] == ['backup'] and loc['imp'] == ['backup'] and set(loc['file']) == {'backup'} and loc['gone'] == [], str({k: v for k, v in loc.items() if k != 'scaleTxt'}))
+          set(loc['print']) == {'print'} and loc['csv'] == ['print'] and loc['exp'] == ['rules'] and loc['imp'] == ['rules'] and set(loc['file']) == {'rules'} and loc['gone'] == [], str({k: v for k, v in loc.items() if k != 'scaleTxt'}))
     check("N2 aba Gerar escala sem botões Imprimir/Exportar e sem o limite semanal repetido (fica na aba Lei)", 'Imprimir' not in loc['scaleTxt'] and 'Exportar' not in loc['scaleTxt'] and pg.locator('#rules #legalLimitSetting').count() == 1)
     gerar(pg, "14/12/2026", "31/01/2027")
     n = pg.inner_text('#periodNotice')
     check("N3 gerar escala normalmente", "semana(s) salvas" in n, n[:120])
-    pg.click('[data-tab="month"]'); pg.wait_for_timeout(300)
+    pg.evaluate("showTab('print');document.querySelector('input[name=prMode][value=range]').checked=true;$('prStart').value=$('periodStart').value;$('prEnd').value=$('rangeEnd').value"); pg.wait_for_timeout(200)
     with pg.expect_download() as dl: pg.click('#csvBtn')
     csv = open(dl.value.path(), encoding="utf-8-sig").read()
     check("N4 CSV administrativo exportado em Conferir e imprimir (com horários, como antes)", '"Entrada"' in csv.splitlines()[0] and csv.count("\n") > 200 and '"Trabalha"' in csv, csv.splitlines()[0][:100])
     pg.evaluate("window.print=()=>{}"); pg.click('#printMonthReport'); pg.wait_for_timeout(200)
     check("N5 imprimir relatório do mês", 'Folgas por funcionário' in pg.inner_text('#printReport'))
     pg.evaluate("document.body.classList.remove('report-mode')")
-    pg.click('#stepBackup'); pg.wait_for_timeout(250)
+    pg.click('.tabs [data-tab="rules"]'); pg.wait_for_timeout(250)  # v2.61: backup em ⚙ Configurações
     vis = pg.evaluate("[...document.querySelectorAll('main > section')].filter(s=>!s.classList.contains('hidden')).map(s=>s.id)")
-    check("N6 botão Backup abre a área de backup e fica destacado", vis == ['backup'] and pg.locator('#stepBackup.st-cur').count() == 1 and pg.locator('.tabs button.active').count() == 0, str(vis))
+    check("N6 ⚙ Configurações abre a área de backup e fica destacado", vis == ['rules'] and pg.is_visible('#exportBackup') and pg.locator('.tabs button.active').get_attribute('data-tab') == 'rules', str(vis))
     with pg.expect_download() as dl: pg.click('#exportBackup')
     bk = json.load(open(dl.value.path(), encoding='utf-8'))
     check("N7 baixar backup (JSON completo com escalas)", len(bk['employees']) == 12 and len(bk['weeks']) >= 7, f"{len(bk['weeks'])} semanas")
@@ -84,7 +84,7 @@ with sync_playwright() as p:
     pg.set_input_files('#importBackup', dl.value.path()); pg.wait_for_timeout(800)
     check("N8 restaurar backup devolve os dados", pg.evaluate("state.employees[2].name") == 'Vend A' and pg.evaluate("Object.keys(state.weeks).length") == len(bk['weeks']))
     pg.click('.tabs [data-tab="month"]'); pg.wait_for_timeout(200)
-    check("N9 destaque azul segue a aba aberta (Calendário) e sai do Backup", pg.locator('.tabs button.active').get_attribute('data-tab') == 'month' and pg.locator('#stepBackup.st-cur').count() == 0 and pg.locator('#stepsBar [data-step="month"].st-cur').count() == 1)
+    check("N9 destaque azul segue a aba aberta (Calendário) e sai do Backup", pg.locator('.tabs button.active').get_attribute('data-tab') == 'month' and pg.locator('#escSub [data-tab="month"].active').count() == 1)
 
     # ---------- H. Horários centralizados ----------
     pg.click('.tabs [data-tab="team"]'); pg.wait_for_timeout(200)

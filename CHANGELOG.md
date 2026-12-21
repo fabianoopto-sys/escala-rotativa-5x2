@@ -1,5 +1,37 @@
 # Changelog — Escala Rotativa 5×2
 
+## 2.61 — 21/12/2026 — Kaizen: Natal sem expediente (causa raiz), navegação em três abas, ajuste permanente de folgas e conferência sem falsos positivos
+
+Problemas reproduzidos numa cópia privada do backup real (fora do repositório).
+
+- **Natal com expediente — causa raiz corrigida:**
+  - A opção antiga "Permitir expediente em feriados nacionais" (`allowNationalHolidayWork`), cuja redação parecia uma regra de segurança, abria **todos** os feriados nacionais. Com ela marcada, 25/12 aparecia como dia normal ("8 trabalhando, 2 de folga").
+  - `keepOpen` também reabria a data no calendário.
+  - Agora feriado é sempre sem expediente. Só abre numa data específica marcada como "Todos trabalham", com a confirmação da autorização dos sindicatos (CCT, cl. 28-A §7º). A opção antiga foi retirada da tela e é desligada uma vez, com registro.
+  - Jornada salva em feriado nacional futuro: só a célula da data passa a "sem expediente", com cópia de segurança. O rodízio e os demais dias não mudam. Vale também para backup importado.
+  - Jornada que restar num dia fechado aparece como **divergência** ("⚠ N com jornada — corrigir"), com o botão "Corrigir: sem expediente" e o desfazer. A semana não fica mais escondida.
+- **Calendário coletivo:**
+  - 25/12 = "Feriado nacional — Natal"; 26/12 = "Fechado — compensação de horas"; 27/12 = "Descanso semanal geral".
+  - Dias de fechamento não mostram contador nem lista de folguistas.
+  - Quem tinha a folga rotativa no feriado aparece como "Feriado nacional — Natal (coincidiu com a folga rotativa; não gera 3º DSR)". O termo "Feriado + DSR" saiu das telas, da impressão e do CSV.
+- **Navegação:**
+  - Três abas: **Escala** (Calendário — tela inicial —, Gerar e aprovar, Conferir jornadas, Imprimir e exportar), **Equipe** e **Horários**.
+  - ⚙ Configurações discreto: lei, calendário da CCT, funcionamento, cobertura, backup e recuperação.
+  - Barra "passo a passo" removida.
+  - Impressão e CSV num só lugar, por mês ou por período.
+- **Ajustar folgas** (botão destacado no calendário; toque no dia ou na folga da pessoa):
+  - Transferir ou trocar, **somente nesta semana** ou **nesta semana e nos próximos rodízios**.
+  - O permanente muda a composição dos grupos, e a folga continua rodando pelos dias, sem virar dia fixo. As semanas seguintes salvas são recalculadas; as anteriores e o histórico não mudam.
+  - Prévia com cobertura, jornada, semanas afetadas, ajustes manuais substituídos e semanas já divulgadas. Desfazer restaura grupos e semanas.
+  - Gerente e Sub Gerente continuam sem folgar juntos; nenhuma nova restrição fixa.
+- **Conferência de jornadas:**
+  - Falso positivo corrigido: a janela especial de dezembro **amplia** a normal. O horário normal (ex.: 08:00–18:15) num dia de horário especial não é mais 🔴. Só 24 e 31/12 têm a janela restrita (9h–16h).
+  - 🔴 irregularidades e 🟡 pontos de atenção são contados separadamente.
+  - Ocorrências iguais aparecem agrupadas, com as datas e os detalhes abertos por pessoa.
+  - Divulgação registrada à parte ("Escala do mês divulgada em"); salvar não conta como divulgar, e a alteração depois da divulgação é sinalizada.
+  - Saldo do período especial sem débito: dia mais curto não desconta, e o saldo nunca fica "devendo à loja".
+- **Mantido:** feriado coincidente com a folga sem 3º DSR; feriado fora da folga = dois DSR + feriado; rodízio sem mudança automática; alerta jurídico das cláusulas divergentes; horário especial de dezembro; compensações de 26/12/2026 e 08/02/2027.
+
 ## 2.60 — 19/12/2026 — Calendário oficial da CCT e horário especial adotado pela Mundial
 
 Regras revisadas pelo Fabiano em 19/12/2026. Datas conferidas no PDF da CCT (cl. 28-A, pág. 8 e 9).

@@ -2,6 +2,13 @@
 
 Atualizado em **12/12/2026**. Branches locais: **`v2.36-plataforma`** (RC1 congelada), **`academia-1.3-fundamentos`** (Academia 1.3, Fases 0–2 e preparação da Fase 3, a partir de `cd062fa`) e **`academia-2.1-homologacao-integrada`** (Academia 2.1, a partir de `37c747a`) e **`academia-2.2-excelencia-pedagogica`** (Academia 2.2, a partir de `faf2881`) e **`academia-2.3-pronta-para-implantacao`** (Academia 2.3, a partir de `f381629`) e **`academia-2.4-acompanhamento-individual`** (Academia 2.4, a partir de `ed3682c`). **Publicado em 12/12/2026, com autorização do Fabiano:** a Academia 2.4 foi juntada na `main` (avanço direto) e enviada ao GitHub. O site da Escala passou para a **2.36**. A plataforma ainda não está instalada nas lojas: siga `IMPLANTACAO_ACADEMIA.md`.
 
+> **21/12/2026 — Escala 2.61 (BETA para homologação):** Kaizen pedido pelo financeiro:
+> - Natal sem expediente (causa raiz: opção antiga que abria todos os feriados nacionais + `keepOpen`), divergências com botão de correção.
+> - Três abas (Escala, Equipe, Horários) + ⚙ Configurações; impressão única por mês ou período.
+> - Ajustar folgas só na semana ou nos próximos rodízios (grupos).
+> - Conferência sem o falso positivo da janela da CCT, 🔴/🟡 separados e agrupados, divulgação ≠ salvamento.
+> - Testes: `v261_testes.py` 44/44. Ponto de recuperação: commit `4caffe6` (2.60).
+>
 > **19/12/2026 — Escala 2.60:** calendário oficial da CCT (nov/2026–out/2027) e horário especial adotado pela Mundial:
 > - Período especial pré-configurado só onde não há escala salva.
 > - Feriado + DSR; compensação na folga com alerta ao financeiro.

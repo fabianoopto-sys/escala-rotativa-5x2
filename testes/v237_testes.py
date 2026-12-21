@@ -59,16 +59,16 @@ with sync_playwright() as p:
     check("C9 virada de dia: 22:00–06:00 menos 1h = 7h00", f(day("22:00", "06:00", "02:00-03:00"), "1")[0] == "7h00")
 
     # N — nada pré-preenchido; almoço antigo preservado
-    pg.click('[data-tab="hours"]'); pg.wait_for_timeout(200)
+    pg.evaluate("showTab('hours')"); pg.wait_for_timeout(200)
     vals = pg.eval_on_selector_all('#schedBase input[type=time]', 'x=>x.map(i=>i.value).filter(Boolean)')
     check("N1 horário normal começa em branco (sem horário imposto)", vals == [], str(vals[:4]))
     check("N2 rótulo do almoço sem horário inventado", pg.evaluate("lunchLabel('1')") == "a preencher")
     load(pg, state(teams={"enabled": True, "roles": ["Vendedor"], "lunch": {"1": "11:00-13:00", "2": "13:00-15:00"}, "noviceMonths": 6}))
-    pg.click('[data-tab="hours"]'); pg.wait_for_timeout(200)
+    pg.evaluate("showTab('hours')"); pg.wait_for_timeout(200)
     check("N3 almoço salvo na 2.36 é preservado como ponto de partida", pg.input_value('[data-blk="base"][data-d="0"][data-f="l1a"]') == "11:00" and pg.input_value('[data-blk="base"][data-d="6"][data-f="l1a"]') == "")
 
     # E — editor: preencher, copiar para os dias abertos, calcular na hora e salvar
-    load(pg, state()); pg.click('[data-tab="hours"]'); pg.wait_for_timeout(200)
+    load(pg, state()); pg.evaluate("showTab('hours')"); pg.wait_for_timeout(200)
     for fld, v in [("in", "08:00"), ("out", "18:00"), ("l1a", "11:00"), ("l1b", "12:36"), ("l2a", "12:36"), ("l2b", "14:12")]:
         pg.fill(f'[data-blk="base"][data-d="0"][data-f="{fld}"]', v)
     check("E1 cálculo imediato antes de salvar", "8h24" in pg.inner_text('#sr-base-0'))
@@ -102,10 +102,10 @@ with sync_playwright() as p:
     check("J7 mês civil soma só as datas do mês e acusa dias sem escala", m[1] == 9 and m[2] > 0, str(m))
     c = pg.evaluate("auditEmp(state.employees[1],'2026-12-14','2026-12-20',schedCfg()).weeks[0].sum")
     check("J8 quem não tem equipe segue o horário do cadastro (5×8h24 = 42h)", c == 42 * 60, str(c))
-    pg.click('[data-tab="hours"]'); pg.fill('#jMonth', '2026-12'); pg.dispatch_event('#jMonth', 'change'); pg.wait_for_timeout(300)
+    pg.evaluate("showTab('conf')"); pg.fill('#jMonth', '2026-12'); pg.dispatch_event('#jMonth', 'change'); pg.wait_for_timeout(300)
     t = pg.inner_text('#jornadaResult')
     check("J9 calculadora mostra cores, referência da CCT e detalhamento (v2.58)", "Irregularidade" in t and "CCT" in t and "Ana" in t, t[:200])
-    pg.fill('[data-blk="0"][data-d="0"][data-f="out"]', '23:00'); pg.wait_for_timeout(200)
+    pg.evaluate("showTab('hours')"); pg.fill('[data-blk="0"][data-d="0"][data-f="out"]', '23:00'); pg.wait_for_timeout(200)
     check("J10 alteração não salva recalcula na hora (prévia)", "Prévia com horários ainda não salvos" in pg.inner_text('#jornadaResult'))
 
     # W — escala semanal e validação
@@ -117,14 +117,14 @@ with sync_playwright() as p:
 
     # M — 2.37.1: cadastro e simulador com almoço manual; única escolha 42 h ou 40 h; sem ajuste automático
     pg = b.new_page(viewport={"width": 1366, "height": 900}); pg.on("dialog", lambda d: d.accept()); pg.on("pageerror", lambda e: errs.append(str(e)))  # aba limpa: sem horários de cenários anteriores
-    load(pg, state()); pg.click('[data-tab="team"]')
+    load(pg, state()); pg.evaluate("showTab('team')")
     check("M1 jornada semanal só 42 h ou 40 h", pg.eval_on_selector_all('#empHours option', 'o=>o.map(x=>x.value)') == ["", "42", "40"])
     check("M2 sem modelos prontos nem botão de ajuste automático", pg.locator('#jornadaModels, #fitEmployeeHours, #autoBreak, #apply42').count() == 0)
     pg.fill('#empName', 'Caio'); pg.select_option('#empRole', 'Vendedor'); pg.select_option('#empHours', '42'); pg.select_option('#empTeam', '')
     pg.click('#saveEmployeeBtn'); pg.wait_for_timeout(500)
     # v2.56: a jornada individual é preenchida em Horários → Exceções individuais
     cid = pg.evaluate("state.employees.find(e=>e.name==='Caio').id")
-    pg.click('[data-tab="hours"]'); pg.wait_for_timeout(300); pg.click(f'[data-exc-edit="{cid}"]'); pg.wait_for_timeout(200)
+    pg.evaluate("showTab('hours')"); pg.wait_for_timeout(300); pg.click(f'[data-exc-edit="{cid}"]'); pg.wait_for_timeout(200)
     pg.fill('#empIn', '08:00'); pg.fill('#empOut', '18:00'); pg.fill('#empLunchA', '11:00'); pg.fill('#empLunchB', '12:36')
     pv = pg.inner_text('#empHoursPreview')
     check("M3 calcula almoço 1h36, 8h24/dia e 42h00 na semana", "1h36" in pg.inner_text('#empLunchHint') and "8h24" in pv and "42h00" in pv and "coincide" in pv.lower(), pv[:120])
@@ -136,7 +136,7 @@ with sync_playwright() as p:
     pg.evaluate("openExc('e1',false)"); pg.wait_for_timeout(100)
     check("M6 colaborador antigo: mantém o intervalo já salvo (sem redigitar) e permite trocar pelo almoço", "Intervalo cadastrado: 1h36 (mantido)" in pg.inner_text('#empLunchHint') and pg.input_value('#empBreak') == "96")
     pg.evaluate("closeExc()")
-    pg.click('[data-tab="hours"]'); pg.wait_for_timeout(200); pg.click('#advSim > summary')
+    pg.evaluate("showTab('hours')"); pg.wait_for_timeout(200); pg.click('#advSim > summary')
     check("M7 simulador só 42 h ou 40 h", pg.eval_on_selector_all('#calcTarget option', 'o=>o.map(x=>x.value)') == ["", "42", "40"])
     pg.fill('#calcIn', '08:00'); pg.fill('#calcOut', '18:00'); pg.fill('#calcLunchA', '11:00'); pg.fill('#calcLunchB', '12:36'); pg.select_option('#calcTarget', '42')
     r = pg.inner_text('#calcResult')
@@ -144,11 +144,11 @@ with sync_playwright() as p:
     pg.fill('#calcLunchB', '10:00'); r = pg.inner_text('#calcResult')
     check("M9 almoço com fim antes do início é recusado", "fim depois do início" in r)
     # L — rótulos e armazenamento
-    pg.click('[data-tab="team"]')
+    pg.evaluate("showTab('team')")
     body = pg.inner_text('#teamsPanel') + pg.inner_text('#rosterBody')
     check("L1 interface usa Equipe 1/Equipe 2 (sem 'Time')", "Equipe 1" in body and "Time 1" not in body)
     check("L2 chaves de armazenamento preservadas", pg.evaluate("!!localStorage.getItem('mundial_escalas_v2')"))
-    pg.set_viewport_size({"width": 390, "height": 844}); pg.click('[data-tab="hours"]'); pg.wait_for_timeout(200)
+    pg.set_viewport_size({"width": 390, "height": 844}); pg.evaluate("showTab('hours')"); pg.wait_for_timeout(200)
     check("L3 celular sem rolagem lateral na aba Horários", pg.evaluate("document.documentElement.scrollWidth<=window.innerWidth+1"))
     check("L4 sem erros de JS", not errs, str(errs[:2]))
     b.close()

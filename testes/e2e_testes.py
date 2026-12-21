@@ -40,7 +40,7 @@ def load_state(page, st):
     page.wait_for_timeout(400)
 
 def generate(page, start, end):
-    page.click('[data-tab="scale"]')
+    page.evaluate("showTab('scale')")
     page.fill('#periodStart', start)
     page.fill('#rangeEnd', end)
     page.click('#generatePeriod')
@@ -109,7 +109,7 @@ with sync_playwright() as p:
     check("A4 estilo da caixa de planejamento aplicado (CSS corrigido)", border == "solid", border)
 
     # Aba de conformidade
-    page.click('[data-tab="rules"]')
+    page.evaluate("showTab('rules')")
     page.wait_for_timeout(200)
     diag = page.inner_text('#transitionDiagnostic')
     check("A5 diagnóstico: 7/7 prontos para 16/12/2026 e 16/12/2027", diag.count("7/7") >= 2, diag[:200])
@@ -136,7 +136,7 @@ with sync_playwright() as p:
     msg = page.inner_text('#periodNotice')
     sb2 = get_state(page)
     check("B2 dezembro após 16/12 é BLOQUEADO para 44 h", "NÃO SALVO" in msg and "Local|2026-12-14" not in sb2["weeks"], msg[:200])
-    page.click('[data-tab="rules"]')
+    page.evaluate("showTab('rules')")
     page.wait_for_timeout(150)
     check("B3 diagnóstico aponta ajuste para 42 h e 40 h", "0/5" in page.inner_text('#transitionDiagnostic'))
     check("B  sem erros de JS", not errors, "; ".join(errors[:3]))
@@ -161,7 +161,7 @@ with sync_playwright() as p:
     # Regra quinzenal: com 8 pessoas são necessárias 4 folgas por domingo (mínimo de 4 em serviço)
     st_c2 = base_state(team_c, open_days=[True]*7, minimum={"Vendedor": 4})
     load_state(page, st_c2)
-    page.click('[data-tab="rules"]')
+    page.evaluate("showTab('rules')")
     page.select_option('#sundayRuleSetting', '2')
     page.click('#saveLegalSettings')
     page.wait_for_timeout(500)
@@ -213,7 +213,7 @@ with sync_playwright() as p:
     fer = [k for k,r in w21.items() if r[4]=="F"]; outros = [k for k,r in w21.items() if r[4]=="H"]
     check("F3 semana de Natal: quem tem o rodízio em 25/12 folga no feriado e trabalha os outros dias (26/12 = compensação, v2.59); os demais têm H + a própria folga",
           fer and all(w21[k][:4].count("F")==0 and w21[k][5]=="H" for k in fer) and outros and all(w21[k][:6].count("F")==1 for k in outros), str({k:"".join(v) for k,v in list(w21.items())[:6]}))
-    page.click('[data-tab="month"]'); page.evaluate("monthShown='2026-12';drawMonth()")
+    page.evaluate("showTab('month')"); page.evaluate("monthShown='2026-12';drawMonth()")
     check("F4 calendário sem semanas bloqueadas", page.locator('.k-stale').count()==0)
     load_state(page, base_state(empsF, minimum=dict(minsF, **{"Escritório":0,"Vendedor":4}), extra={"legalLimit":"42","coverBy":{"Gerente":"Sub Gerente"},"autoAdjust":False}))
     generate(page, "01/12/2026", "31/12/2026")
@@ -261,16 +261,16 @@ with sync_playwright() as p:
     eg, sg = runG(True)
     va=[w for w in sg["weeks"].values() if w["week"] in ("2026-12-14","2026-12-21")]
     check("G2 férias (VA 14–27/12): semanas geradas, dias marcados V e folgas do time sem coincidir", len(sg["weeks"])==9 and all("".join(w["rows"]["e1"])=="VVVVVVV" for w in va) and not auditG(eg,sg), f"{len(sg['weeks'])} semanas")
-    page.click('[data-tab="month"]'); page.evaluate("monthShown='2026-12';monthView='grid';drawMonth()")
+    page.evaluate("showTab('month')"); page.evaluate("monthShown='2026-12';monthView='grid';drawMonth()")
     check("G3 calendário mostra 🏖 Férias e o aviso do time", page.locator('.cal-vac').count()>0 and "de férias" in page.inner_text('#monthOpenSummary'))
-    page.click('[data-tab="team"]')
+    page.evaluate("showTab('team')")
     check("G4 lista da equipe mostra Equipe, Novata e Férias", "Equipe 1" in page.inner_text('#rosterBody') and "Novata" in page.inner_text('#rosterBody'))
     check("G  sem erros de JS", not errors, "; ".join(errors[:3]))
 
     # --- Cenário D: data especial salva na data digitada (regressão 26/12 → 01/12) ---
     errors.clear()
     load_state(page, base_state(team))
-    page.click('[data-tab="month"]')
+    page.evaluate("showTab('month')")
     page.fill('#monthSpecialDate', '26/12/2026')
     page.dispatch_event('#monthSpecialDate', 'change')
     page.fill('#monthSpecialName', 'Balanço')
@@ -301,7 +301,7 @@ with sync_playwright() as p:
     big = [emp(i, f"Func {i}", ["Gerente", "Caixa", "Vendedor", "Estoque"][i % 4]) for i in range(1, 251)]
     load_state(page, base_state(big, minimum={"Gerente": 20, "Caixa": 20, "Vendedor": 20, "Estoque": 20}))
     t0 = time.time()
-    page.click('[data-tab="scale"]')
+    page.evaluate("showTab('scale')")
     page.fill('#periodStart', '01/12/2026'); page.fill('#rangeEnd', '28/02/2027')
     page.click('#generatePeriod'); page.wait_for_selector('#legalDisclaimer[open]'); page.click('#legalConfirm')
     page.wait_for_function("document.querySelector('#monthActionStatus').innerText.length>0 || document.querySelector('#periodNotice').innerText.includes('NÃO')", timeout=120000)
@@ -318,7 +318,7 @@ with sync_playwright() as p:
     for w, h, tag in [(375, 812, "iphone"), (768, 1024, "tablet"), (1440, 900, "pc")]:
         page.set_viewport_size({"width": w, "height": h})
         for tab in ["team", "scale", "month", "rules"]:
-            page.click(f'[data-tab="{tab}"]')
+            page.evaluate(f"showTab('{tab}')")
             if tab == "scale":
                 page.evaluate("setSelectedDate('2026-12-21');loadWeek()")
             page.wait_for_timeout(150)

@@ -17,7 +17,7 @@ with sync_playwright() as p:
     b=abrir_navegador(p);pg=b.new_page(viewport={"width":1366,"height":900});pg.on("dialog",lambda d:d.accept());errs=[];pg.on("pageerror",lambda e:errs.append(str(e)))
     pg.goto(URL);pg.evaluate("async st=>{localStorage.clear();localStorage.setItem('mundial_escalas_v2',JSON.stringify(st));await new Promise(r=>{const q=indexedDB.deleteDatabase('escala_rotativa_dados_local_2_8');q.onsuccess=q.onerror=q.onblocked=()=>r()})}",st);pg.reload();pg.wait_for_timeout(500)
     print("Painel dos times:\n ",pg.inner_text('#teamsBoard').replace('\n',' | ')[:600])
-    pg.click('[data-tab="scale"]');pg.fill('#periodStart','01/12/2026');pg.fill('#rangeEnd','31/01/2027');pg.click('#generatePeriod');pg.wait_for_selector('#legalDisclaimer[open]');pg.click('#legalConfirm');pg.wait_for_timeout(2500)
+    pg.evaluate("showTab('scale')");pg.fill('#periodStart','01/12/2026');pg.fill('#rangeEnd','31/01/2027');pg.click('#generatePeriod');pg.wait_for_selector('#legalDisclaimer[open]');pg.click('#legalConfirm');pg.wait_for_timeout(2500)
     print("\nAVISO:\n"+pg.inner_text('#periodNotice'))
     data=json.loads(pg.evaluate("localStorage.getItem('mundial_escalas_v2')"))
     holidays={"2026-12-25","2027-01-01"}
@@ -45,6 +45,6 @@ with sync_playwright() as p:
     print("Coincidências/problemas (com férias no time são esperadas e devem estar explicadas no aviso):",probs[:8] or "nenhum")
     if VAC: print("Linhas da Vend A (férias):",va)
     print("Erros JS:",errs)
-    pg.click('[data-tab="team"]');pg.locator('#teamsPanel').screenshot(path=os.path.join(os.path.dirname(os.path.abspath(__file__)),"capturas",f"v235_times{'_ferias' if VAC else ''}.png"))
-    pg.click('[data-tab="month"]');pg.evaluate("monthShown='2026-12';monthView='grid';drawMonth()");pg.wait_for_timeout(300);pg.locator('.month-main').screenshot(path=os.path.join(os.path.dirname(os.path.abspath(__file__)),"capturas",f"v235_cal{'_ferias' if VAC else ''}.png"))
+    pg.evaluate("showTab('team')");pg.locator('#teamsPanel').screenshot(path=os.path.join(os.path.dirname(os.path.abspath(__file__)),"capturas",f"v235_times{'_ferias' if VAC else ''}.png"))
+    pg.evaluate("showTab('month')");pg.evaluate("monthShown='2026-12';monthView='grid';drawMonth()");pg.wait_for_timeout(300);pg.locator('.month-main').screenshot(path=os.path.join(os.path.dirname(os.path.abspath(__file__)),"capturas",f"v235_cal{'_ferias' if VAC else ''}.png"))
     b.close()

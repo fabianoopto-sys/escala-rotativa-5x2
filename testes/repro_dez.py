@@ -14,7 +14,7 @@ servidor()
 with sync_playwright() as p:
     b=abrir_navegador(p);pg=b.new_page(viewport={"width":1366,"height":900});pg.on("dialog",lambda d:d.accept());errs=[];pg.on("pageerror",lambda e:errs.append(str(e)))
     pg.goto(URL);pg.evaluate("async st=>{localStorage.clear();localStorage.setItem('mundial_escalas_v2',JSON.stringify(st));await new Promise(r=>{const q=indexedDB.deleteDatabase('escala_rotativa_dados_local_2_8');q.onsuccess=q.onerror=q.onblocked=()=>r()})}",st);pg.reload();pg.wait_for_timeout(400)
-    pg.click('[data-tab="scale"]');pg.fill('#periodStart','01/12/2026');pg.fill('#rangeEnd','31/12/2026');pg.click('#generatePeriod');pg.wait_for_selector('#legalDisclaimer[open]');pg.click('#legalConfirm');pg.wait_for_timeout(1200)
+    pg.evaluate("showTab('scale')");pg.fill('#periodStart','01/12/2026');pg.fill('#rangeEnd','31/12/2026');pg.click('#generatePeriod');pg.wait_for_selector('#legalDisclaimer[open]');pg.click('#legalConfirm');pg.wait_for_timeout(1200)
     print("AVISO:\n",pg.inner_text('#periodNotice')[:1500])
     data=json.loads(pg.evaluate("localStorage.getItem('mundial_escalas_v2')"))
     bad=[]

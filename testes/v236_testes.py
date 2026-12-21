@@ -33,7 +33,7 @@ def load(pg, st):
     pg.reload(); pg.wait_for_timeout(400)
 
 def generate(pg, start="01/12/2026", end="31/01/2027"):
-    pg.click('[data-tab="scale"]'); pg.fill('#periodStart', start); pg.fill('#rangeEnd', end); pg.click('#generatePeriod')
+    pg.evaluate("showTab('scale')"); pg.fill('#periodStart', start); pg.fill('#rangeEnd', end); pg.click('#generatePeriod')
     pg.wait_for_selector('#legalDisclaimer[open]'); pg.click('#legalConfirm'); pg.wait_for_timeout(2500)
     return json.loads(pg.evaluate("localStorage.getItem('mundial_escalas_v2')")), pg.inner_text('#periodNotice')
 
@@ -94,7 +94,7 @@ with sync_playwright() as p:
     load(pg, st3); data3, _ = generate(pg, "07/12/2026", "13/12/2026")
     r3 = "".join(week(data3, "2026-12-07")["rows"][ids(st3)["Vend A"]])
     check("V3 regra 'integral' selecionável (2 descansos nos dias restantes)", r3 == "FFVVVVV", r3)
-    pg.click('[data-tab="team"]')
+    pg.evaluate("showTab('team')")
     check("V3 seletor da regra de semana parcial mostra a regra gravada", pg.eval_on_selector('#partialRest', 'e=>e.value') == "integral")
     pg.select_option('#partialRest', 'proporcional'); pg.wait_for_timeout(600)
     cfg = json.loads(pg.evaluate("localStorage.getItem('mundial_escalas_v2')"))["configs"]["Local"]
@@ -110,7 +110,7 @@ with sync_playwright() as p:
         check("V4 dispensa (A) mantém 2 descansos próprios e 5 dias de expediente", rb[3] == "A" and rb.count("F") == 2 and rb.count("T") + rb.count("A") == 5, rb)
         check("V5 licença (L) tira do rodízio e segue a regra de semana parcial", rt[:3] == "LLL" and rt.count("F") == 1 and rt.count("T") == 3, rt)
         check("V5 licença parcial gera revisão administrativa", any("Revisão administrativa" in n and "Tiago" in n for n in w4["adjustments"]))
-    pg.click('[data-tab="month"]'); pg.evaluate("monthShown='2026-12';monthView='grid';drawMonth()"); pg.wait_for_timeout(300)
+    pg.evaluate("showTab('month')"); pg.evaluate("monthShown='2026-12';monthView='grid';drawMonth()"); pg.wait_for_timeout(300)
     check("V4 calendário mostra a etiqueta de ausência", "ausência" in pg.inner_text('.month-main').lower())
 
     # V6 — veteranas do Time 2 de férias: novata sem veterana vira alerta (não bloqueia a semana)
@@ -118,7 +118,7 @@ with sync_playwright() as p:
                 mins={**MINS, "Vendedor": 3})
     load(pg, st6); data6, n6 = generate(pg, "14/12/2026", "20/12/2026"); w6 = week(data6, "2026-12-14")
     check("V6 semana salva mesmo com veteranas de férias", w6 is not None, n6[:200])
-    pg.click('[data-tab="scale"]'); pg.wait_for_timeout(200)
+    pg.evaluate("showTab('scale')"); pg.wait_for_timeout(200)
     alerts = pg.inner_text('#alerts') if pg.locator('#alerts').count() else ""
     check("V6 alerta de novata acompanhando sem veterana do time (ou gerência cobre)", w6 is not None and ("só com novatas" in alerts or all(
         not (w6["rows"][ids(st6)["Novata"]][d] == "T" and w6["rows"][ids(st6)["Patricia"]][d] != "T") for d in range(6))), alerts[:200])
@@ -137,7 +137,7 @@ with sync_playwright() as p:
     check("V8 Natal + 2 férias + times desequilibrados: salva ou bloqueia com motivo claro", (w8 is not None) or bool(blocked), n8[:200])
     if w8:
         check("V8 coincidências explicadas", not team_audit(data8, st8), str(team_audit(data8, st8)[:2]))
-    pg.click('[data-tab="team"]')
+    pg.evaluate("showTab('team')")
     check("V8 painel avisa time com mais de 6 pessoas", "6 dias" in pg.inner_text('#teamsBoard'))
 
     # V9 — cadastro pela interface: tipo de ausência

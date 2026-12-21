@@ -38,7 +38,7 @@ def estado():
             "weeks": {}, "noOffWeekdays": [False] * 5 + [True, True], "_savedAt": "2026-12-16T12:00:00Z"}
 
 def gerar(pg, ini, fim):
-    pg.click('[data-tab="scale"]'); pg.fill('#periodStart', ini); pg.fill('#rangeEnd', fim); pg.click('#generatePeriod')
+    pg.evaluate("showTab('scale')"); pg.fill('#periodStart', ini); pg.fill('#rangeEnd', fim); pg.click('#generatePeriod')
     pg.wait_for_selector('#legalDisclaimer[open]'); pg.click('#legalConfirm'); pg.wait_for_timeout(4500)
 
 servidor()
@@ -67,7 +67,7 @@ with sync_playwright() as p:
     check("A8 alterar o horário geral reflete em todos os vinculados (e não no individual)", a8 == [564, 564, 504], str(a8))
     pg.evaluate("state.configs.Local.schedule.base[0]={...state.configs.Local.schedule.base[0],out:'18:00'}")
     # formulário: novo funcionário sem preencher horários
-    pg.click('[data-tab="team"]'); pg.wait_for_timeout(200)
+    pg.evaluate("showTab('team')"); pg.wait_for_timeout(200)
     padrao = not pg.query_selector('#employeeForm #empIn')  # v2.56: o cadastro não tem mais campos de horário
     pg.fill('#empName', 'Nova Pessoa'); pg.select_option('#empRole', 'Caixa'); pg.select_option('#empHours', '42'); pg.select_option('#empTeam', '1'); pg.wait_for_timeout(200)
     pg.click('#saveEmployeeBtn'); pg.wait_for_timeout(800)
@@ -91,7 +91,7 @@ with sync_playwright() as p:
     check("B5 jantar invertido e jantar sobreposto ao almoço = erro", j['inv']['e'] != '' and 'sobrepõem' in j['sob']['e'], str([j['inv']['e'], j['sob']['e']]))
     bt = pg.evaluate(f"[dayTimes({E('2')},'2026-12-11').dinner,dayTimes({E('2')},'2026-12-15').dinner,dayTimes({E('2')},'2026-12-28').dinner,empDay({E('2')},'2026-12-11').dinner,empDay({E('2')},'2026-12-28').dinner]")
     check("B6 normal sem jantar → Natal com jantar → volta ao normal sem jantar (sem exibir nem descontar)", bt == ['', '18:00–19:00', '', 0, 0], str(bt))
-    pg.click('[data-tab="hours"]'); pg.wait_for_timeout(300)
+    pg.evaluate("showTab('hours')"); pg.wait_for_timeout(300)
     sv = pg.evaluate("""async()=>{renderSched();schedDraft.periods[0].days[5]={...schedDraft.periods[0].days[5],d1a:'17:30',d1b:''};$('saveSched').click();await new Promise(r=>setTimeout(r,700));return $('schedNotice').innerText}""")
     check("B7 salvar horários com jantar incompleto: salva e mostra o aviso", 'Horários salvos' in sv and 'incomplet' in sv, sv[:160])
 
@@ -111,7 +111,7 @@ with sync_playwright() as p:
     check("D1 folgas distribuídas seg–sex (diferença máx. 2 por semana, segunda sem concentração)", dist and all(max(x) - min(x) <= 2 for x in dist) and all(x[0] <= max(x[1:]) + 1 for x in dist), str(dist))
     gs = pg.evaluate("""()=>Object.values(state.weeks).flatMap(w=>[0,1,2,3,4,5].filter(d=>w.rows.e0?.[d]==='F'&&w.rows.e1?.[d]==='F').map(d=>w.week+':'+d))""")
     check("D2 Gerente e Sub nunca de folga no mesmo dia", gs == [], str(gs))
-    pg.click('[data-tab="month"]'); pg.wait_for_timeout(300)
+    pg.evaluate("showTab('month')"); pg.wait_for_timeout(300)
     def abrir(d):
         pg.evaluate(f"()=>{{selectedMonthDay='{d}';monthShown='{d[:7]}';drawMonth();renderMonthDetails();document.getElementById('meBox').open=true}}"); pg.wait_for_timeout(150)
     abrir('2027-01-05')
@@ -131,7 +131,7 @@ with sync_playwright() as p:
     check("D6 recalculado: semana continua válida e o dia novo aparece na calculadora", pg.evaluate("evaluate(state.weeks['Local|2027-01-04'].rows,'Local','2027-01-04').issues.length") == 0)
     pg.reload(); pg.wait_for_timeout(800)
     check("D7 ajuste persiste após fechar e abrir", pg.evaluate("JSON.stringify(state.weeks['Local|2027-01-04'].rows)") == json.dumps(a1, separators=(',', ':')) and pg.evaluate("(state.manualLog||[]).length") == 1)
-    pg.click('[data-tab="month"]'); pg.wait_for_timeout(300); abrir('2027-01-05')
+    pg.evaluate("showTab('month')"); pg.wait_for_timeout(300); abrir('2027-01-05')
     sw = pg.evaluate("""()=>{$('meAct').value='swap';const emp=$('meEmp');for(const o of [...emp.options]){emp.value=o.value;emp.onchange();for(const t of [...$('meTo').options]){if(!t.value)continue;$('meTo').value=t.value;$('meTo').onchange();if(!$('meSave').disabled)return {emp:o.value,to:t.value,from:$('meFrom').value}}}return null}""")
     if sw:
         pg.evaluate(f"()=>{{$('meAct').value='swap';$('meEmp').value='{sw['emp']}';$('meEmp').onchange();$('meFrom').value='{sw['from']}';$('meFrom').onchange();$('meTo').value='{sw['to']}';$('meTo').onchange()}}")

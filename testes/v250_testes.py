@@ -23,7 +23,7 @@ def estado():
             "weeks": {}, "noOffWeekdays": [False] * 5 + [True, True], "noOffDates": {"2026-12-23": True, "2026-12-24": True}, "_savedAt": "2026-12-16T12:00:00Z"}
 
 def gerar(pg, ini, fim):
-    pg.click('[data-tab="scale"]'); pg.fill('#periodStart', ini); pg.fill('#rangeEnd', fim); pg.click('#generatePeriod')
+    pg.evaluate("showTab('scale')"); pg.fill('#periodStart', ini); pg.fill('#rangeEnd', fim); pg.click('#generatePeriod')
     pg.wait_for_selector('#legalDisclaimer[open]'); pg.click('#legalConfirm'); pg.wait_for_timeout(4000)
 
 servidor()
@@ -40,14 +40,14 @@ with sync_playwright() as p:
     check("C1 escalas antigas continuam guardadas (semana de 30/11 intacta; semana de 07/12 com o histórico)", "Local|2026-11-30" in st["weeks"] and json.dumps(st["weeks"]["Local|2026-12-07"].get("hist", {}).get("rows"), separators=(',', ':')) == antiga8.replace(' ', ''))
     lab = pg.evaluate("['2026-12-01','2026-12-05','2026-12-08','2026-12-12'].map(d=>dayState(d,getDaySchedule(d)).label)")
     check("C2 calendário: 01 a 12/12 'Fora do período' (antigas não aparecem)", lab == ["Fora do período"] * 4, str(lab))
-    pg.click('[data-tab="month"]'); pg.evaluate("monthShown='2026-12';drawMonth()"); pg.wait_for_timeout(300)
+    pg.evaluate("showTab('month')"); pg.evaluate("monthShown='2026-12';drawMonth()"); pg.wait_for_timeout(300)
     ms = pg.inner_text('#monthOpenSummary')
     check("C3 ajustes automáticos do mês sem as semanas de 30/11 e 07/12", "30/11/2026" not in ms and "07/12/2026" not in ms and "13/12/2026 a 31/12/2026" in ms, ms[:300])
     check("C4 contagem do mês só com dias do período", pg.evaluate("[...Array(12)].every((_,i)=>!getDaySchedule('2026-12-'+String(i+1).padStart(2,'0')).saved)"))
     au = pg.evaluate("(()=>{const r=auditEmp(state.employees[2],'2026-12-01','2026-12-31',schedCfg());return {min:r.days.map(d=>d.date).sort()[0],al:r.alerts.map(a=>a.date).sort()[0]||''}})()")
     check("C5 calculadora do mês só conta a partir de 13/12", au["min"] >= "2026-12-13" and (not au["al"] or au["al"] >= "2026-12-07"), str(au))
-    pg.click('[data-tab="scale"]'); pg.fill('#periodStart', '13/12/2026'); pg.fill('#rangeEnd', '31/12/2026')
-    pg.click('[data-tab="month"]'); pg.wait_for_timeout(200)  # v2.56: CSV só em Conferir e imprimir
+    pg.evaluate("showTab('scale')"); pg.fill('#periodStart', '13/12/2026'); pg.fill('#rangeEnd', '31/12/2026')
+    pg.evaluate("showTab('print');document.querySelector('input[name=prMode][value=range]').checked=true;$('prStart').value=$('periodStart').value;$('prEnd').value=$('rangeEnd').value"); pg.wait_for_timeout(200)  # v2.61: CSV em Imprimir e exportar
     with pg.expect_download() as dl: pg.click('#csvBtn')
     csv = open(dl.value.path(), encoding="utf-8-sig").read()
     check("C6 CSV de 13 a 31/12 sem datas anteriores", "/12/2026" in csv and not any(f'"{d:02d}/12/2026"' in csv for d in range(1, 13)))
@@ -56,17 +56,17 @@ with sync_playwright() as p:
     rep2 = pg.evaluate("reportData('2026-12-01','2026-12-31')")
     check("C8 impressão do mês inteiro (pedido): mostra também as escalas antigas de 01 a 12/12", rep2.count("Fora do período") == 0 and rep2.count("report-names") + rep2.count("report-closed") + rep2.count("report-none") >= 31)
     # histórico sob demanda
-    pg.click('[data-tab="month"]'); pg.check('#histToggle'); pg.wait_for_timeout(300)
+    pg.evaluate("showTab('month')"); pg.check('#histToggle'); pg.wait_for_timeout(300)
     h = pg.evaluate("['2026-12-01','2026-12-08'].map(d=>getDaySchedule(d).saved)")
     check("C9 'Mostrar histórico' exibe as escalas antigas (01/12 e 08/12)", h == [True, True], str(h))
     pg.uncheck('#histToggle'); pg.wait_for_timeout(200)
     check("C10 desmarcar volta ao período selecionado", not pg.evaluate("getDaySchedule('2026-12-08').saved"))
-    pg.click('[data-tab="scale"]'); pg.fill('#periodStart', '01/12/2026'); pg.fill('#rangeEnd', '31/12/2026'); pg.click('#viewPeriodBtn'); pg.wait_for_timeout(400)
+    pg.evaluate("showTab('scale')"); pg.fill('#periodStart', '01/12/2026'); pg.fill('#rangeEnd', '31/12/2026'); pg.click('#viewPeriodBtn'); pg.wait_for_timeout(400)
     v = pg.evaluate("[state.lastPeriod.start,getDaySchedule('2026-12-01').saved,getDaySchedule('2026-12-08').saved,getDaySchedule('2026-12-15').saved]")
     check("C11 'Ver só este período' com o mês inteiro mostra o mês inteiro (antigas de 01–12 e novas de 13–31)", v == ["2026-12-01", True, True, True], str(v))
     pg.fill('#periodStart', '13/12/2026'); pg.fill('#rangeEnd', '31/12/2026'); pg.click('#viewPeriodBtn'); pg.wait_for_timeout(300)
     # 26/12 fechado para compensar
-    pg.click('[data-tab="month"]'); pg.fill('#monthSpecialDate', '26/12/2026'); pg.press('#monthSpecialDate', 'Tab'); pg.wait_for_timeout(200)
+    pg.evaluate("showTab('month')"); pg.fill('#monthSpecialDate', '26/12/2026'); pg.press('#monthSpecialDate', 'Tab'); pg.wait_for_timeout(200)
     pg.select_option('#monthSpecialMode', 'comp'); pg.fill('#monthSpecialName', 'Compensação'); pg.click('#saveSpecialDate'); pg.wait_for_timeout(1200)
     d26 = pg.evaluate("[dayState('2026-12-26',getDaySchedule('2026-12-26')).label,getDaySchedule('2026-12-26').working.length]")
     check("C12 26/12 marcado como fechado para compensar: ninguém trabalha", d26[1] == 0 and "compensa" in d26[0].lower(), str(d26))
@@ -76,7 +76,7 @@ with sync_playwright() as p:
     check("C13 semana de 21/12: ninguém de folga em 23 e 24/12 e folgas espalhadas entre seg e ter", fol[2] == 0 and fol[3] == 0 and abs(fol[0] - fol[1]) <= 2, str(fol))
     # v2.52 — nada marcado antes/depois das datas selecionadas, em todas as telas
     def sel(a, z):
-        pg.click('[data-tab="scale"]'); pg.fill('#periodStart', a); pg.press('#periodStart', 'Tab'); pg.fill('#rangeEnd', z); pg.press('#rangeEnd', 'Tab'); pg.wait_for_timeout(500)
+        pg.evaluate("showTab('scale')"); pg.fill('#periodStart', a); pg.press('#periodStart', 'Tab'); pg.fill('#rangeEnd', z); pg.press('#rangeEnd', 'Tab'); pg.wait_for_timeout(500)
     def cal(d): return pg.evaluate(f"dayState('{d}',getDaySchedule('{d}')).label||'escala'")
     sel('01/12/2026', '31/12/2026')
     check("V1 selecionar 01–31/12 (sem gerar) mostra o início do mês guardado", cal('2026-12-02') != 'Fora do período', cal('2026-12-02'))
@@ -101,7 +101,7 @@ with sync_playwright() as p:
     check("J2 jantar só com início ou em branco = não há jantar", j['meio']['e'] == '' and j['meio']['w'] == 420, str(j['meio']))
     check("J3 dia de semana 9–22 com almoço e jantar de 2h: 9h, jantar contado", j['semana']['e'] == '' and j['semana']['w'] == 540 and j['semana']['din'] == 120, str(j['semana']))
     check("J4 almoço incompleto: informação incompleta (aviso, sem desconto) — regra da 2.55", j['almoco']['e'] == '' and j['almoco']['w'] == 480, str(j['almoco']))
-    pg.click('[data-tab="hours"]'); pg.wait_for_timeout(300)
+    pg.evaluate("showTab('hours')"); pg.wait_for_timeout(300)
     msg = pg.evaluate("""async()=>{const D=(i,o,x)=>({in:i,out:o,...x});const days=Array.from({length:7},(_,i)=>i<5?D('09:00','22:00',{l1a:'12:00',l1b:'14:00',l2a:'14:00',l2b:'16:00',d1a:'18:00',d1b:'20:00',d2a:'20:00'}):i===5?D('09:00','17:00',{l1a:'12:00',l1b:'13:00',l2a:'13:00',l2b:'14:00',d1a:'18:00',d1b:'19:00'}):{});
       renderSched();schedDraft.periods=[{id:'natal',name:'Natal',start:'2026-12-14',end:'2026-12-23',days}];$('saveSched').click();await new Promise(r=>setTimeout(r,600));return $('schedNotice').innerText}""")
     check("J5 salvar o período de Natal com jantar do sábado em branco/depois da saída", 'Corrija' not in msg, msg[:160])

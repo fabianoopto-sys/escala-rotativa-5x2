@@ -37,7 +37,7 @@ def estado():
             "weeks": {}, "noOffWeekdays": [False] * 5 + [True, True], "_savedAt": "2026-12-16T12:00:00Z"}
 
 def gerar(pg, ini, fim):
-    pg.click('[data-tab="scale"]'); pg.fill('#periodStart', ini); pg.fill('#rangeEnd', fim); pg.click('#generatePeriod')
+    pg.evaluate("showTab('scale')"); pg.fill('#periodStart', ini); pg.fill('#rangeEnd', fim); pg.click('#generatePeriod')
     pg.wait_for_selector('#legalDisclaimer[open]'); pg.click('#legalConfirm'); pg.wait_for_timeout(4500)
 
 def carregar(pg, st):
@@ -73,7 +73,7 @@ with sync_playwright() as p:
           all(A[d][0] == "holiday" and A[d][1] and "municipal" in A[d][2] for d in ["2027-01-02", "2027-02-09", "2027-02-15", "2027-05-27"]), str({d: A[d] for d in ["2027-01-02", "2027-02-09"]}))
     check("A5 01/01/2027 = feriado nacional", A["2027-01-01"][1] and "nacional" in A["2027-01-01"][2], str(A["2027-01-01"]))
     check("A6 24/12 e 19/12 seguem abertos (horário especial facultativo, não é fechamento)", not A["2026-12-24"][1] and not A["2026-12-19"][1], str([A["2026-12-24"], A["2026-12-19"]]))
-    pg.click('[data-tab="hours"]'); pg.wait_for_timeout(300); pg.evaluate("$('cctBox').open=true")
+    pg.evaluate("showTab('hours')"); pg.wait_for_timeout(300); pg.evaluate("$('cctBox').open=true")
     cal = pg.inner_text('#cctBox')
     check("A7 calendário da CCT lista feriados nacionais (Natal, 01/01, Paixão 26/03, 21/04, 01/05, 07/09, 12/10) e municipais",
           all(x in cal for x in ["25/12/2026", "01/01/2027", "26/03/2027", "21/04/2027", "01/05/2027", "07/09/2027", "12/10/2027", "02/01/2027", "26/12/2026"]) and "Feriado nacional" in cal, cal[:200])
@@ -122,18 +122,18 @@ with sync_playwright() as p:
       const d=wd?'2026-12-2'+(1+w.rows[wd.id].indexOf('F')):null;
       return {f:!!f&&restKind('F','2026-12-25').t,h:!!h&&restKind('H','2026-12-25').t,c:restKind('H','2026-12-26').t,dsr:restKind('F','2026-12-27').t,rot:d&&restKind('F',d).t,hasF:!!f,hasH:!!h}}""")
     check("R1 Natal: quem tinha a folga rotativa aparece como feriado que coincidiu com a folga (sem 3º DSR); os demais como feriado",
-          K["hasF"] and "coincidiu com a folga rotativa" in K["f"] and "não gera 3º DSR" in K["f"] and K["h"] == "Feriado (Natal)", str(K))
+          K["hasF"] and "coincidiu com a folga rotativa" in K["f"] and "não gera 3º DSR" in K["f"] and K["h"] == "Feriado nacional — Natal", str(K))
     check("R2 compensação, DSR (domingo) e folga rotativa com nomes próprios",
           K["c"] == "Fechamento para compensação de horas" and K["dsr"] == "DSR (domingo)" and K["rot"] == "Folga rotativa (segundo dia de folga)", str(K))
     # CSV
     pg.evaluate("()=>{window._csv=null;window.download=(n,c)=>window._csv=c}")
-    pg.click('[data-tab="scale"]'); pg.evaluate("$('csvBtn').click()")
+    pg.evaluate("showTab('scale')"); pg.evaluate("$('csvBtn').click()")
     csv = pg.evaluate("window._csv") or ""
     lin = [l.split('";"') for l in csv.splitlines()[1:]]
     by = lambda d: [x[4] for x in lin if x[0].strip('"﻿') == d]
     n = pg.evaluate("state.employees.length")
     check("R3 CSV: todos aparecem no Natal (ninguém some), com Feriado e Feriado na folga rotativa",
-          len(by("25/12/2026")) == n and all(s.startswith("Feriado") and "(Natal)" in s for s in by("25/12/2026")) and any("coincidiu" in s for s in by("25/12/2026")), str(by("25/12/2026"))[:200])
+          len(by("25/12/2026")) == n and all(s.startswith("Feriado nacional — Natal") for s in by("25/12/2026")) and any("coincidiu" in s for s in by("25/12/2026")), str(by("25/12/2026"))[:200])
     check("R4 CSV: 26/12 = Compensação; domingo = DSR; coluna “Data especial”",
           by("26/12/2026") == ["Fechamento para compensação de horas"] * n and set(by("27/12/2026")) == {"DSR (domingo)"} and "Data especial" in csv.splitlines()[0], str(by("26/12/2026"))[:120])
     # Impressão
@@ -141,22 +141,22 @@ with sync_playwright() as p:
     c25 = next((x for x in t if x.startswith("25 ")), ""); c26 = next((x for x in t if x.startswith("26 ")), "")
     check("R5 impressão: 25/12 “feriado nacional”; 26/12 “compensação de horas”", "feriado nacional" in c25 and "compensação de horas" in c26 and "feriado" not in c26.split("⚑")[-1].replace("Compensação de horas de dezembro", ""), f"{c25} | {c26}")
     # Calendário: quadro individual e detalhe do dia
-    pg.click('[data-tab="month"]'); pg.evaluate("monthShown='2026-12';selectedMonthDay='2026-12-25';drawMonth()"); pg.wait_for_timeout(400)
+    pg.evaluate("showTab('month')"); pg.evaluate("monthShown='2026-12';selectedMonthDay='2026-12-25';drawMonth()"); pg.wait_for_timeout(400)
     L = pg.evaluate("[...new Set([...document.querySelectorAll('.month-person .person-day[title]')].map(x=>x.textContent))].sort().join('')")
     det = pg.inner_text('#monthDayDetails')
     check("R6 quadro individual: letras T, F (folga rotativa), D (DSR), H (feriado) e C (compensação)", all(x in L for x in "TFDHC"), L)
-    check("R7 detalhe de 25/12: feriado nacional e folga rotativa no feriado sem 3º DSR", "Feriado nacional — Natal" in det and "Feriado + DSR" in det and "não gera 3º DSR" in det, det[:200])
+    check("R7 detalhe de 25/12: feriado nacional e folga rotativa no feriado sem 3º DSR", "Feriado nacional — Natal" in det and "Sem expediente para toda a equipe" in det and "Não há folguistas" in det, det[:200])
     pg.evaluate("selectedMonthDay='2026-12-26';drawMonth()"); det2 = pg.inner_text('#monthDayDetails')
-    check("R8 detalhe de 26/12: compensação de horas, sem expediente", "Fechamento para compensação de horas" in det2 and "no fechamento para compensação de horas" in det2, det2[:200])
+    check("R8 detalhe de 26/12: compensação de horas, sem expediente", "Fechado — compensação de horas" in det2 and "Sem expediente para toda a equipe" in det2, det2[:200])
     # Grade da semana
-    pg.click('[data-tab="scale"]'); pg.evaluate("setSelectedDate('2026-12-25');loadWeek()"); pg.wait_for_timeout(500)
+    pg.evaluate("showTab('scale')"); pg.evaluate("setSelectedDate('2026-12-25');loadWeek()"); pg.wait_for_timeout(500)
     hd = pg.inner_text('#scheduleHead'); bd = pg.evaluate("[...document.querySelectorAll('#scheduleBody select option:checked')].map(o=>o.textContent).join('|')")
     check("R9 grade da semana: cabeçalho com Natal e compensação; células “Folga • no feriado” e “Compensação • sem expediente”",
-          "Feriado nacional — Natal" in hd and "Fechamento para compensação de horas" in hd and "Feriado + DSR" in bd and "Fechamento p/ compensação" in bd, hd[:160])
+          "Feriado nacional — Natal" in hd and "Fechado — compensação de horas" in hd and "Feriado (na folga rotativa)" in bd and "Fechamento p/ compensação" in bd, hd[:160])
     # Relatório de horas
-    pg.click('[data-tab="hours"]'); pg.evaluate("$('jMonth').value='2026-12';renderJornada()"); pg.wait_for_timeout(500)
+    pg.evaluate("showTab('conf')"); pg.evaluate("$('jMonth').value='2026-12';renderJornada()"); pg.wait_for_timeout(500)
     jr = pg.evaluate("$('jornadaResult').textContent")  # detalhes por pessoa ficam recolhidos
-    check("R10 relatório de horas: feriado na folga rotativa e compensação contados à parte", "Feriado + DSR" in jr and "Fechamento para compensação de horas" in jr, jr[:160])
+    check("R10 relatório de horas: feriado na folga rotativa e compensação contados à parte", "Feriado na folga rotativa" in jr and "Fechamento para compensação de horas" in jr, jr[:160])
 
     check("Z1 sem erros de JavaScript", not errs, str(errs)[:200])
     b.close()
