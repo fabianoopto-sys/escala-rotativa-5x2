@@ -53,10 +53,12 @@ servidor()
 with sync_playwright() as p:
     b = abrir_navegador(p)
     pg = b.new_page(viewport={"width": 1366, "height": 900}); pg.on("dialog", lambda d: d.accept())
+    # Cenários ancorados na semana do Natal de 2026 (a correção só vale para semanas de hoje em diante): relógio do navegador em 21/12/2026.
+    pg.clock.set_system_time("2026-12-21T10:00:00")
     errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
     carregar(pg, estado())
     v = pg.evaluate("[document.querySelector('meta[name=version]').content,document.title,document.querySelector('h1 .pill').textContent]")
-    check("V1 versão 2.61 em meta, título e selo", v[0] == "2.61" and "2.61" in v[1] and "2.61" in v[2], str(v))
+    check("V1 versão 2.61+ em meta, título e selo", float(v[0]) >= 2.61 and v[0] in v[1] and v[0] in v[2], str(v))
     check("N1 tela inicial = calendário (aba Escala)", pg.evaluate("!$('month').classList.contains('hidden')&&document.querySelector('.tabs .active').dataset.tab==='month'"))
     gerar(pg, "13/12/2026", "28/02/2027")
     base = pg.evaluate("JSON.stringify(state)")

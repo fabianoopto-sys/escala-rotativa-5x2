@@ -94,7 +94,7 @@ with sync_playwright() as p:
     load(pg, st3); data3, _ = generate(pg, "07/12/2026", "13/12/2026")
     r3 = "".join(week(data3, "2026-12-07")["rows"][ids(st3)["Vend A"]])
     check("V3 regra 'integral' selecionável (2 descansos nos dias restantes)", r3 == "FFVVVVV", r3)
-    pg.evaluate("showTab('team')")
+    pg.evaluate("showTab('rules')")  # v2.61: a regra da semana parcial fica em ⚙ Configurações
     check("V3 seletor da regra de semana parcial mostra a regra gravada", pg.eval_on_selector('#partialRest', 'e=>e.value') == "integral")
     pg.select_option('#partialRest', 'proporcional'); pg.wait_for_timeout(600)
     cfg = json.loads(pg.evaluate("localStorage.getItem('mundial_escalas_v2')"))["configs"]["Local"]
@@ -144,6 +144,7 @@ with sync_playwright() as p:
     load(pg, state())
     opts = pg.eval_on_selector_all('#vacType option', 'o=>o.map(x=>x.value)')
     check("V9 tipos de ausência no cadastro", opts == ["ferias", "licenca", "dispensa", "banco", "treinamento", "atestado", "outra"], str(opts))
+    pg.evaluate("showTab('team')")  # v2.61: a tela inicial é o calendário
     pg.click('[data-edit="e2"]'); pg.select_option('#vacType', 'banco'); pg.fill('#vacStart', '2027-01-12'); pg.fill('#vacEnd', '2027-01-12'); pg.click('#vacAdd')
     pg.select_option('#vacType', 'ferias'); pg.fill('#vacStart', '2027-02-01'); pg.fill('#vacEnd', '2027-02-14'); pg.click('#vacAdd')
     check("V9 lista mostra os dois registros", "banco de horas" in pg.inner_text('#vacList').lower() and "férias" in pg.inner_text('#vacList').lower())

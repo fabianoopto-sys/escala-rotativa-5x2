@@ -2,6 +2,13 @@
 
 Atualizado em **12/12/2026**. Branches locais: **`v2.36-plataforma`** (RC1 congelada), **`academia-1.3-fundamentos`** (Academia 1.3, Fases 0–2 e preparação da Fase 3, a partir de `cd062fa`) e **`academia-2.1-homologacao-integrada`** (Academia 2.1, a partir de `37c747a`) e **`academia-2.2-excelencia-pedagogica`** (Academia 2.2, a partir de `faf2881`) e **`academia-2.3-pronta-para-implantacao`** (Academia 2.3, a partir de `f381629`) e **`academia-2.4-acompanhamento-individual`** (Academia 2.4, a partir de `ed3682c`). **Publicado em 12/12/2026, com autorização do Fabiano:** a Academia 2.4 foi juntada na `main` (avanço direto) e enviada ao GitHub. O site da Escala passou para a **2.36**. A plataforma ainda não está instalada nas lojas: siga `IMPLANTACAO_ACADEMIA.md`.
 
+> **28/12/2026 — Escala 2.62 (homologação, ramo `homologacao/escala-2.62`, sem push):** calendário único da Loja 1 com setores e regras de folga por setor a partir de 04/01/2027:
+> - Balcão e Caixa em fila de 5 equipes; Ótica seg/ter e Relojoaria seg/qui alternando; Ourivesaria sáb+dom; Financeiro manual.
+> - Importação da configuração por arquivo privado, com casamento de nomes, backup obrigatório e desfazer.
+> - Filtros no calendário, impressão por setor, coluna Setor no CSV e lembrete de backup.
+> - Testes: `v262_testes.py` 65/65; `v261_testes.py` 50/50 (relógio fixado em 21/12/2026).
+> - Produção continua na 2.60 e o BETA 2.61 está preservado. Pendente: homologação do Fabiano e horários de Ótica, Relojoaria e Ourivesaria.
+>
 > **21/12/2026 — Escala 2.61 (BETA para homologação):** Kaizen pedido pelo financeiro:
 > - Natal sem expediente (causa raiz: opção antiga que abria todos os feriados nacionais + `keepOpen`), divergências com botão de correção.
 > - Três abas (Escala, Equipe, Horários) + ⚙ Configurações; impressão única por mês ou período.

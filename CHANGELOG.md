@@ -1,5 +1,39 @@
 # Changelog — Escala Rotativa 5×2
 
+## 2.62 — 28/12/2026 — Calendário único da Loja 1 com setores e regras de folga por setor (homologação)
+
+Base: 2.61 (`2770c71`). Nenhuma chave de armazenamento mudou. Antes da data de início (04/01/2027) vale o rodízio anterior, sem mudança.
+
+- **Setores e regras** (o ciclo é calculado pela data, em semanas desde o início):
+  - **Balcão e Caixa:** fila de 5 equipes de folga, de segunda a sexta. A dupla folga junta; a cada semana cada equipe anda um dia (sexta volta para segunda). Sábado todos trabalham.
+  - **Ótica:** dupla alternando segunda e terça; **Relojoaria:** dupla alternando segunda e quinta. Invertem toda semana; sábado os dois trabalham.
+  - **Ourivesaria:** folga fixa sábado e domingo.
+  - **Financeiro:** sem rotação automática (proposta inicial sábado + domingo, editável em "Ajustar folgas"). Alerta 🔴 sem dois descansos e alerta acima de 42 h.
+  - Domingo continua o 1º DSR de todos.
+- **Feriado, loja fechada, férias e exceção manual não deslocam nenhum ciclo.** Feriado no dia da folga não gera 3º DSR; nunca há compensação automática. "Ajustar folgas — somente nesta semana" vale para quem tem setor; "nos próximos rodízios" é recusado, para não alterar o ciclo.
+- **Validação nas semanas por setor:**
+  - Gerente e Sub Gerente de folga no mesmo dia **bloqueia**.
+  - Cobertura por cargo, equipes de intervalo e dias sem folga viram aviso 🟡.
+  - Novo alerta de cobertura mínima por setor (mínimo configurável; Ótica e Relojoaria = 1).
+  - Quem está sem horário cadastrado gera alerta 🔴.
+- **Cadastro:** campo **Setor** e **Posição no ciclo** (equipe de folga ou dia da dupla); selo do setor na lista da equipe.
+- **Painel "Setores e regras de folga"** (aba Equipe): data de início, regras, membros, mínimos e prévia das duas primeiras semanas.
+- **Importar configuração de setores (arquivo JSON):** os nomes ficam num arquivo privado, nunca no código.
+  - Nome igual (sem acento ou caixa) casa sozinho. Parecido ou apelido vira sugestão ⚠, que precisa ser confirmada. Inexistente: "cadastrar como nova" ou "não aplicar". Nunca duplica.
+  - **Exige o backup JSON exportado** (sem alterações depois dele) antes de aplicar.
+  - Pessoa nova entra na escala só a partir da data de início, sem invalidar semanas salvas.
+  - **"Desfazer configuração de setores"** restaura cadastro e cargos; as escalas salvas não são apagadas.
+- **Calendário:** filtros por setor, equipe (folga ou intervalo) e funcionário; cor do setor nos nomes e nos cartões; legenda.
+- **Impressão:** completa (com a sigla do setor em cada nome) ou só de um setor.
+- **CSV:** coluna **Setor** acrescentada no fim; as 12 colunas atuais foram mantidas.
+- **Lembrete de backup:** faixa visível quando há alteração ainda não exportada neste aparelho, com o botão "Exportar backup agora".
+- Cartão da pessoa: o intervalo de quem segue o horário da loja aparecia como "NaNhNaN"; agora mostra o intervalo efetivo.
+- **Testes:**
+  - `testes/v262_testes.py` (65 verificações, nomes fictícios).
+  - `v236_testes.py` atualizado para a navegação da 2.61 (regra da semana parcial em ⚙ Configurações; tela inicial = calendário): 29/29.
+  - v258/v259/v260 dependem da data (cenários de dezembro/2026): com o relógio do navegador em 18/12/2026 passam 45/45, 31/31 e 26/26, igual à 2.61.
+  - `v261_testes.py` passou a fixar o relógio em 21/12/2026. Os cenários do Natal dependiam da data: depois de 27/12 a correção, que só vale de hoje em diante, não se aplica mais à semana do Natal.
+
 ## 2.61 — 21/12/2026 — Kaizen: Natal sem expediente (causa raiz), navegação em três abas, ajuste permanente de folgas e conferência sem falsos positivos
 
 Problemas reproduzidos numa cópia privada do backup real (fora do repositório).
