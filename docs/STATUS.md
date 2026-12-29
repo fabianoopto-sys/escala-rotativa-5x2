@@ -2,6 +2,7 @@
 
 Atualizado em **12/12/2026**. Branches locais: **`v2.36-plataforma`** (RC1 congelada), **`academia-1.3-fundamentos`** (Academia 1.3, Fases 0–2 e preparação da Fase 3, a partir de `cd062fa`) e **`academia-2.1-homologacao-integrada`** (Academia 2.1, a partir de `37c747a`) e **`academia-2.2-excelencia-pedagogica`** (Academia 2.2, a partir de `faf2881`) e **`academia-2.3-pronta-para-implantacao`** (Academia 2.3, a partir de `f381629`) e **`academia-2.4-acompanhamento-individual`** (Academia 2.4, a partir de `ed3682c`). **Publicado em 12/12/2026, com autorização do Fabiano:** a Academia 2.4 foi juntada na `main` (avanço direto) e enviada ao GitHub. O site da Escala passou para a **2.36**. A plataforma ainda não está instalada nas lojas: siga `IMPLANTACAO_ACADEMIA.md`.
 
+> **29/12/2026 — Escala 2.65:** uma única conta de jornada semanal (sábado longo e curto, setor e horário próprio) no cadastro, no quadro e na conferência; horários gerais definitivos pré-preenchidos (42h00 nas duas semanas); botão "Copiar para Seg–Sex"; quadro de totais legível. Testes: v265 21/21 + bateria completa. Recuperação: tag `escala-2.64`.
 > **29/12/2026 — Escala 2.64 (correções do uso real da 2.63):** horário editável no próprio cadastro (mesmos dados da aba Horários), Editar ao lado do nome no quadro, nomes legíveis no painel de setores. Testes: v264 16/16 + regressão do que mudou. Recuperação: tag `escala-2.63`.
 >
 > **29/12/2026 — Escala 2.63 PUBLICADA (autorizada pelo Fabiano):**

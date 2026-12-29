@@ -1,5 +1,20 @@
 # Changelog — Escala Rotativa 5×2
 
+## 2.65 — 29/12/2026 — Uma única conta de jornada, horários gerais definitivos e "Copiar para Seg–Sex"
+
+Base: 2.64 (tag `escala-2.64`, ponto de recuperação). Nenhuma chave de armazenamento mudou.
+
+- **Jornada semanal com uma única conta:**
+  - Cadastro, quadro de funcionários, ajuste manual e Conferir jornadas usam a mesma função: dias efetivamente trabalhados × horário de cada dia, com o sábado (longo ou curto) incluído. Considera setor, folga do setor, equipe de almoço/jantar e horário próprio.
+  - Acabou a estimativa "horas do dia × dias", que mostrava 46h15 quando o certo era 42h00.
+  - O cadastro e o quadro mostram as referências da semana de **sábado longo** e de **sábado curto** (semanas sem feriado) e, havendo escala salva, a jornada prevista da semana consultada (avisa quando a semana tem feriado). Atualiza na hora ao mudar horário, equipe, setor ou cargo.
+- **Horários gerais pré-preenchidos** (só quando a loja ainda não tem horários salvos; tudo editável):
+  - Sábado longo: seg–sex 08:00–18:00, almoço Eq. 1 11:00–12:15 e Eq. 2 13:00–14:15 (8h45/dia) + sábado 09:00–17:00, almoço 11:00–12:00 e 13:00–14:00 (7h00) = **42h00**.
+  - Sábado curto: seg–sex 08:00–18:15, almoço Eq. 1 11:00–12:00 e Eq. 2 13:00–14:00 (9h15/dia) + sábado 08:00–13:00 só com o lanche pago de 15 min (5h00) = **42h00**.
+- **Botão "Copiar para Seg–Sex"** (substitui "Copiar p/ dias abertos" e "Copiar da tabela de cima"): copia entrada, saída, almoço e jantar só de segunda a sexta. Sábado, domingo, a outra semana-modelo e os períodos especiais nunca mudam.
+- **Legibilidade:** quadro de totais da semana com texto escuro e maior; "Excluir" afastado de "Editar" no quadro.
+- **Testes:** `testes/v265_testes.py` (21 verificações) + regressão.
+
 ## 2.64 — 29/12/2026 — Horário no próprio cadastro e quadro de funcionários mais prático (correções da 2.63 no uso real)
 
 - **Horário de trabalho no cadastro do funcionário:**
