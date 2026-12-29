@@ -1,5 +1,20 @@
 # Changelog — Escala Rotativa 5×2
 
+## 2.64 — 29/12/2026 — Horário no próprio cadastro e quadro de funcionários mais prático (correções da 2.63 no uso real)
+
+- **Horário de trabalho no cadastro do funcionário:**
+  - Escolha entre "horários gerais da equipe" ou "horário próprio" (entrada, saída, almoço ou intervalo em minutos).
+  - Grava os mesmos dados da aba Horários e regras: alterar num lugar muda no outro (antes era preciso fazer duas vezes).
+  - Cadastros antigos que tinham horário próprio gravado mas seguiam os horários gerais agora mostram claramente qual horário vale.
+  - Pessoa ainda sem horário pode ser editada normalmente; horário incompleto é recusado com mensagem clara.
+- **Quadro de funcionários:**
+  - **Editar** e Excluir ao lado do nome. Antes, ficavam numa coluna fora da tela.
+  - A coluna "Horário e jornada" mostra o horário que vale de fato. A semana aparece como estimativa; a conta exata fica em Conferir jornadas.
+- **Painel de setores:** os nomes das pessoas nas duplas estavam ilegíveis (texto claro sobre fundo claro) e agora aparecem.
+- **Testes:**
+  - `testes/v264_testes.py` (16 verificações).
+  - Regressão do que mudou: v236, v261, v262, v263, e2e e tamanhos de tela.
+
 ## 2.63 — 29/12/2026 — Equipe primeiro, cargos editáveis e importação completa da configuração
 
 Base: 2.62 (tag `escala-2.62`, ponto de recuperação). Nenhuma chave de armazenamento mudou.

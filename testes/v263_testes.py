@@ -56,7 +56,7 @@ with sync_playwright() as p:
     pg.evaluate("async st=>{localStorage.clear();localStorage.setItem('mundial_escalas_v2',JSON.stringify(st));await new Promise(r=>{const q=indexedDB.deleteDatabase('escala_rotativa_dados_local_2_8');q.onsuccess=q.onerror=q.onblocked=()=>r()})}", estado())
     pg.reload(); pg.wait_for_timeout(1500)
     v = pg.evaluate("[document.querySelector('meta[name=version]').content,document.title,document.querySelector('h1 .pill').textContent]")
-    check("V1 versão 2.63 em meta, título e selo", v[0] == "2.63" and "2.63" in v[1] and "2.63" in v[2], str(v))
+    check("V1 versão 2.63+ em meta, título e selo", float(v[0]) >= 2.63 and v[0] in v[1] and v[0] in v[2], str(v))
     tabs = pg.evaluate("[...document.querySelectorAll('.tabs button')].map(b=>b.textContent.trim())")
     check("T1 abas: Equipe e setores → Horários e regras → Escala e conferência → Configurações", tabs[:3] == ["👥 Equipe e setores", "🕘 Horários e regras", "📅 Escala e conferência"] and "Configurações" in tabs[3], str(tabs))
     check("T2 o app abre na aba Equipe e setores", pg.is_visible('#team') and not pg.is_visible('#month') and pg.evaluate("document.querySelector('.tabs .active').dataset.tab") == "team")
