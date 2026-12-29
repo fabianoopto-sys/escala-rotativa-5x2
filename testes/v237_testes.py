@@ -61,7 +61,8 @@ with sync_playwright() as p:
     # N — nada pré-preenchido; almoço antigo preservado
     pg.evaluate("showTab('hours')"); pg.wait_for_timeout(200)
     vals = pg.eval_on_selector_all('#schedBase input[type=time]', 'x=>x.map(i=>i.value).filter(Boolean)')
-    check("N1 horário normal começa em branco (sem horário imposto)", vals == [], str(vals[:4]))
+    # v2.65: loja sem horários salvos começa com os horários gerais informados pela Mundial (só gravam ao salvar)
+    check("N1 horários gerais da Mundial pré-preenchidos e ainda não gravados", vals[:4] == ['08:00', '18:00', '11:00', '12:15'] and pg.evaluate("!config().schedule"), str(vals[:4]))
     check("N2 rótulo do almoço sem horário inventado", pg.evaluate("lunchLabel('1')") == "a preencher")
     load(pg, state(teams={"enabled": True, "roles": ["Vendedor"], "lunch": {"1": "11:00-13:00", "2": "13:00-15:00"}, "noviceMonths": 6}))
     pg.evaluate("showTab('hours')"); pg.wait_for_timeout(200)
@@ -73,7 +74,7 @@ with sync_playwright() as p:
         pg.fill(f'[data-blk="base"][data-d="0"][data-f="{fld}"]', v)
     check("E1 cálculo imediato antes de salvar", "8h24" in pg.inner_text('#sr-base-0'))
     pg.click('[data-copy="base"][data-d="0"]')
-    check("E2 copiar preenche os dias abertos e não o domingo fechado", pg.input_value('[data-blk="base"][data-d="5"][data-f="in"]') == "08:00" and pg.input_value('[data-blk="base"][data-d="6"][data-f="in"]') == "")
+    check("E2 copiar preenche segunda a sexta e não mexe no sábado nem no domingo (v2.65)", pg.input_value('[data-blk="base"][data-d="4"][data-f="l1b"]') == "12:36" and pg.input_value('[data-blk="base"][data-d="5"][data-f="in"]') == "09:00" and pg.input_value('[data-blk="base"][data-d="6"][data-f="in"]') == "")
     pg.fill('#spName', 'Natal'); pg.fill('#spStart', '2026-12-14'); pg.fill('#spEnd', '2026-12-23'); pg.click('#spAdd')
     check("E3 período especial adicionado", "Natal" in pg.inner_text('#schedPeriods'))
     pg.click('#saveSched'); pg.wait_for_timeout(600)

@@ -2780,7 +2780,7 @@ const MUNDIAL_SCHED=(()=>{const d=(i,o,a1,b1,a2,b2)=>({in:i,out:o,l1a:a1,l1b:b1,
   base:[...Array(5)].map(()=>d('08:00','18:00','11:00','12:15','13:00','14:15')).concat([d('09:00','17:00','11:00','12:00','13:00','14:00'),z]),periods:[]}})();
 function renderSched(){if(!$('schedPanel'))return;if(!schedDraft)schedDraft=schedCfg();
  // v2.65: loja sem horários salvos começa com os horários gerais da Mundial (sábado longo 42h e sábado curto 42h); tudo editável, só grava ao salvar.
- if(!config().schedule&&!schedDraft.base.some(dayFilled)&&!schedDraft.rot.alt.some(dayFilled)){const keep=schedDraft.periods;schedDraft=normSched(JSON.parse(JSON.stringify(MUNDIAL_SCHED)));schedDraft.periods=keep}
+ if(!config().schedule&&!config().teams?.lunch&&!schedDraft.base.some(dayFilled)&&!schedDraft.rot.alt.some(dayFilled)){const keep=schedDraft.periods;schedDraft=normSched(JSON.parse(JSON.stringify(MUNDIAL_SCHED)));schedDraft.periods=keep}
  // Preserva o almoço já salvo nas versões anteriores como ponto de partida (sem inventar entrada/saída).
  const old=config().teams?.lunch;if(!config().schedule&&old)schedDraft.base.forEach((d,i)=>{if(config().open?.[i]===false)return;for(const t of ['1','2']){const [a,b]=String(old[t]||'').split('-');if(a&&b&&!d['l'+t+'a']){d['l'+t+'a']=a;d['l'+t+'b']=b}}});
  const R=schedDraft.rot;
