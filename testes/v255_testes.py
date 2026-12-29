@@ -78,7 +78,7 @@ with sync_playwright() as p:
         check("I10 cadastro individual: zerado e vazio = 0 min; um campo só = inválido (não salva)", I['ind'][0] == 0 and I['ind'][1] == 0 and I['ind'][2] != I['ind'][2], str(I['ind']))
         # cadastro individual pela tela: 09–14 com almoço zerado
         pg.click('.tabs [data-tab="team"]'); pg.wait_for_timeout(200)
-        pg.fill('#empName', 'Meio Periodo'); pg.select_option('#empRole', 'Vendedor'); pg.select_option('#empHours', '42'); pg.select_option('#empTeam', '')
+        pg.fill('#empName', 'Meio Periodo'); pg.select_option('#empRole', 'Vendedor'); pg.fill('#empHours', '42h00'); pg.select_option('#empTeam', '')
         pg.click('#saveEmployeeBtn'); pg.wait_for_timeout(700)
         # v2.56: a jornada diferenciada fica na aba Horários → Exceções individuais
         mid = pg.evaluate("state.employees.find(e=>e.name==='Meio Periodo').id")

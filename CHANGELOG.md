@@ -1,5 +1,28 @@
 # Changelog — Escala Rotativa 5×2
 
+## 2.66 — 29/12/2026 — Jornada contratual livre e cores Ótica Mundial (60-30-10)
+
+Base: 2.65 (tag `escala-2.65`, ponto de recuperação). Nenhuma chave de armazenamento mudou.
+
+- **Jornada semanal contratual de preenchimento livre** (horas e minutos: 42h00, 40h30, 35h00…). Padrão 42h00 para novos cadastros; jornadas já gravadas não mudam. Acima de 44h00 é recusada (limite da Constituição).
+- **Três referências separadas** no cadastro e no quadro: **Contratual** (da pessoa), **Calculada pela escala** (dias trabalhados × horário de cada dia, sábado longo e curto) e **Referência da CCT** (42 h no período). Escala igual à contratual aparece como "✓ cumpre a contratual".
+- **Alertas:**
+  - Abaixo da contratual ou da referência da CCT: só aviso, sem débito automático e sem bloquear geração ou aprovação.
+  - Acima da contratual: aviso para conferir o horário.
+  - Acima do limite legal ou convencional: alerta próprio, que continua valendo mesmo com jornada contratual diferente.
+  - Horário próprio passa a ser somado dia a dia, com o sábado do cadastro incluído (antes: horas do dia × dias).
+- **Cores Ótica Mundial 60-30-10** (só na tela; a impressão não muda):
+  - 60% off-white `#F4F1EA` nos fundos.
+  - 30% azul Mundial `#172D4D` no cabeçalho, títulos, botões principais, seleção e texto.
+  - 10% dourado `#B58A45` só em detalhes (linha do cabeçalho, selo da versão, marca de folga, marcador de hoje); texto dourado usa `#7A551F`.
+  - Calendário: trabalho em off-white; folga em azul claro com marca dourada; domingo, feriado e fechamento em azul Mundial; vermelho só em aviso.
+  - Setores: etiqueta e ícone, sem cor própria.
+  - Contraste conferido automaticamente em todas as abas (WCAG AA).
+- **Referências de aplicativos de escala:** marcador do dia de hoje no calendário; abas fixas no topo ao rolar (PC/tablet); no celular as abas quebram em duas linhas e a aba ativa fica sempre visível.
+- **Testes:**
+  - `testes/v266_testes.py` (19 verificações).
+  - Testes antigos ajustados ao campo livre e às novas cores.
+
 ## 2.65 — 29/12/2026 — Uma única conta de jornada, horários gerais definitivos e "Copiar para Seg–Sex"
 
 Base: 2.64 (tag `escala-2.64`, ponto de recuperação). Nenhuma chave de armazenamento mudou.

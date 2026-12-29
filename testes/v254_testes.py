@@ -69,11 +69,11 @@ with sync_playwright() as p:
     # formulário: novo funcionário sem preencher horários
     pg.evaluate("showTab('team')"); pg.wait_for_timeout(200)
     padrao = not pg.query_selector('#employeeForm #empIn')  # v2.56: o cadastro não tem mais campos de horário
-    pg.fill('#empName', 'Nova Pessoa'); pg.select_option('#empRole', 'Caixa'); pg.select_option('#empHours', '42'); pg.select_option('#empTeam', '1'); pg.wait_for_timeout(200)
+    pg.fill('#empName', 'Nova Pessoa'); pg.select_option('#empRole', 'Caixa'); pg.fill('#empHours', '42h00'); pg.select_option('#empTeam', '1'); pg.wait_for_timeout(200)
     pg.click('#saveEmployeeBtn'); pg.wait_for_timeout(800)
     nova = pg.evaluate("(()=>{const e=state.employees.find(e=>e.name==='Nova Pessoa');return e&&{...e,work:empDay(e,'2027-01-11').work}})()")
     check("A9 cadastro novo com equipe: usa os horários gerais sem digitar horário (8h24)", padrao and nova and nova.get('sched') == 'store' and nova.get('work') == 504, str(nova and {k: nova.get(k) for k in ('sched', 'in', 'out', 'work')}))
-    pg.fill('#empName', 'Sem Equipe'); pg.select_option('#empRole', 'Caixa'); pg.select_option('#empHours', '42'); pg.select_option('#empTeam', ''); pg.wait_for_timeout(200)
+    pg.fill('#empName', 'Sem Equipe'); pg.select_option('#empRole', 'Caixa'); pg.fill('#empHours', '42h00'); pg.select_option('#empTeam', ''); pg.wait_for_timeout(200)
     pg.click('#saveEmployeeBtn'); pg.wait_for_timeout(800)
     msg = pg.inner_text('#empNotice')
     check("A10 sem equipe de intervalo: salva e orienta a definir a jornada em Horários → Exceções individuais", 'Exceções individuais' in msg and pg.evaluate("state.employees.some(e=>e.name==='Sem Equipe'&&e.sched==='own')"), msg[:160])

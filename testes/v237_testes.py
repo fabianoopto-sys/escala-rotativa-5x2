@@ -119,9 +119,9 @@ with sync_playwright() as p:
     # M — 2.37.1: cadastro e simulador com almoço manual; única escolha 42 h ou 40 h; sem ajuste automático
     pg = b.new_page(viewport={"width": 1366, "height": 900}); pg.on("dialog", lambda d: d.accept()); pg.on("pageerror", lambda e: errs.append(str(e)))  # aba limpa: sem horários de cenários anteriores
     load(pg, state()); pg.evaluate("showTab('team')")
-    check("M1 jornada semanal só 42 h ou 40 h", pg.eval_on_selector_all('#empHours option', 'o=>o.map(x=>x.value)') == ["", "42", "40"])
+    check("M1 jornada semanal contratual livre, 42h00 por padrão (v2.66)", pg.input_value('#empHours') == "42h00")
     check("M2 sem modelos prontos nem botão de ajuste automático", pg.locator('#jornadaModels, #fitEmployeeHours, #autoBreak, #apply42').count() == 0)
-    pg.fill('#empName', 'Caio'); pg.select_option('#empRole', 'Vendedor'); pg.select_option('#empHours', '42'); pg.select_option('#empTeam', '')
+    pg.fill('#empName', 'Caio'); pg.select_option('#empRole', 'Vendedor'); pg.fill('#empHours', '42h00'); pg.select_option('#empTeam', '')
     pg.click('#saveEmployeeBtn'); pg.wait_for_timeout(500)
     # v2.56: a jornada individual é preenchida em Horários → Exceções individuais
     cid = pg.evaluate("state.employees.find(e=>e.name==='Caio').id")

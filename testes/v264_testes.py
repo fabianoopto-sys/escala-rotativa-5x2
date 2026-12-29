@@ -44,7 +44,7 @@ with sync_playwright() as p:
     check("Q2 quadro mostra o horário que vale de fato", "Horários gerais • Equipe 1: 08:00–18:15" in q and "Horário próprio: 08:00–18:00" in q and "Sem horário — clique em Editar" in q, q[:300].replace("\n", " / "))
     # nomes legíveis no painel de setores
     col = pg.evaluate("getComputedStyle(document.querySelector('.sec-m')).color")
-    check("S1 nomes do painel de setores em cor escura sobre fundo claro (legíveis)", col in ("rgb(15, 23, 42)",), col)
+    check("S1 nomes do painel de setores em cor escura sobre fundo claro (legíveis)", col in ("rgb(15, 23, 42)", "rgb(23, 45, 77)"), col)
     # editar horário pelo cadastro
     pg.click('[data-edit="e2"]'); pg.wait_for_timeout(300)
     check("H1 cadastro mostra o horário (Bia: horários gerais da Equipe 1)", pg.is_visible('#empHrBox') and pg.evaluate("$('empHrMode').value") == "store" and "Equipe 1 (08:00–18:15" in pg.evaluate("$('empHrMode').options[0].textContent"))
@@ -72,7 +72,7 @@ with sync_playwright() as p:
     check("H9 horário incompleto é recusado com mensagem clara", "Confira o horário de trabalho" in pg.inner_text('#empNotice') and pg.evaluate(EMP, "e5")["in"] == "")
     pg.click('#cancelEmployeeEdit'); pg.wait_for_timeout(200)
     # novo funcionário: equipe 1 → horários gerais
-    pg.fill('#empName', 'Nova Teste'); pg.select_option('#empRole', 'Vendedor'); pg.select_option('#empTeam', '1'); pg.select_option('#empHours', '42'); pg.wait_for_timeout(200)
+    pg.fill('#empName', 'Nova Teste'); pg.select_option('#empRole', 'Vendedor'); pg.select_option('#empTeam', '1'); pg.fill('#empHours', '42h00'); pg.wait_for_timeout(200)
     check("N1 novo funcionário com Equipe 1 vem em 'horários gerais'", pg.evaluate("$('empHrMode').value") == "store")
     pg.set_viewport_size({"width": 390, "height": 844}); pg.wait_for_timeout(300)
     bx = pg.locator('[data-edit="e0"]').bounding_box()

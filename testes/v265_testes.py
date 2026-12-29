@@ -31,7 +31,7 @@ with sync_playwright() as p:
     pg.evaluate("async st=>{localStorage.clear();localStorage.setItem('mundial_escalas_v2',JSON.stringify(st));await new Promise(r=>{const q=indexedDB.deleteDatabase('escala_rotativa_dados_local_2_8');q.onsuccess=q.onerror=q.onblocked=()=>r()})}", estado(False))
     pg.reload(); pg.wait_for_timeout(1500)
     v = pg.evaluate("document.querySelector('meta[name=version]').content")
-    check("V1 versão 2.65 (meta, título e selo)", v == "2.65" and "2.65" in pg.title() and "versão 2.65" in pg.content(), v)
+    check("V1 versão >= 2.65 (meta, título e selo)", float(v) >= 2.65 and v in pg.title() and ("versão " + v) in pg.content(), v)
     # horários gerais pré-preenchidos (loja sem horários salvos)
     pg.evaluate("showTab('hours')"); pg.wait_for_timeout(400)
     d = pg.evaluate("[schedDraft.rot.on,schedDraft.base[0],schedDraft.base[5],schedDraft.rot.alt[0],schedDraft.rot.alt[5]]")
@@ -80,7 +80,7 @@ with sync_playwright() as p:
     check("B4 aviso diz que sábado e domingo não mudaram", "Sábado e domingo não mudaram" in pg.inner_text('#schedNotice'))
     # legibilidade do quadro de totais
     col = pg.evaluate("[getComputedStyle(document.querySelector('.sched-sum')).color,getComputedStyle(document.querySelector('.sched-sum')).fontSize]")
-    check("L1 quadro de totais com texto escuro e fonte 15px", col == ["rgb(15, 23, 42)", "15px"], str(col))
+    check("L1 quadro de totais com texto escuro e fonte 15px", col[0] in ("rgb(15, 23, 42)", "rgb(23, 45, 77)") and col[1] == "15px", str(col))
     pg.set_viewport_size({"width": 390, "height": 844}); pg.wait_for_timeout(300)
     check("M1 celular (Horários): sem rolagem lateral da página", pg.evaluate("document.documentElement.scrollWidth-innerWidth") <= 0)
     pg.evaluate("showTab('team')"); pg.wait_for_timeout(300)

@@ -120,7 +120,7 @@ with sync_playwright() as p:
     same = lambda a, b, ks: all((a.get(k) or None) == (b.get(k) or None) or (k == 'sched' and not b.get(k) and a.get(k) == 'store') for k in ks)  # v2.64+: almoço vazio ('') = sem almoço; cadastro antigo que já seguia os horários gerais passa a gravar sched='store' (mesma conta)
     ks = ('in', 'out', 'break', 'sat', 'satShort', 'sched', 'team', 'hours', 'lunchStart', 'lunchEnd')
     check("H13 editar e salvar no cadastro não mexe nos horários gravados (individual e geral)", same(keep[11], original[11], ks) and same(keep[2], original[2], ks), str([(k, original[i].get(k), keep[i].get(k)) for i in (11, 2) for k in ks if (original[i].get(k) or None) != (keep[i].get(k) or None)]))
-    pg.fill('#empName', 'Pessoa Nova'); pg.select_option('#empRole', 'Vendedor'); pg.select_option('#empHours', '42'); pg.select_option('#empTeam', '2'); pg.click('#saveEmployeeBtn'); pg.wait_for_timeout(700)
+    pg.fill('#empName', 'Pessoa Nova'); pg.select_option('#empRole', 'Vendedor'); pg.fill('#empHours', '42h00'); pg.select_option('#empTeam', '2'); pg.click('#saveEmployeeBtn'); pg.wait_for_timeout(700)
     nv = pg.evaluate("(()=>{const e=state.employees.find(x=>x.name==='Pessoa Nova');return [e.sched,e.in,workMinutes(e),empDay(e,'2027-01-12').work,employeeCompliance(e,weekPhase('2027-01-11')).block.length]})()")
     check("H14 pessoa nova da equipe: sem horário individual, segue os horários gerais em todos os cálculos", nv == ['store', '', 504, 504, 0], str(nv))
     pid = pg.evaluate("state.employees.find(x=>x.name==='Pessoa Nova').id"); pg.click(f'[data-remove="{pid}"]'); pg.wait_for_timeout(800)

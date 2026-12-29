@@ -125,7 +125,7 @@ with sync_playwright() as p:
     base = [W.day("08:00", "18:00", "11:00-12:30", "12:30-14:00")] * 5 + [W.day("08:00", "17:00", "11:00-12:00", "12:00-13:00"), W.day()]
     W.load(pg, W.state(schedule={"base": base, "periods": []})); pg.evaluate("showTab('team')")
     def novo(nome, role, team, i="", o="", la="", lb=""):
-        pg.fill('#empName', nome); pg.select_option('#empRole', role); pg.select_option('#empTeam', team); pg.select_option('#empHours', '42')
+        pg.fill('#empName', nome); pg.select_option('#empRole', role); pg.select_option('#empTeam', team); pg.fill('#empHours', '42h00')
         pg.click('#saveEmployeeBtn'); pg.wait_for_timeout(600); msg = pg.inner_text('#empNotice')
         if i:  # v2.56: jornada diferenciada em Horários → Exceções individuais
             eid = pg.evaluate(f"state.employees.find(e=>e.name==='{nome}').id")
