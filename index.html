@@ -596,6 +596,9 @@ td.off{background:var(--mw-sky)!important;color:var(--mw-navy);box-shadow:inset 
 /* referência de apps de escala: abas sempre à mão ao rolar */
 @media(min-width:701px){nav.tabs{position:sticky;top:0;z-index:30;background:var(--mw-off);margin-left:-4px;margin-right:-4px;padding-left:4px;padding-right:4px;box-shadow:0 6px 8px -8px rgba(23,45,77,.35)}}
 @media(max-width:700px){nav.tabs{flex-wrap:wrap!important;overflow:visible!important}nav.tabs button{flex:1 1 45%;min-width:0}}
+/* v2.66: quadro de funcionários no celular — rótulo em cima e conteúdo em largura total (antes o texto ficava espremido letra por letra) */
+@media(max-width:700px){#rosterBody td{display:block!important;text-align:left!important;overflow-wrap:normal!important;word-break:normal!important}#rosterBody td::before{display:block;margin-bottom:3px}#rosterBody .roster-actions{justify-content:flex-start}#rosterBody td:last-child button{width:auto}#rosterBody .badges{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}}
+.roster-week .jr-note{display:none}
 .legend-today,.cal-cell.is-today .cal-date,.ag-row.is-today .ag-date b{background:var(--mw-navy);color:#F4F1EA!important;border-radius:20px;padding:0 7px;box-shadow:0 0 0 2px var(--mw-gold)}
 }
 </style></head><body>
@@ -1237,7 +1240,7 @@ function weekRefHtml(e){const R=refWeeks(),fm=formatMinutes,tg=Math.round((Numbe
  for(const k of ['L','C','N'])if(R[k])out.push(`${lab[k]}: ${st(empWeekMin(e,R[k]),R[k])}`);
  const t0=mon(iso(new Date()));for(const w of [t0,move(t0,7)]){const sw=state.weeks?.[weekKey(STORE,w)];if(sw?.rows?.[e.id]){const fe=[0,1,2,3,4,5].some(d=>holidayClosed(move(w,d)));out.push(`Escala salva ${brDate(w).slice(0,5)}–${brDate(move(w,6)).slice(0,5)}${fe?' (com feriado)':''}: ${st(savedWeekMin(e,sw.rows,w),w)}`);break}}
  const ref=weeklyLimitMinutes(R.L||R.C||R.N||t0)/60;
- return `<div class="jr"><div><span class="jr-k">Contratual</span> <b>${tg?fm(tg):'—'}</b>/semana</div><div><span class="jr-k">Calculada pela escala</span> ${out.join(' • ')||'—'}</div><div class="muted"><span class="jr-k">Referência da CCT</span> ${ref} h/semana. Abaixo dela é só aviso, sem débito automático; a jornada contratual não autoriza passar do limite.</div></div>`}
+ return `<div class="jr"><div><span class="jr-k">Contratual</span> <b>${tg?fm(tg):'—'}</b>/semana</div><div><span class="jr-k">Calculada pela escala</span> ${out.join(' • ')||'—'}</div><div class="muted"><span class="jr-k">Referência da CCT</span> ${ref} h/semana<span class="jr-note">. Abaixo dela é só aviso, sem débito automático; a jornada contratual não autoriza passar do limite.</span></div></div>`}
 function hrMin(a,b){return /^\d{2}:\d{2}$/.test(a||'')&&/^\d{2}:\d{2}$/.test(b||'')?spanMinutes(a,b):NaN}
 function renderEmpHr(){if(!$('empHrMode'))return;const t=$('empTeam').value,hasT=t==='1'||t==='2',sd=hasT?storeDay(t):null,opt=$('empHrMode').options[0];
  opt.disabled=!hasT;opt.textContent=hasT?`Horários gerais da Equipe ${t}`+(sd?` (${sd.d.in}–${sd.d.out}, intervalo ${formatMinutes(sd.r.rest)})`:' (preencha na aba Horários e regras)'):'Horários gerais (escolha a Equipe 1 ou 2 de intervalo)';

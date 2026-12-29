@@ -19,8 +19,9 @@ Base: 2.65 (tag `escala-2.65`, ponto de recuperação). Nenhuma chave de armazen
   - Setores: etiqueta e ícone, sem cor própria.
   - Contraste conferido automaticamente em todas as abas (WCAG AA).
 - **Referências de aplicativos de escala:** marcador do dia de hoje no calendário; abas fixas no topo ao rolar (PC/tablet); no celular as abas quebram em duas linhas e a aba ativa fica sempre visível.
+- **Correção:** no celular, o quadro de funcionários mostrava nome, botões e horário espremidos letra por letra (vinha da 2.64). Agora o rótulo fica em cima e o conteúdo usa a largura toda.
 - **Testes:**
-  - `testes/v266_testes.py` (19 verificações).
+  - `testes/v266_testes.py` (20 verificações).
   - Testes antigos ajustados ao campo livre e às novas cores.
 
 ## 2.65 — 29/12/2026 — Uma única conta de jornada, horários gerais definitivos e "Copiar para Seg–Sex"
@@ -400,7 +401,7 @@ Decisões do Fabiano: a escala é avisada com antecedência, então ninguém pod
 - **Novata:** a marca "novata" aparece só na tela, nunca na impressão.
 - **Semanas já salvas e válidas não mudam.**
 - **Simulação:** de 7 a 12 vendedores, com e sem férias e com 2 feriados no meio da semana, nenhuma pessoa saiu da ordem. Com 6 ou mais numa equipe, duas da mesma equipe folgam no mesmo dia (inevitável); o aviso aparece em "Ajustes automáticos". A autorização por botão fica para a próxima versão.
-- **Testes:** `testes/v244_testes.py` (19 verificações). `e2e_testes.py` F2–F4 e `v237_testes.py` J/W atualizados para a nova regra.
+- **Testes:** `testes/v244_testes.py` (20 verificações). `e2e_testes.py` F2–F4 e `v237_testes.py` J/W atualizados para a nova regra.
 
 ## 2.43 — 15/12/2026 — Natal e datas comemorativas: fechamento para compensar horas e saldo do período
 
