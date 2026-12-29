@@ -18,6 +18,7 @@ Nada aqui foi inventado no sistema: cada item aparece como campo vazio, alerta o
 ## Escala — melhorias futuras (registradas no encerramento da 2.66; não iniciar sem pedido)
 
 - **Backup automático na VPS** — próxima prioridade, depois da validação prática da 2.66.
+- Celular muito estreito (320 px): sobra de 5–6 px de rolagem lateral (já existia na 2.67; não atrapalha o uso).
 - Testes v258–v260 dependem da data do relógio (passam só com 18/12/2026): fixar o relógio dentro dos próprios testes.
 - Plataforma: duas falhas antigas de teste, fora do escopo da Escala, a revisar quando a Plataforma for retomada.
 

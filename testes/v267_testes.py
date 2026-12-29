@@ -33,7 +33,7 @@ with sync_playwright() as p:
     pg.evaluate("async st=>{localStorage.clear();localStorage.setItem('mundial_escalas_v2',JSON.stringify(st));await new Promise(r=>{const q=indexedDB.deleteDatabase('escala_rotativa_dados_local_2_8');q.onsuccess=q.onerror=q.onblocked=()=>r()})}", estado())
     pg.reload(); pg.wait_for_timeout(1500)
     v = pg.evaluate("document.querySelector('meta[name=version]').content")
-    check("V1 versão 2.67 (meta, título e selo)", v == "2.67" and "2.67" in pg.title() and "versão 2.67" in pg.content(), v)
+    check("V1 versão ≥ 2.67 (meta, título e selo)", float(v) >= 2.67 and v in pg.title() and f"versão {v}" in pg.content(), v)
     # nomes
     dn = pg.evaluate("displayNames(state.employees)")
     check("N1 nome de exibição: primeiro nome; repetido → nome + sobrenome; apelido definido é respeitado",

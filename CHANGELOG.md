@@ -1,5 +1,19 @@
 # Changelog — Escala Rotativa 5×2
 
+## 2.68 — 29/12/2026 — Loja 2 e gestão centralizada
+
+Base: 2.67 (tag `escala-2.67`, ponto de recuperação). Mesma aplicação, mesmo endereço e mesma chave de armazenamento.
+
+- **Duas lojas, bases independentes:** seletor **Loja 1 / Loja 2** no cabeçalho (loja ativa em destaque; abre sempre na Loja 1). Cada loja tem seus funcionários, cargos, setores, equipes de intervalo, horários, rodízio, férias, ausências, escalas e relatórios.
+- **Migração sem conversão:** os dados da 2.67 continuam exatamente como estavam e passam a ser a Loja 1. A Loja 2 fica num bloco separado da mesma base.
+- **Cadastro único** para as duas lojas: feriados, fechamentos, horários especiais e limite legal da CCT. Funcionamento, horários gerais, cobertura e setores são de cada loja. A Loja 2 começa com os horários gerais aprovados da Loja 1 (42h00 no sábado longo e no curto).
+- **Rodízio individual da Loja 2 (setor Vendas):** uma folga por dia a partir de segunda (4 pessoas: seg–qui; 5: seg–sex); cada pessoa anda um dia por semana e a última volta para segunda. Quem entra começa um ciclo novo na semana de entrada. Feriados, fechamentos, férias e ausências não deslocam o ciclo. Acima de 5 participantes: alerta, sem regra automática. Ajustes manuais preservados.
+- **Folga fixa aos sábados** (setor próprio da Loja 2) para quem tem horário próprio, fora do rodízio.
+- **Backup único** com as duas lojas identificadas. Restaurar as duas, só a Loja 1 ou só a Loja 2. Backup anterior à 2.68 restaura só a Loja 1 e mantém a Loja 2. Arquivo "somente Loja 2" nunca altera a Loja 1.
+- **Relatórios e CSV** com a loja no cabeçalho e no nome do arquivo; legenda e filtros mostram só os setores da loja ativa.
+- Nomes reais da Loja 2 só na base privada (fora do repositório).
+- Testes: `testes/v268_testes.py` (32 verificações, dados fictícios) + regressão completa da Escala.
+
 ## 2.67 — 29/12/2026 — Ajustes de apresentação e impressão
 
 Base: 2.66 (tag `escala-2.66`, ponto de recuperação). Gerador de escalas, cálculos de jornada e regras de negócio sem mudança. Nenhuma chave de armazenamento mudou; os dados de cada aparelho continuam valendo, sem nova importação.
