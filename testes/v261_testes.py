@@ -147,7 +147,7 @@ with sync_playwright() as p:
     pg.click('#printMonthReport'); pg.wait_for_timeout(500)
     rep = pg.evaluate("$('printReport').innerText")
     check("N6 impressão do mês escolhido (dezembro)", "Natal" in rep and "2026" in rep, rep[:120].replace("\n", " "))
-    pg.fill('#prStart', '21/12/2026'); pg.fill('#prEnd', '27/12/2026'); pg.click('#csvBtn'); pg.wait_for_timeout(300)
+    pg.click('#prModeBox label:has(input[value=range])'); pg.fill('#prStart', '21/12/2026'); pg.fill('#prEnd', '27/12/2026'); pg.click('#csvBtn'); pg.wait_for_timeout(300)
     csv = pg.evaluate("window._csv") or ""
     datas = {l.split('";"')[0].strip('"') for l in csv.splitlines()[1:]}
     check("N7 CSV do período escolhido (21 a 27/12)", csv and all("/12/2026" in d and "21" <= d[:2] <= "27" for d in datas), str(sorted(datas))[:120])

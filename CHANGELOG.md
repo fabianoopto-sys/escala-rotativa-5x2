@@ -1,5 +1,15 @@
 # Changelog — Escala Rotativa 5×2
 
+## 2.67 — 29/12/2026 — Ajustes de apresentação e impressão
+
+Base: 2.66 (tag `escala-2.66`, ponto de recuperação). Gerador de escalas, cálculos de jornada e regras de negócio sem mudança. Nenhuma chave de armazenamento mudou; os dados de cada aparelho continuam valendo, sem nova importação.
+
+- **Imprimir e exportar reorganizada:** escolha entre **Mês completo** e **Período personalizado**, aparecendo só os campos da opção escolhida; campos De e Até alinhados, com a mesma altura e largura. Estabelecimento e filtro por setor preservados.
+- **Escolha do relatório:** Calendário de folgas (padrão), Lista de folgas por funcionário ou Ambos. Um só botão Imprimir respeita a modalidade, o período e o setor. Exportar CSV preservado.
+- **Calendário impresso como na tela:** marca 🌴 e um nome por linha (sem vírgulas), sem cortar nomes; feriados, domingos e fechamentos continuam identificados. Diagramação A4 mais compacta: um mês de seis semanas cabe numa folha, sem página em branco no fim; sem fundos coloridos (economia de tinta).
+- **Nome de exibição (opcional) no cadastro:** sem ele, o calendário usa o primeiro nome; nomes iguais ganham o sobrenome necessário (ou o nome completo). Pode ser editado (apelidos). Calendário na tela e impresso usam o nome de exibição; cadastro, lista individual de folgas e CSV usam o nome completo. Alterá-lo não muda folgas, setores, duplas, horários nem histórico.
+- Testes: `testes/v267_testes.py` (30 verificações, dados fictícios); v256, v258 e v261 ajustados à escolha do relatório; v250 e v257 ao novo rótulo 🌴 Folga.
+
 ## 2.66 — 29/12/2026 — Jornada contratual livre e cores Ótica Mundial (60-30-10)
 
 Base: 2.65 (tag `escala-2.65`, ponto de recuperação). Nenhuma chave de armazenamento mudou.

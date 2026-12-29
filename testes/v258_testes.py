@@ -163,7 +163,7 @@ with sync_playwright() as p:
     with pg.expect_download() as dl: pg.click('#csvBtn')
     csv = open(dl.value.path(), encoding="utf-8-sig").read()
     check("R1 CSV exportado normalmente", '"Entrada"' in csv.splitlines()[0] and csv.count("\n") > 100, csv.splitlines()[0][:80])
-    pg.evaluate("window.print=()=>{}"); pg.click('#printMonthReport'); pg.wait_for_timeout(200)
+    pg.evaluate("window.print=()=>{};document.querySelector('input[name=prKind][value=both]').checked=true"); pg.click('#printMonthReport'); pg.wait_for_timeout(200)  # v2.67: escolha do relatório
     rep = pg.inner_text('#printReport')
     check("R2 impressão simplificada da 2.57 preservada (sem horários)", 'Folgas por funcionário' in rep and "18:15" not in rep)
     pg.evaluate("document.body.classList.remove('report-mode')")

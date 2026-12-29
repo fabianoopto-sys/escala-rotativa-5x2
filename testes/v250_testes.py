@@ -139,7 +139,7 @@ with sync_playwright() as p:
       return {dom:cell(20).innerText,util:cell(15).innerText,fora:cell(5).innerText.trim()}}""")
     check("P4 domingo impresso: 'Loja fechada / DSR (domingo) de todos' (v2.59), sem lista de nomes", 'DSR (domingo) de todos' in rep['dom'] and 'Folgas' not in rep['dom'], rep['dom'][:120])
     check("P6 dia fora do período impresso só com o número (sem horários nem folgas)", rep['fora'] == '5', rep['fora'])
-    check("P5 dia útil impresso continua com os nomes em folga", 'Folgas:' in rep['util'], rep['util'][:120])
+    check("P5 dia útil impresso continua com os nomes em folga", '🌴 Folga' in rep['util'], rep['util'][:120])
     pg2.close()
     check("C14 sem erros de JS", not errs, "; ".join(errs[:2]))
     b.close()

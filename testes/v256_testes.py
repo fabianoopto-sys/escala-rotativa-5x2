@@ -71,7 +71,7 @@ with sync_playwright() as p:
     with pg.expect_download() as dl: pg.click('#csvBtn')
     csv = open(dl.value.path(), encoding="utf-8-sig").read()
     check("N4 CSV administrativo exportado em Conferir e imprimir (com horários, como antes)", '"Entrada"' in csv.splitlines()[0] and csv.count("\n") > 200 and '"Trabalha"' in csv, csv.splitlines()[0][:100])
-    pg.evaluate("window.print=()=>{}"); pg.click('#printMonthReport'); pg.wait_for_timeout(200)
+    pg.evaluate("window.print=()=>{};document.querySelector('input[name=prKind][value=both]').checked=true"); pg.click('#printMonthReport'); pg.wait_for_timeout(200)  # v2.67: escolha do relatório
     check("N5 imprimir relatório do mês", 'Folgas por funcionário' in pg.inner_text('#printReport'))
     pg.evaluate("document.body.classList.remove('report-mode')")
     pg.click('.tabs [data-tab="rules"]'); pg.wait_for_timeout(250)  # v2.61: backup em ⚙ Configurações

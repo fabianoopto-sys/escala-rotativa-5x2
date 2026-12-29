@@ -64,11 +64,11 @@ with sync_playwright() as p:
     check("R2 sem escala salva (01 a 12/12, dias abertos) = 'Sem escala'; nada inventado", sem == [1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12] and not any('Folgas' in dia[d] for d in range(1, 13)), str({d: dia[d] for d in range(1, 13)}))
     check("R3 loja fechada (domingos 06 e 13, Natal 25) = 'Loja fechada'", all('Loja fechada' in dia[d] for d in (6, 13, 20, 25, 27)) and 'Dispensados' not in dia[25], str([dia[d] for d in (6, 13, 25)]))
     check("R4 escala salva sem ninguém de folga (sábado 19) = 'Sem folguistas'; 26/12 = compensação (v2.59)", 'Sem folguistas' in dia[19] and 'compensação de horas' in dia[26], dia[19] + ' | ' + dia[26])
-    check("R5 dias com folguistas mostram os nomes", all('Folgas:' in dia[d] for d in (14, 15, 16, 17, 18, 21)), dia[14])
+    check("R5 dias com folguistas mostram os nomes", all('🌴 Folga' in dia[d] for d in (14, 15, 16, 17, 18, 21)), dia[14])
     pr = celulas(['2026-12-10', '2026-12-20'])
     o2 = [int(re.match(r'\d+', c['t']).group()) for c in pr if 'out' in c['cls'].split()]
     d2 = {int(re.match(r'\d+', c['t']).group()): c['t'] for c in pr if 'out' not in c['cls'].split()}
-    check("R6 período 10 a 20/12: fora dele discreto; 10 a 12 'Sem escala'; 13 em diante normal", o2 == list(range(1, 10)) + list(range(21, 32)) and all('Sem escala' in d2[d] for d in (10, 11, 12)) and 'Folgas:' in d2[14], str(o2[:3]))
+    check("R6 período 10 a 20/12: fora dele discreto; 10 a 12 'Sem escala'; 13 em diante normal", o2 == list(range(1, 10)) + list(range(21, 32)) and all('Sem escala' in d2[d] for d in (10, 11, 12)) and '🌴 Folga' in d2[14], str(o2[:3]))
     check("R7 escalas salvas não foram alteradas pela impressão", pg.evaluate("JSON.stringify(state.weeks)") == antes and pg.evaluate("localStorage.getItem('mundial_escalas_v2')").count('"rows"') >= 3)
     lst = pg.evaluate("reportData('2026-12-01','2026-12-31')")
     check("R8 layout 2.56 preservado (sem horários nem presentes; lista compacta)", 'presentes' not in lst and not re.search(r'\d{2}:\d{2}', lst) and 'report-item' in lst)
