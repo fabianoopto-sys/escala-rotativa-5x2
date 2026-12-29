@@ -13,6 +13,14 @@ Nada aqui foi inventado no sistema: cada item aparece como campo vazio, alerta o
 7. **Onde hospedar** a plataforma (computador da loja com acesso pela rede, ou servidor) e HTTPS para os tablets.
 8. **Composição real dos times** e datas de admissão (a escala já aceita pelo cadastro).
 
+9. **Escala — cadastros com configuração própria** (três pessoas, uma sem equipe de horário e com sábado curto fora da janela da CCT; duas do Financeiro com 40h00): mantidos como estão até confirmação expressa do Fabiano.
+
+## Escala — melhorias futuras (registradas no encerramento da 2.66; não iniciar sem pedido)
+
+- **Backup automático na VPS** — próxima prioridade, depois da validação prática da 2.66.
+- Testes v258–v260 dependem da data do relógio (passam só com 18/12/2026): fixar o relógio dentro dos próprios testes.
+- Plataforma: duas falhas antigas de teste, fora do escopo da Escala, a revisar quando a Plataforma for retomada.
+
 ## Mundial Evolution (parâmetros provisórios em uso)
 
 17. **Validar a metodologia** de `GAMIFICACAO.md`: pesos do IEM, meta de conhecimento (70), limiar de excelência (85), cobertura mínima (60%), margem de empate (3), participação mínima (50%), integração (60 dias), mínimo de privacidade (3), pontos, níveis, faixas e metas das missões.
