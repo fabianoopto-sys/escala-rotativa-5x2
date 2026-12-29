@@ -1952,7 +1952,26 @@ function meApply(c,act,id,from,to){const rows=JSON.parse(JSON.stringify(c.rows))
  a[from]='T';a[d2]='F';b[d2]='T';b[from]='F';return {rows,desc:`Troca de folgas: ${E(id)} (${DAYS[from]} → ${DAYS[d2]}) ⇄ ${E(oid)} (${DAYS[d2]} → ${DAYS[from]})`}}
 // v2.61: ajuste permanente — a pessoa passa para o grupo que folga no novo dia nesta semana (ou troca de grupo com o colega).
 // Os grupos continuam rodando pelos dias (alternância mantida); semanas anteriores e o histórico não mudam; as próximas semanas salvas são recalculadas.
-function permPlan(c,act,id,f,to){{const se=state.employees.find(x=>String(x.id)===String(id));if(se&&sectorOffDays(se,c.week))return {err:`A folga de ${se.name} segue a regra do setor ${sectorName(se.sector)}: use “Somente nesta semana” (a exceção não muda o ciclo).`}}const q=rotQueue(c.week);if(!q)return {err:'Rodízio sem dias de folga configurados.'};
+// v2.62: permanente para quem segue regra de setor = muda a posição no ciclo (equipe de folga ou dia da dupla); o ciclo continua pela data.
+function sectorPermPlan(c,act,id,to,se){const R=SECTOR_DEF[se.sector],N=x=>state.employees.find(e=>String(e.id)===String(x))?.name||'?';
+ if(!['fila','par'].includes(R.type))return {err:`${sectorName(se.sector)} não tem rodízio: use “Somente nesta semana” (ou altere no cadastro).`};
+ const k=sectorWeekIndex(c.week),L=R.days.length,T={},t0=Number(se.sectorTeam);let txt;
+ const teamOnDay=d=>{for(let t=1;t<=(R.type==='fila'?L:2);t++)if(R.days[(((t-1+k)%L)+L)%L]===d)return t;return 0};
+ if(act==='move'){const d=Number(to),t=teamOnDay(d);if(!t)return {err:`No setor ${sectorName(se.sector)} ninguém folga na ${DAYS[d].toLowerCase()} pelo ciclo: use “Somente nesta semana”.`};if(t===t0)return {err:'O funcionário já folga nesse dia pelo ciclo.'};
+  if(R.type==='par'){const o=state.employees.find(e=>e!==se&&e.store===STORE&&e.sector===se.sector&&Number(e.sectorTeam)===t);if(o){T[o.id]=t0;txt=`${se.name} e ${o.name} trocam de dia na dupla de ${sectorName(se.sector)}`}}
+  T[se.id]=t;txt=txt||`${se.name} passa para a equipe de folga ${t} de ${sectorName(se.sector)} (${state.employees.filter(e=>e!==se&&e.sector===se.sector&&Number(e.sectorTeam)===t).map(e=>e.name).join(', ')||'sem outros'})`}
+ else{const oid=String(to).split('|')[0],o=state.employees.find(e=>String(e.id)===oid);if(!o||o.sector!==se.sector)return {err:'A troca permanente só vale entre pessoas do mesmo setor: use “Somente nesta semana”.'};
+  if(Number(o.sectorTeam)===t0)return {err:'Os dois já folgam juntos pelo ciclo.'};T[se.id]=Number(o.sectorTeam);T[o.id]=t0;txt=`${se.name} e ${o.name} trocam de posição no ciclo de ${sectorName(se.sector)}`}
+ const team=e=>T[e.id]!==undefined?T[e.id]:Number(e.sectorTeam),ger=state.employees.filter(e=>e.store===STORE&&GER.includes(e.role)&&e.sector===se.sector);
+ if(R.type==='fila'&&ger.length>=2&&new Set(ger.map(team)).size<ger.length)return {err:'Não permitido: Gerente e Sub Gerente ficariam na mesma equipe de folga.'};
+ const today0=iso(new Date()),keys=Object.keys(state.weeks||{}).filter(x=>state.weeks[x]?.store===STORE&&state.weeks[x].week>c.week&&move(state.weeks[x].week,6)>=today0).sort((a,b)=>state.weeks[a].week.localeCompare(state.weeks[b].week));
+ const before={},next=[];for(const i of Object.keys(T)){const e=state.employees.find(x=>String(x.id)===String(i));before[i]=e.sectorTeam;e.sectorTeam=T[i]}
+ try{const drafts={};for(const x of keys){const made=makeWeek(state.weeks[x].week,drafts);if(made&&!(made.issues||[]).length){drafts[x]=made;next.push({key:x,made})}else next.push({key:x,fail:(made?.issues||['semana não montada'])[0]})}}
+ finally{for(const i of Object.keys(before)){const e=state.employees.find(x=>String(x.id)===String(i));if(before[i]===undefined)delete e.sectorTeam;else e.sectorTeam=before[i]}}
+ const pub=next.filter(x=>x.made&&state.divulg?.[state.weeks[x.key].week.slice(0,7)]).length,man=next.filter(x=>x.made&&(state.weeks[x.key].manual||[]).length).length;
+ const days=next.filter(x=>x.made).slice(0,6).map(x=>{const a=x.made.rows[id]||[];return brDate(x.made.week).slice(0,5)+': '+(a.map((v,d)=>v==='F'&&d<6?DAYS[d].slice(0,3):'').filter(Boolean).join('/')||'—')});
+ return {G:config().rotGroups,sectorTeams:T,sectorBefore:before,txt,next,pub,man,days}}
+function permPlan(c,act,id,f,to){{const se=state.employees.find(x=>String(x.id)===String(id));if(se&&sectorOffDays(se,c.week))return sectorPermPlan(c,act,id,to,se)}const q=rotQueue(c.week);if(!q)return {err:'Rodízio sem dias de folga configurados.'};
  const G=rotGroups().map(g=>[...g]),gi=x=>G.findIndex(g=>g.includes(String(x))),N=x=>state.employees.find(e=>String(e.id)===String(x))?.name||'?';
  const dayGroup=d=>{const k=Object.keys(q.assign).find(g=>q.assign[g]===d);return k==null?-1:Number(k)};const gx=gi(id);
  if(gx<0)return {err:'Este funcionário não está nos grupos de folga.'};let txt;
@@ -2003,12 +2022,13 @@ function bindManual(date){const c=meCtx(date);if(!c||!$('meEmp'))return;const R=
  $('meSave').onclick=async()=>{if(!cur)return;const key=weekKey(STORE,c.week),old=state.weeks[key],prevLog=state.manualLog,at=new Date().toISOString();
   state.weeks[key]=c.hist?{...JSON.parse(JSON.stringify(old)),hist:{...old.hist,rows:cur.rows},acceptSoft:old.acceptSoft||!!cur.soft?.length,savedAt:at,manual:[...(old.manual||[])]}:{...JSON.parse(JSON.stringify(old)),rows:cur.rows,acceptSoft:old.acceptSoft||!!cur.soft?.length,issues:[],status:'planejada',needsRegeneration:false,savedAt:at,manual:[...(old.manual||[]),{at,desc:cur.desc}]};
   const pl=cur.perm,cfg=config(),prevG=cfg.rotGroups,prevB=JSON.parse(JSON.stringify(state.weekRepairBackups||{})),wBefore={};
-  if(pl){cfg.rotGroups=pl.G;rotQCache=null;groupsDraft=null;
+  if(pl?.sectorTeams)for(const [i,t] of Object.entries(pl.sectorTeams)){const e=state.employees.find(x=>String(x.id)===String(i));if(e)e.sectorTeam=t}
+  if(pl){if(pl.G===undefined)delete cfg.rotGroups;else cfg.rotGroups=pl.G;rotQCache=null;groupsDraft=null;
    for(const x of pl.next){if(!x.made)continue;const o=state.weeks[x.key];wBefore[x.key]=o;backupWeekBeforeRepair(x.key,o);
-    const nw={...x.made,savedAt:at,status:'planejada',needsRegeneration:false,manual:[...(o.manual||[]),{at,desc:'v2.61: recalculada pelo ajuste permanente — '+pl.txt}]};if(o.from)nw.from=o.from;if(o.to)nw.to=o.to;if(o.hist)nw.hist=o.hist;state.weeks[x.key]=nw}}
+    const nw={...x.made,savedAt:at,status:'planejada',needsRegeneration:false,manual:[...(o.manual||[]),{at,desc:'recalculada pelo ajuste permanente — '+pl.txt}]};if(o.from)nw.from=o.from;if(o.to)nw.to=o.to;if(o.hist)nw.hist=o.hist;state.weeks[x.key]=nw}}
   const desc=cur.desc+(pl?' — permanente: '+pl.txt:' — somente nesta semana');state.weeks[key].manual=[...(old.manual||[]),{at,desc}];
-  state.manualLog=[...(prevLog||[]),{store:STORE,key,before:c.rows,after:cur.rows,hist:c.hist,desc,at,...(pl?{perm:true,groupsBefore:prevG===undefined?null:prevG,weeksBefore:wBefore}:{})}].slice(-30);
-  if(!await savePersistent({offerPicker:false})){state.weeks[key]=old;Object.assign(state.weeks,wBefore);cfg.rotGroups=prevG;rotQCache=null;state.manualLog=prevLog;state.weekRepairBackups=prevB;return alert('Ajuste NÃO salvo. Verifique o armazenamento local.')}
+  state.manualLog=[...(prevLog||[]),{store:STORE,key,before:c.rows,after:cur.rows,hist:c.hist,desc,at,...(pl?{perm:true,groupsBefore:prevG===undefined?null:prevG,weeksBefore:wBefore,...(pl.sectorTeams?{sectorBefore:pl.sectorBefore}:{})}:{})}].slice(-30);
+  if(!await savePersistent({offerPicker:false})){if(pl?.sectorBefore)for(const [i,t] of Object.entries(pl.sectorBefore)){const e=state.employees.find(x=>String(x.id)===String(i));if(e){if(t===undefined)delete e.sectorTeam;else e.sectorTeam=t}}state.weeks[key]=old;Object.assign(state.weeks,wBefore);cfg.rotGroups=prevG;rotQCache=null;state.manualLog=prevLog;state.weekRepairBackups=prevB;return alert('Ajuste NÃO salvo. Verifique o armazenamento local.')}
   manualDone('✓ Ajuste salvo: '+desc+'. Jornada, cobertura e alertas recalculados.')};
  if($('meUndo'))$('meUndo').onclick=undoManual}
 // v2.61: corrige jornada programada num dia sem expediente (feriado/compensação): só a célula da data, com cópia e desfazer.
@@ -2025,8 +2045,9 @@ async function undoManual(){const L=state.manualLog||[],i=L.map(x=>x.store).last
  if(!w||JSON.stringify(last.hist?w.hist?.rows:w.rows)!==JSON.stringify(last.after))return alert('Essa semana mudou depois do ajuste (nova geração ou outro ajuste). Não é possível desfazer automaticamente.');
  if(!confirm('Desfazer: '+last.desc+'?'))return;const prevW=w,prevLog=L;
  const prevWs={},cfg=config(),prevG=cfg.rotGroups;state.weeks[last.key]=last.hist?{...w,hist:{...w.hist,rows:last.before},manual:(w.manual||[]).slice(0,-1)}:{...w,rows:last.before,manual:(w.manual||[]).slice(0,-1),savedAt:new Date().toISOString()};state.manualLog=L.filter((_,k)=>k!==i);
+ const secNow={};if(last.sectorBefore)for(const [i,t] of Object.entries(last.sectorBefore)){const e=state.employees.find(x=>String(x.id)===String(i));if(e){secNow[i]=e.sectorTeam;if(t==null)delete e.sectorTeam;else e.sectorTeam=t}}
  if(last.perm){if(last.groupsBefore)cfg.rotGroups=last.groupsBefore;else delete cfg.rotGroups;rotQCache=null;groupsDraft=null;for(const [k,v] of Object.entries(last.weeksBefore||{})){prevWs[k]=state.weeks[k];state.weeks[k]=v}}
- if(!await savePersistent({offerPicker:false})){state.weeks[last.key]=prevW;Object.assign(state.weeks,prevWs);cfg.rotGroups=prevG;rotQCache=null;state.manualLog=prevLog;return alert('Não foi possível desfazer (armazenamento).')}
+ if(!await savePersistent({offerPicker:false})){for(const [i,t] of Object.entries(secNow)){const e=state.employees.find(x=>String(x.id)===String(i));if(e)e.sectorTeam=t}state.weeks[last.key]=prevW;Object.assign(state.weeks,prevWs);cfg.rotGroups=prevG;rotQCache=null;state.manualLog=prevLog;return alert('Não foi possível desfazer (armazenamento).')}
  manualDone('↩ Desfeito: '+last.desc+'.')}
 function manualDone(msg){try{drawMonth()}catch{}try{loadWeek()}catch{}try{renderJornada()}catch{}const box=$('monthDayDetails');if(box)box.insertAdjacentHTML('afterbegin','<div class="feedback no-print" id="meDone">'+esc(msg)+'</div>')}
 // ===== v2.30 — Calendário compacto: dia, presentes e folgas visualmente distintos =====
@@ -2849,7 +2870,8 @@ function renderSectors(){const box=$('sectorsBoard');if(!box)return;const s=sect
   if(st&&(dateAt(st).getDay()!==1))return $('sectorsNotice').innerHTML='<div class="error">O início precisa ser uma segunda-feira.</div>';
   c.sectors={...(c.sectors||{}),start:st,mins};if(!await savePersistent({offerPicker:false})){c.sectors=old;return $('sectorsNotice').innerHTML='<div class="error">Falha ao salvar. Nada foi alterado.</div>'}
   renderSectors();$('sectorsNotice').innerHTML='<div class="feedback">✓ Salvo. Semanas já salvas a partir do início não são refeitas sozinhas: gere o período de novo.</div>'};
- $('secUndo').classList.toggle('hidden',!state.sectorMigration)}
+ $('secUndo').classList.toggle('hidden',!state.sectorMigration);
+ {const gp=$('groupsPanel');if(gp)gp.classList.toggle('hidden',!!s.start&&sectorRuleOn(mon(iso(new Date())))&&emps.length>0&&emps.every(e=>SECTOR_DEF[e.sector]))}}
 // ---- importação da configuração de setores (arquivo privado com os nomes; nada de nomes no código) ----
 let secImp=null;
 const normName=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ').trim();

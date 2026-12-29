@@ -166,10 +166,7 @@ with sync_playwright() as p:
     # exceção manual pela tela Ajustar folgas (só nesta semana)
     pg.evaluate("showTab('month');monthShown='2027-02';selectedMonthDay='2027-02-02';drawMonth();$('meBox').open=true"); pg.wait_for_timeout(300)
     jade = byn["Jade Teste"]["id"]
-    perm = pg.evaluate("""id=>{$('meAct').value='move';$('meEmp').value=id;$('meEmp').dispatchEvent(new Event('change'));document.querySelector('input[name=meScope][value=perm]').checked=true;
-      for(const t of [...$('meTo').options]){if(!t.value)continue;$('meTo').value=t.value;$('meTo').dispatchEvent(new Event('change'));return $('mePreview').innerText}return ''}""", jade)
-    check("H6 exceção 'próximos rodízios' recusada para quem segue regra de setor", "segue a regra do setor" in perm, perm[:200])
-    ok = pg.evaluate("""id=>{document.querySelector('input[name=meScope][value=week]').checked=true;for(const t of [...$('meTo').options]){if(!t.value)continue;$('meTo').value=t.value;$('meTo').dispatchEvent(new Event('change'));if(!$('meSave').disabled)return t.value}return null}""", jade)
+    ok = pg.evaluate("""id=>{$('meAct').value='move';$('meEmp').value=id;$('meEmp').dispatchEvent(new Event('change'));document.querySelector('input[name=meScope][value=week]').checked=true;for(const t of [...$('meTo').options]){if(!t.value)continue;$('meTo').value=t.value;$('meTo').dispatchEvent(new Event('change'));if(!$('meSave').disabled)return t.value}return null}""", jade)
     check("H7 exceção 'só nesta semana' permitida", ok is not None, str(ok))
     if ok is not None:
         pg.click('#meSave'); pg.wait_for_timeout(1200)
@@ -177,6 +174,21 @@ with sync_playwright() as p:
     check("H8 exceção aplicada só para a pessoa e só nesta semana", after["Jade Teste"] != W["2027-02-01"]["Jade Teste"] and after["Gerente Um"] == W["2027-02-01"]["Gerente Um"])
     gerar(pg, "08/02/2027", "14/02/2027")
     check("H9 semana seguinte não é reiniciada pela exceção (08/02 Equipe 1 seg)", offday(pg.evaluate(OFFS, "2027-02-08")["Jade Teste"]) == [0])
+    # alteração permanente da equipe/dupla de folga (nesta semana e nos próximos rodízios)
+    ger = byn["Gerente Um"]["id"]
+    g = pg.evaluate("id=>permPlan({week:'2027-01-25'},'move',id,null,0)", ger)
+    check("P1 permanente: Gerente não pode ir para a equipe da Sub Gerente", "Gerente e Sub Gerente" in (g.get("err") or ""), str(g.get("err")))
+    pg.evaluate("state.lastPeriod={start:'2027-01-04',end:'2027-02-14'};showTab('month');monthShown='2027-01';selectedMonthDay='2027-01-25';drawMonth();$('meBox').open=true"); pg.wait_for_timeout(300)
+    prev = pg.evaluate("""id=>{$('meAct').value='move';$('meEmp').value=id;$('meEmp').dispatchEvent(new Event('change'));document.querySelector('input[name=meScope][value=perm]').checked=true;
+      if(![...$('meTo').options].some(o=>o.value==='0'))return 'sem opção segunda';$('meTo').value='0';$('meTo').dispatchEvent(new Event('change'));return $('mePreview').innerText+' |save='+!$('meSave').disabled}""", jade)
+    check("P2 permanente por setor: prévia mostra a nova equipe e as semanas recalculadas", "equipe de folga 3" in prev and "Permanente" in prev and "|save=true" in prev, prev[-300:])
+    pg.click('#meSave'); pg.wait_for_timeout(1500)
+    P = {k: pg.evaluate(OFFS, k) for k in ("2027-01-25", "2027-02-01", "2027-02-08")}
+    check("P3 Jade passa à equipe 3 (cadastro) e folga com ela nas semanas seguintes", pg.evaluate("id=>state.employees.find(e=>e.id===id).sectorTeam", jade) == 3 and offday(P["2027-01-25"]["Jade Teste"]) == [0] and offday(P["2027-02-01"]["Jade Teste"]) == [1] and offday(P["2027-02-08"]["Jade Teste"]) == [2], str({k: v["Jade Teste"] for k, v in P.items()}))
+    check("P4 demais pessoas e o ciclo não mudam", offday(P["2027-02-08"]["Gerente Um"]) == [0] and offday(P["2027-02-08"]["Sub Dois"]) == [2])
+    pg.evaluate("state.lastPeriod={start:'2027-01-04',end:'2027-02-14'};showTab('month');monthShown='2027-01';selectedMonthDay='2027-01-25';drawMonth();$('meBox').open=true"); pg.wait_for_timeout(300)
+    pg.click('#meUndo'); pg.wait_for_timeout(1500)
+    check("P5 desfazer o permanente: volta à equipe 1 e às semanas anteriores", pg.evaluate("id=>state.employees.find(e=>e.id===id).sectorTeam", jade) == 1 and offday(pg.evaluate(OFFS, "2027-02-08")["Jade Teste"]) == [0])
 
     # ---------- 5. Calendário, filtros, impressão, CSV ----------
     pg.evaluate("state.lastPeriod={start:'2027-01-04',end:'2027-02-14'};showTab('month');monthShown='2027-01';selectedMonthDay='2027-01-04';drawMonth()"); pg.wait_for_timeout(400)

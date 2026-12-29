@@ -1,6 +1,6 @@
 # Changelog — Escala Rotativa 5×2
 
-## 2.62 — 28/12/2026 — Calendário único da Loja 1 com setores e regras de folga por setor (homologação)
+## 2.62 — 29/12/2026 — Calendário único da Loja 1 com setores e regras de folga por setor
 
 Base: 2.61 (`2770c71`). Nenhuma chave de armazenamento mudou. Antes da data de início (04/01/2027) vale o rodízio anterior, sem mudança.
 
@@ -10,7 +10,12 @@ Base: 2.61 (`2770c71`). Nenhuma chave de armazenamento mudou. Antes da data de i
   - **Ourivesaria:** folga fixa sábado e domingo.
   - **Financeiro:** sem rotação automática (proposta inicial sábado + domingo, editável em "Ajustar folgas"). Alerta 🔴 sem dois descansos e alerta acima de 42 h.
   - Domingo continua o 1º DSR de todos.
-- **Feriado, loja fechada, férias e exceção manual não deslocam nenhum ciclo.** Feriado no dia da folga não gera 3º DSR; nunca há compensação automática. "Ajustar folgas — somente nesta semana" vale para quem tem setor; "nos próximos rodízios" é recusado, para não alterar o ciclo.
+- **Feriado, loja fechada, férias e exceção manual não deslocam nenhum ciclo.** Feriado no dia da folga não gera 3º DSR; nunca há compensação automática.
+- **Ajustar folgas para quem tem setor:**
+  - **Somente nesta semana:** exceção pontual; o ciclo não muda.
+  - **Nesta semana e nos próximos rodízios:** muda de forma permanente a equipe de folga (Balcão e Caixa) ou o dia na dupla (Ótica e Relojoaria). Inclui prévia, recálculo das semanas seguintes salvas e desfazer. Gerente e Sub Gerente nunca ficam na mesma equipe.
+  - Ourivesaria e Financeiro não têm rodízio: só nesta semana (ou pelo cadastro).
+- O painel antigo "Grupos de folga (rodízio)" some sozinho quando as regras por setor já valem para todos (a partir da data de início).
 - **Validação nas semanas por setor:**
   - Gerente e Sub Gerente de folga no mesmo dia **bloqueia**.
   - Cobertura por cargo, equipes de intervalo e dias sem folga viram aviso 🟡.
@@ -29,7 +34,7 @@ Base: 2.61 (`2770c71`). Nenhuma chave de armazenamento mudou. Antes da data de i
 - **Lembrete de backup:** faixa visível quando há alteração ainda não exportada neste aparelho, com o botão "Exportar backup agora".
 - Cartão da pessoa: o intervalo de quem segue o horário da loja aparecia como "NaNhNaN"; agora mostra o intervalo efetivo.
 - **Testes:**
-  - `testes/v262_testes.py` (65 verificações, nomes fictícios).
+  - `testes/v262_testes.py` (69 verificações, nomes fictícios).
   - `v236_testes.py` atualizado para a navegação da 2.61 (regra da semana parcial em ⚙ Configurações; tela inicial = calendário): 29/29.
   - v258/v259/v260 dependem da data (cenários de dezembro/2026): com o relógio do navegador em 18/12/2026 passam 45/45, 31/31 e 26/26, igual à 2.61.
   - `v261_testes.py` passou a fixar o relógio em 21/12/2026. Os cenários do Natal dependiam da data: depois de 27/12 a correção, que só vale de hoje em diante, não se aplica mais à semana do Natal.
