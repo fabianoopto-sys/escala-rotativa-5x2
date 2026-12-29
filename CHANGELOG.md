@@ -1,5 +1,26 @@
 # Changelog — Escala Rotativa 5×2
 
+## 2.63 — 29/12/2026 — Equipe primeiro, cargos editáveis e importação completa da configuração
+
+Base: 2.62 (tag `escala-2.62`, ponto de recuperação). Nenhuma chave de armazenamento mudou.
+
+- **Abas reorganizadas:** **Equipe e setores** → **Horários e regras** → **Escala e conferência** → ⚙ Configurações. O app abre na aba Equipe e setores. Depois de gerar um período, ele continua levando ao calendário.
+- **Cargos:**
+  - Incluir (já existia) e agora também **renomear**: funcionários, mínimos de cobertura e equipes acompanham o novo nome; as escalas salvas não mudam.
+  - Gerente e Sub Gerente não podem ser renomeados (são usados na regra da gerência).
+- **Importação completa da configuração** (arquivo privado, sem nomes no código), no topo da aba Equipe:
+  - Cria a lista de cargos do arquivo.
+  - Pessoas novas entram com cargo, horário e equipe de intervalo do arquivo, quando informados.
+  - Quem já está cadastrado pode ter cargo, horário e equipe atualizados conforme o arquivo. Cada mudança aparece na prévia ("Atualiza: …") e pode ser desmarcada.
+  - As equipes de almoço e jantar de quem já existe são preservadas, salvo quando o arquivo as informa.
+- **Escala já salva a partir da data de início** (ex.: janeiro):
+  - A importação mostra quantas semanas existem (com ajustes manuais e divulgação) e **exige confirmar a substituição**.
+  - Ao aplicar, as semanas são refeitas pelas regras dos setores, na hora. Antes, eram refeitas sem aviso no carregamento seguinte.
+  - "Desfazer configuração de setores" restaura cadastro, cargos e essas semanas.
+- **Testes:**
+  - `testes/v263_testes.py` (24 verificações, nomes fictícios).
+  - v261 (N1, N2) e v262 (V1) atualizados para a nova ordem das abas e a nova versão.
+
 ## 2.62 — 29/12/2026 — Calendário único da Loja 1 com setores e regras de folga por setor
 
 Base: 2.61 (`2770c71`). Nenhuma chave de armazenamento mudou. Antes da data de início (04/01/2027) vale o rodízio anterior, sem mudança.

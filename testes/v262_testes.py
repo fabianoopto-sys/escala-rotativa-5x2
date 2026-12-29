@@ -67,7 +67,7 @@ with sync_playwright() as p:
     errs = []; pg.on("pageerror", lambda e: errs.append(str(e)))
     carregar(pg, estado())
     v = pg.evaluate("[document.querySelector('meta[name=version]').content,document.title,document.querySelector('h1 .pill').textContent]")
-    check("V1 versão 2.62 em meta, título e selo", v[0] == "2.62" and "2.62" in v[1] and "2.62" in v[2], str(v))
+    check("V1 versão 2.62+ em meta, título e selo", float(v[0]) >= 2.62 and v[0] in v[1] and v[0] in v[2], str(v))
     check("V2 sem setores configurados: nada muda (regra inativa)", pg.evaluate("!sectorRuleOn('2027-01-04')&&makeWeek('2027-01-04')?.sectorPlan!==true"))
 
     gerar(pg, "28/12/2026", "03/01/2027")

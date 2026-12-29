@@ -2,6 +2,13 @@
 
 Atualizado em **12/12/2026**. Branches locais: **`v2.36-plataforma`** (RC1 congelada), **`academia-1.3-fundamentos`** (Academia 1.3, Fases 0–2 e preparação da Fase 3, a partir de `cd062fa`) e **`academia-2.1-homologacao-integrada`** (Academia 2.1, a partir de `37c747a`) e **`academia-2.2-excelencia-pedagogica`** (Academia 2.2, a partir de `faf2881`) e **`academia-2.3-pronta-para-implantacao`** (Academia 2.3, a partir de `f381629`) e **`academia-2.4-acompanhamento-individual`** (Academia 2.4, a partir de `ed3682c`). **Publicado em 12/12/2026, com autorização do Fabiano:** a Academia 2.4 foi juntada na `main` (avanço direto) e enviada ao GitHub. O site da Escala passou para a **2.36**. A plataforma ainda não está instalada nas lojas: siga `IMPLANTACAO_ACADEMIA.md`.
 
+> **29/12/2026 — Escala 2.63 PUBLICADA (autorizada pelo Fabiano):**
+> - Abas na ordem Equipe e setores → Horários e regras → Escala e conferência; o app abre na Equipe.
+> - Cargos com inclusão e renomeação.
+> - Importação completa (cargos, pessoas, setores e duplas definitivas) com confirmação antes de substituir a escala já salva, e desfazer.
+> - Testes: v263 24/24, v262 69/69, v261 50/50, e2e 48/48; migração conferida em cópia privada dos dados reais.
+> - Ponto de recuperação: tag `escala-2.62`.
+>
 > **29/12/2026 — Escala 2.62 PUBLICADA (autorizada pelo Fabiano; validação prática pelo financeiro):** calendário único da Loja 1 com setores e regras de folga por setor a partir de 04/01/2027:
 > - Balcão e Caixa em fila de 5 equipes; Ótica seg/ter e Relojoaria seg/qui alternando; Ourivesaria sáb+dom; Financeiro manual.
 > - Ajuste pontual ou permanente das equipes e duplas.

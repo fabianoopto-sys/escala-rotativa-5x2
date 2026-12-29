@@ -59,7 +59,8 @@ with sync_playwright() as p:
     carregar(pg, estado())
     v = pg.evaluate("[document.querySelector('meta[name=version]').content,document.title,document.querySelector('h1 .pill').textContent]")
     check("V1 versão 2.61+ em meta, título e selo", float(v[0]) >= 2.61 and v[0] in v[1] and v[0] in v[2], str(v))
-    check("N1 tela inicial = calendário (aba Escala)", pg.evaluate("!$('month').classList.contains('hidden')&&document.querySelector('.tabs .active').dataset.tab==='month'"))
+    # v2.63: a tela inicial passou a ser a aba Equipe e setores (antes: calendário).
+    check("N1 tela inicial = Equipe e setores (v2.63)", pg.evaluate("!$('team').classList.contains('hidden')&&document.querySelector('.tabs .active').dataset.tab==='team'"))
     gerar(pg, "13/12/2026", "28/02/2027")
     base = pg.evaluate("JSON.stringify(state)")
 
@@ -99,7 +100,7 @@ with sync_playwright() as p:
 
     # Divergência destacada e corrigível (data já processada, gestor reprogramou à mão)
     pg.evaluate("()=>{const w=state.weeks['Local|2026-12-28'];Object.values(w.rows).forEach(a=>{if(a[4]==='H')a[4]='T'})}")
-    pg.evaluate("monthShown='2027-01';selectedMonthDay='2027-01-01';drawMonth()"); pg.wait_for_timeout(300)
+    pg.evaluate("showTab('month');monthShown='2027-01';selectedMonthDay='2027-01-01';drawMonth()"); pg.wait_for_timeout(300)
     cel = pg.inner_text('[data-month-day="2027-01-01"]')
     check("C11 divergência destacada no dia (sem contador de expediente)", "com jornada — corrigir" in cel and "👥" not in cel, cel.replace("\n", " / "))
     pg.click('#fixClosedDay'); pg.wait_for_timeout(800)
@@ -131,7 +132,7 @@ with sync_playwright() as p:
 
     # ---------- 2. Navegação e impressão ----------
     tabs = pg.evaluate("[...document.querySelectorAll('.tabs button')].map(b=>b.textContent.trim())")
-    check("N2 abas: Escala, Equipe, Horários + ⚙ Configurações", tabs == ["📅 Escala", "👥 Equipe", "🕘 Horários", "⚙ Configurações"], str(tabs))
+    check("N2 abas (v2.63): Equipe e setores, Horários e regras, Escala e conferência + ⚙ Configurações", tabs == ["👥 Equipe e setores", "🕘 Horários e regras", "📅 Escala e conferência", "⚙ Configurações"], str(tabs))
     subs = []
     for t in ["month", "scale", "conf", "print"]:
         pg.evaluate("showTab('month')"); pg.click(f'#escSub [data-tab="{t}"]'); pg.wait_for_timeout(200)
