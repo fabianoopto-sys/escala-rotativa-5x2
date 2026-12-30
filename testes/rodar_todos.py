@@ -8,7 +8,7 @@ from comum import servidor
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 # v2.61: v238 (passo a passo) e v255 (destaque das abas/etapas) testavam a navegação antiga, substituída pela v261 (N1–N5, M1).
-BATERIA = [["e2e_testes.py", "http://localhost:8765/index.html"], ["v236_testes.py"], ["v237_testes.py"], ["v244_testes.py"], ["v250_testes.py"], ["v254_testes.py"], ["v256_testes.py"], ["v257_testes.py"], ["v258_testes.py"], ["v259_testes.py"], ["v260_testes.py"], ["v261_testes.py"], ["v262_testes.py"], ["v263_testes.py"], ["v264_testes.py"], ["v265_testes.py"], ["v266_testes.py"], ["v267_testes.py"], ["v268_testes.py"],
+BATERIA = [["e2e_testes.py", "http://localhost:8765/index.html"], ["v236_testes.py"], ["v237_testes.py"], ["v244_testes.py"], ["v250_testes.py"], ["v254_testes.py"], ["v256_testes.py"], ["v257_testes.py"], ["v258_testes.py"], ["v259_testes.py"], ["v260_testes.py"], ["v261_testes.py"], ["v262_testes.py"], ["v263_testes.py"], ["v264_testes.py"], ["v265_testes.py"], ["v266_testes.py"], ["v267_testes.py"], ["v268_testes.py"], ["v269_testes.py"],
            ["check_auto.py"], ["check_teams.py"], ["check_teams.py", "ferias"], ["repro_dez.py"], ["sizes.py"], ["beta_check.py"], ["plataforma_e2e.py"], ["plataforma_ux.py"]]
 
 # Opcional (RC1 §2): --navegadores repete os fluxos da plataforma em Chrome, Edge e Safari/WebKit (decisão de 12/12/2026; ~20 min).

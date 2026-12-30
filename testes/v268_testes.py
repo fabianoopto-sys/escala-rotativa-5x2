@@ -52,7 +52,7 @@ with sync_playwright() as p:
     pg.evaluate("async st=>{localStorage.clear();localStorage.setItem('mundial_escalas_v2',JSON.stringify(st));await new Promise(r=>{const q=indexedDB.deleteDatabase('escala_rotativa_dados_local_2_8');q.onsuccess=q.onerror=q.onblocked=()=>r()})}", st1)
     pg.reload(); pg.wait_for_timeout(1500)
     v = pg.evaluate("document.querySelector('meta[name=version]').content")
-    check("V1 versão 2.68 (meta, título e selo)", v == "2.68" and "2.68" in pg.title() and "versão 2.68" in pg.content(), v)
+    check("V1 versão ≥ 2.68 (meta, título e selo)", tuple(map(int, v.split("."))) >= (2, 68) and v in pg.title() and ("versão " + v) in pg.content(), v)
     check("S1 abre na Loja 1, destacada no cabeçalho", pg.evaluate("LOJA") == "1" and pg.get_attribute('[data-loja="1"]', 'aria-pressed') == "true" and pg.get_attribute('[data-loja="2"]', 'aria-pressed') == "false")
     gerar(pg, '04/01/2027', '31/01/2027')
     w1 = pg.evaluate("Object.keys(state.weeks).length")

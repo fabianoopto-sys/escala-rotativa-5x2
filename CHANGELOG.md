@@ -1,5 +1,13 @@
 # Changelog — Escala Rotativa 5×2
 
+## 2.69 — 30/12/2026 — Cadastro em ordem alfabética
+
+Base: 2.68 (tag `escala-2.68`, ponto de recuperação). Mesmo endereço, mesma chave de armazenamento; backups existentes continuam valendo.
+
+- **Quadro de funcionários (aba Equipe e setores) em ordem alfabética** pelo nome completo, nas duas lojas, inclusive após incluir, editar ou excluir alguém.
+- Só a exibição muda: a ordem gravada (que define o rodízio), setores, duplas e escalas não são alterados.
+- Testes: `testes/v269_testes.py` (dados fictícios).
+
 ## 2.68 — 29/12/2026 — Loja 2 e gestão centralizada
 
 Base: 2.67 (tag `escala-2.67`, ponto de recuperação). Mesma aplicação, mesmo endereço e mesma chave de armazenamento.
