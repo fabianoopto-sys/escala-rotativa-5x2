@@ -46,7 +46,7 @@ with sync_playwright() as p:
     pg.evaluate("async st=>{localStorage.clear();localStorage.setItem('mundial_escalas_v2',JSON.stringify(st));await new Promise(r=>{const q=indexedDB.deleteDatabase('escala_rotativa_dados_local_2_8');q.onsuccess=q.onerror=q.onblocked=()=>r()})}", st1)
     pg.reload(); pg.wait_for_timeout(1500)
     v = pg.evaluate("document.querySelector('meta[name=version]').content")
-    check("V1 versão 2.69 (meta, título e selo)", v == "2.69" and "2.69" in pg.title() and "versão 2.69" in pg.content(), v)
+    check("V1 versão ≥ 2.69 (meta, título e selo)", tuple(map(int, v.split("."))) >= (2, 69) and v in pg.title() and ("versão " + v) in pg.content(), v)
     gerar(pg, '04/01/2027', '31/01/2027'); pg.evaluate("savePersistent({offerPicker:false})"); pg.wait_for_timeout(500)
     ordem0, rows0, passada0 = pg.evaluate(ORDEM), pg.evaluate(ROWS), pg.evaluate(PASSADA)
     nomes = pg.evaluate(NOMES)

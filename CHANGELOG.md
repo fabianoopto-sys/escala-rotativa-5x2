@@ -1,5 +1,15 @@
 # Changelog — Escala Rotativa 5×2
 
+## 2.70 — 30/12/2026 — Feriado + DSR e impressão de vários meses
+
+Base: 2.69 (tag `escala-2.69`, ponto de recuperação). Mesmo endereço e mesma chave de armazenamento; regras, cálculos, cadastros, horários e backups sem mudança.
+
+- **🌴 Feriado + DSR:** quando a folga rotativa coincide com um feriado, o dia mostra os nomes dessas pessoas (um por linha) no calendário da tela, no calendário impresso, na lista do mês, na lista de folgas por funcionário e no calendário individual (H🌴), nas duas lojas. Só identificação: não gera 3º DSR, não desloca o rodízio e não altera escalas aprovadas. Fechamento para compensação mantém a identificação própria. Feriado continua em azul.
+- **Títulos compactos** do feriado no calendário (nome completo na dica).
+- **Células do mesmo tamanho** no calendário da tela; com muitos nomes, "+N" e a lista completa ao tocar no dia.
+- **Impressão A4:** um mês por folha, linhas iguais, tamanho dos nomes ajustado ao mês (duas colunas quando são muitos), sem cortar nem omitir nomes e sem folha em branco, inclusive em períodos de vários meses. Sem novo botão nem nova modalidade.
+- Testes: `testes/v270_testes.py` (dados fictícios); v257 R3 e v269 V1 ajustados.
+
 ## 2.69 — 30/12/2026 — Cadastro em ordem alfabética
 
 Base: 2.68 (tag `escala-2.68`, ponto de recuperação). Mesmo endereço, mesma chave de armazenamento; backups existentes continuam valendo.
